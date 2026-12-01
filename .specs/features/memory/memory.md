@@ -162,6 +162,63 @@ preferences is VALIDATED as recorded above and in its dedicated feature spec.
 This distinction supersedes the older global-only injection description without
 claiming completion of the broader follow-up.
 
+## Contextual memory recall (VALIDATED; independent worker-verify PASS; 2026-11-29)
+
+[ADR-053](../../decisions/ADR-053-contextual-memory-recall.md) accepts
+proactive deterministic contextual recall of confirmed project knowledge.
+Implementation and independent verification are complete. Existing preference injection,
+two-vault storage, legacy exclusions, privacy and safety/trust boundaries remain
+in force. The repository adapter supports OpenCode V2 context/prompt hooks,
+`tool.execute.before`/`tool.execute.after`, generic event subscriptions, and
+successful `session.compaction.ended`; no native registered file-read/edit hook
+exists. File-related triggers may observe only tool-execution-after names/path
+metadata, never content. Reusable APIs are `memoryGetContextForTask` (confirmed
+graph context, one-hop) and `searchVault`/`isTaskRelevant` (TF-IDF relevance
+gate). Context hooks allow worker-session-local injection rather than parent
+Task prompt mutation.
+
+### Acceptance criteria
+
+| Area | Acceptance criterion |
+|---|---|
+| Configuration | Configuration exposes exactly `memory.recall.enabled`, `maxMemoriesPerEvent`, `maxTokensPerInjection`, `maxTokensPerTask`, `minRelevance`, and `triggers`. Global and project scope are distinct; project values inherit global values unless explicitly overridden. Every trigger can be enabled or disabled independently. |
+| Event triggers | Tests prove triggering on task start and resume; workflow transitions; native worker dispatch with worker-local context; implementation and verification failure; and successful `session.compaction.ended`. Relevant file reads/edits trigger only from supported tool-execution metadata (tool name and path), never file contents; no native file-read/edit hook is assumed. Tool errors trigger the error-recall path. Unsupported events do not trigger recall. |
+| Retrieval and relevance | Relevant confirmed project knowledge is retrieved before an applicable edit; a tool error can retrieve its known solution; long-running tasks refresh context; unrelated context is excluded below `minRelevance`. Ranking is deterministic, uses confirmed one-hop graph context, and honors supersession. Drafts and legacy exclusions remain excluded. |
+| Scope and worker responsibility | Global/project scope and project-over-global inheritance are respected. Native worker dispatch establishes worker-local retrieval/injection; each worker owns its local context, and injection never mutates the parent Task prompt. Sessions and projects remain isolated. |
+| Bounds and deduplication | `maxMemoriesPerEvent`, `maxTokensPerInjection`, and `maxTokensPerTask` are enforced. Repeated triggers deduplicate within a session without suppressing another session's recall; telemetry reports deduplication count. |
+| Telemetry | Safe telemetry records trigger, retrieved/injected/discarded counts and discard reason, relevance score, token estimate, deduplication count, and latency. It contains no raw conversation, tool input/output, file content, or sensitive content. |
+| Failure and compatibility | Recall failures fail open without breaking the host workflow. Existing two-vault behavior, preference distinction, legacy handling, privacy/trust guarantees, and injection contracts remain compatible. |
+| Future extension seams | The implementation leaves explicit seams for future trigger sources and retrieval/ranking strategies; no future trigger or strategy is implemented or assumed by this acceptance. |
+| Validation | Tests cover relevant-before-edit recall, known-solution recall on tool error, long-task refresh, worker-local responsibilities, irrelevant exclusion, all configured budgets, per-session deduplication and isolation, superseded-record handling, fail-open behavior, legacy compatibility, each supported trigger and its enable/disable control, telemetry fields/privacy, and global/project inheritance. |
+
+### Validation evidence
+
+Fresh independent worker-verify returned overall PASS for all criteria. It
+independently confirmed the prior telemetry accuracy correction: budget-skipped
+candidates receive excluded diagnostics with exact `max_memories_per_event` and
+`token_budget` reasons; the plugin counts these while excluding `lexical_gate`.
+It also independently exercised a large nonfit candidate followed by a smaller
+selected candidate. All criteria passed: telemetry count/privacy,
+scope/config/trigger controls, project confirmed-only retrieval,
+relevance/one-hop/supersession, supported event hooks, worker/session isolation,
+budgets/dedup/fail-open/compatibility, Dashboard API/UI, docs/ADR, and bundle
+parity.
+
+`npm test` PASS (935/935). Focused plugin recall tests PASS (96/96), directly
+covering task start/resume, metadata-only file access, workflow transitions,
+worker dispatch, context compaction, implementation/verification failures, and
+tool errors, as well as isolation, deduplication, limits, and telemetry
+redaction; this focused run includes `memory/recall.test.mjs` and
+`plugin/guarana-orchestrator.test.mjs`. Full-suite Settings/CLI and Dashboard
+tests cover project/global inheritance, per-trigger toggles, independence from
+`memory.autoInject`, and telemetry projection/privacy.
+
+`npm run build` PASS (Vite 6.4.4, 62 modules; generated CLI sync PASS);
+`npm run check-cli` PASS; `npm run specs:validate` PASS (279 Markdown files,
+112 feature specs, 53 ADRs, 312 links, 0 issues); `git diff --check` PASS.
+The feature is VALIDATED, not SHIPPED. No browser tests, commit, merge, or
+shipping are claimed.
+
 ### Strict legacy-lifecycle clarification (2026-10-25; implementation TASKED)
 
 For this follow-up, new project writes are limited to `decision | bug | solution

@@ -7,6 +7,8 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const http = require('node:http');
+const { PassThrough } = require('node:stream');
 const { pathToFileURL } = require('node:url');
 const { searchMemory } = require('./memory.js');
 
@@ -31,6 +33,27 @@ function run(args, cwd, env) {
   const res = runResult(args, cwd, env);
   assert.equal(res.status, 0, `exit != 0 for: memory ${args.join(' ')}\nstdout: ${res.stdout}\nstderr: ${res.stderr}`);
   return res.stdout;
+}
+
+async function runInProcess(args, project, env) {
+  const previousCwd = process.cwd();
+  const previousHome = process.env.HOME;
+  const previousXdg = process.env.XDG_CONFIG_HOME;
+  const stdout = new PassThrough();
+  let output = '';
+  stdout.on('data', (chunk) => { output += chunk; });
+  try {
+    process.chdir(project);
+    if (env.HOME) process.env.HOME = env.HOME;
+    if (env.XDG_CONFIG_HOME) process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME;
+    const { run: execute } = require('./memory.js');
+    await execute(args, { stdout, stderr: new PassThrough() });
+    return output;
+  } finally {
+    process.chdir(previousCwd);
+    if (previousHome === undefined) delete process.env.HOME; else process.env.HOME = previousHome;
+    if (previousXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previousXdg;
+  }
 }
 
 function listNodes(cwd) {
@@ -92,6 +115,67 @@ describe('guarana memory status', () => {
     const out = run(['status'], cwd());
     assert.ok(/WARNING: node count/.test(out));
     assert.ok(/maxNodes/.test(out));
+  });
+});
+
+describe('guarana memory index operations', () => {
+  it('reports an offline index without contacting the configured provider', () => {
+    const home = path.join(tmp, 'offline-home');
+    const globalConfig = path.join(home, '.config', 'guarana');
+    fs.mkdirSync(globalConfig, { recursive: true });
+    fs.writeFileSync(path.join(globalConfig, 'workflow.json'), JSON.stringify({
+      memory: { embeddingEndpoint: 'http://127.0.0.1:1', remoteEmbeddingsAuthorized: true },
+    }));
+    writeNode(cwd(), { id: 'indexable', type: 'decision', scope: 'project', status: 'confirmed', intent: 'Index this', summary: 'Summary', tags: ['safe'] });
+    const out = run(['index', 'status'], cwd(), { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config') });
+    assert.match(out, /indexed 0, pending 1/);
+    assert.match(out, /integrity new, bytes 0/);
+    assert.doesNotMatch(out, /provider:/);
+  });
+
+  it('checks and explicitly rebuilds with the provider, using eligible project fields only', async () => {
+    const requests = [];
+    const server = http.createServer(async (req, res) => {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      requests.push(JSON.parse(body));
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ embeddings: [[0.2, 0.8]] }));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const endpoint = `http://127.0.0.1:${server.address().port}`;
+      const home = path.join(tmp, 'rebuild-home');
+      const globalConfig = path.join(home, '.config', 'guarana');
+      fs.mkdirSync(globalConfig, { recursive: true });
+      fs.writeFileSync(path.join(globalConfig, 'workflow.json'), JSON.stringify({
+        memory: { embeddingEndpoint: endpoint, remoteEmbeddingsAuthorized: true },
+      }));
+      writeNode(cwd(), { id: 'eligible', type: 'solution', scope: 'project', status: 'confirmed', intent: 'Intent only', summary: 'Summary only', tags: ['tag-only'] });
+      writeNode(cwd(), { id: 'draft', type: 'solution', scope: 'project', status: 'draft', intent: 'must not embed' });
+      const env = { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config') };
+      assert.match(await runInProcess(['index', 'check'], cwd(), env), /provider: available \(ollama\/bge-m3\/dimension 2/);
+      assert.match(await runInProcess(['index', 'rebuild'], cwd(), env), /rebuild: indexed 1/);
+      const indexFile = fs.readdirSync(path.join(cwd(), '.guarana', 'memory', 'recall-vectors'))[0];
+      const persisted = fs.readFileSync(path.join(cwd(), '.guarana', 'memory', 'recall-vectors', indexFile), 'utf8');
+      assert.doesNotMatch(persisted, /Intent only|Summary only|tag-only/);
+      assert.ok(requests.some((request) => request.input?.[0] === 'Intent only\nSummary only\ntag-only'));
+      assert.ok(!requests.some((request) => request.input?.[0].includes('must not embed')));
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('blocks a remote-compatible provider without global authorization', () => {
+    const home = path.join(tmp, 'remote-home');
+    const globalConfig = path.join(home, '.config', 'guarana');
+    fs.mkdirSync(globalConfig, { recursive: true });
+    fs.writeFileSync(path.join(globalConfig, 'workflow.json'), JSON.stringify({
+      memory: { embeddingEndpoint: 'https://embedding.invalid', recall: { embeddingProvider: 'openai-compatible' } },
+    }));
+    const out = run(['index', 'check'], cwd(), { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config') });
+    assert.match(out, /provider: unavailable \(remote_not_authorized\)/);
   });
 });
 

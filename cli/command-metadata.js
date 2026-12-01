@@ -5,6 +5,7 @@ const MEMORY = {
   sections: [
     { rows: ['  guarana memory init                    Create .guarana/memory/ (idempotent) + .gitignore entry'] },
     { rows: ['  guarana memory status                  Show node/edge counts and legacy draft vs confirmed breakdown'] },
+    { rows: ['  guarana memory index status|check|rebuild|diagnose  Inspect, check, explicitly rebuild, or diagnose the derived vector index'] },
     {
       rows: [
         '  guarana memory search [term] [flags]   Search confirmed nodes (drafts are never returned)',
@@ -83,7 +84,11 @@ const WORKFLOW = {
       ],
     },
     {
-      rows: ['  guarana workflow clear [specs|verify|memory.autoInject|memory.preferenceInjectionBudgetTokens|learningReview.enabled|learningReview.autoAccept|advisor.consultationPolicy|advisor.maxConsultationsPerTask] [--project]'],
+      rows: ['  guarana workflow set memory.recall.<field> <value> [--project]', '  guarana workflow set memory.recall.triggers.<name> <true|false> [--project]', '  guarana workflow set memory.embeddingEndpoint|memory.remoteEmbeddingsAuthorized <value>'],
+      details: ['    Recall supports lexical (default), semantic, and hybrid strategies plus bounded embedding/fusion controls.', '    Endpoint and remote-authorization controls are global-only; API keys are read only from GUARANA_EMBEDDING_API_KEY.'],
+    },
+    {
+      rows: ['  guarana workflow clear [specs|verify|memory.autoInject|memory.preferenceInjectionBudgetTokens|memory.recall.<field>|memory.recall.triggers.<name>|memory.embeddingEndpoint|memory.remoteEmbeddingsAuthorized|learningReview.enabled|learningReview.autoAccept|advisor.consultationPolicy|advisor.maxConsultationsPerTask] [--project]'],
       details: [
         '    Clear one preference or all stored preferences in the selected scope.',
         '    Clearing a project preference restores inheritance from global settings; an unset budget uses model context.',

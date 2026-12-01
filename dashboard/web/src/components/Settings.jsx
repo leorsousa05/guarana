@@ -16,7 +16,7 @@ const WEB_DEFAULTS = {
 };
 const WEB_FIELDS = [
   { section: 'appearance', field: 'theme', label: 'Theme', kind: 'select', options: [['light', 'Light'], ['dark', 'Dark']] },
-  { section: 'appearance', field: 'startPage', label: 'Start page', kind: 'select', options: [['overview', 'Overview'], ['now', 'Activity'], ['runs', 'Runs'], ['knowledge', 'Knowledge'], ['specs', 'Specs'], ['workflow', 'Workflow'], ['memory', 'Memory'], ['skills', 'Skills'], ['settings', 'Settings']] },
+  { section: 'appearance', field: 'startPage', label: 'Start page', kind: 'select', options: [['overview', 'Overview'], ['now', 'Activity'], ['runs', 'Runs'], ['knowledge', 'Knowledge'], ['specs', 'Specs'], ['workflow', 'Workflow'], ['agent-memory', 'Agent + Memory'], ['memory', 'Memory'], ['skills', 'Skills'], ['settings', 'Settings']] },
   { section: 'refresh', field: 'intervalSeconds', label: 'Live refresh interval', kind: 'select', options: [[5, '5 seconds'], [15, '15 seconds'], [30, '30 seconds']] },
   { section: 'server', field: 'port', label: 'Server port', kind: 'number' },
   { section: 'server', field: 'open', label: 'Open dashboard on start', kind: 'checkbox' },
@@ -27,6 +27,37 @@ const WORKFLOW_FIELDS = [
 ];
 const PREFERENCE_BUDGET_FIELD = 'preferenceInjectionBudgetTokens';
 const MEMORY_AUTO_INJECT_FIELD = 'autoInject';
+const MEMORY_RECALL_FIELDS = [
+  ['enabled', 'Automatically find saved information', 'checkbox', true],
+  ['maxMemoriesPerEvent', 'Results per event', 'number', 5],
+  ['maxTokensPerInjection', 'Content limit per event', 'number', 1500],
+  ['maxTokensPerTask', 'Content limit per task', 'number', 4000],
+  ['minRelevance', 'Minimum relevance', 'number', 0.12],
+  ['strategy', 'Search method', 'select', 'lexical', [['lexical', 'By words'], ['semantic', 'By meaning'], ['hybrid', 'Combined']]],
+  ['embeddingProvider', 'Meaning search provider', 'select', 'ollama', [['ollama', 'On this computer'], ['openai-compatible', 'External service']]],
+  ['embeddingModel', 'Meaning search model', 'text', 'bge-m3'],
+  ['candidateLimit', 'Candidates to compare', 'number', 20],
+  ['minSimilarity', 'Minimum match score', 'decimal', 0.65],
+  ['fusion', 'Result ranking method', 'select', 'rrf', [['rrf', 'Rank by position']]],
+  ['timeoutMs', 'Search time limit (milliseconds)', 'number', 500],
+  ['batchSize', 'Items per batch', 'number', 8],
+  ['concurrency', 'Concurrent searches', 'number', 1],
+];
+const MEMORY_RECALL_TRIGGERS = [
+  'taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition',
+  'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction',
+];
+const MEMORY_RECALL_TRIGGER_LABELS = {
+  taskStart: 'At task start',
+  taskResume: 'When a task resumes',
+  fileAccess: 'When a file is read',
+  toolError: 'After a tool error',
+  workflowTransition: 'When a workflow step changes',
+  workerDispatch: 'When a worker is assigned',
+  implementationFailure: 'After an implementation failure',
+  verificationFailure: 'After a verification failure',
+  contextCompaction: 'When conversation history is shortened',
+};
 const LEARNING_REVIEW_AUTO_ACCEPT_FIELD = 'autoAccept';
 const PREFERENCE_BUDGET_PRESETS = [
   ['', 'Automatic (unset)'],
@@ -158,6 +189,60 @@ function clearScopedField(settings, section, field) {
   return next;
 }
 
+export function setRecallField(settings, field, value) {
+  const memory = { ...(settings?.memory || {}) };
+  const recall = { ...(memory.recall || {}) };
+  if (field.startsWith('triggers.')) {
+    recall.triggers = { ...(recall.triggers || {}), [field.slice(9)]: value };
+  } else {
+    recall[field] = value;
+  }
+  memory.recall = recall;
+  return { ...settings, memory };
+}
+
+export function setRecallMode(settings, mode) {
+  const next = setRecallField(settings, 'strategy', mode === 'lexical' ? 'lexical' : 'hybrid');
+  return mode === 'lexical' ? next : setRecallField(next, 'embeddingProvider', 'ollama');
+}
+
+export function recallModeState(scope, draft, global, effective) {
+  const configured = (field, fallback) => {
+    if (Object.hasOwn(draft?.memory?.recall || {}, field)) return draft.memory.recall[field];
+    if (scope === 'project' && Object.hasOwn(global?.memory?.recall || {}, field)) return global.memory.recall[field];
+    return effective?.memory?.recall?.[field] ?? fallback;
+  };
+  const strategy = configured('strategy', 'lexical');
+  const provider = configured('embeddingProvider', 'ollama');
+  const lexical = strategy === 'lexical';
+  const local = strategy === 'hybrid' && provider === 'ollama';
+  return { lexical, local, custom: !lexical && !local };
+}
+
+export function clearRecallField(settings, field) {
+  const next = copySettings(settings);
+  if (next.memory?.recall) {
+    next.memory.recall = { ...next.memory.recall };
+    if (next.memory.recall.triggers) next.memory.recall.triggers = { ...next.memory.recall.triggers };
+  }
+  const recall = next.memory?.recall;
+  if (!recall) return next;
+  if (field.startsWith('triggers.')) {
+    if (recall.triggers) {
+      delete recall.triggers[field.slice(9)];
+      if (!Object.keys(recall.triggers).length) delete recall.triggers;
+    }
+  } else delete recall[field];
+  if (!Object.keys(recall).length) delete next.memory.recall;
+  if (next.memory && !Object.keys(next.memory).length) delete next.memory;
+  return next;
+}
+
+export function recallCheckboxUpdate(field, event) {
+  const checked = event.currentTarget.checked;
+  return (current) => setRecallField(current, field, checked);
+}
+
 export async function putScopedSettings(endpoint, scope, settings, request = fetch) {
   const response = await request(endpoint, {
     method: 'PUT',
@@ -222,7 +307,7 @@ function preferenceEstimateStatus(data, error) {
 
 function webValueLabel(field, value) {
   if (field === 'theme') return value === 'dark' ? 'Dark' : 'Light';
-  if (field === 'startPage') return value === 'now' ? 'Activity' : `${String(value).charAt(0).toUpperCase()}${String(value).slice(1)}`;
+  if (field === 'startPage') return value === 'now' ? 'Activity' : value === 'agent-memory' ? 'Agent + Memory' : `${String(value).charAt(0).toUpperCase()}${String(value).slice(1)}`;
   if (field === 'intervalSeconds') return `${value} seconds`;
   if (field === 'open') return value ? 'enabled' : 'disabled';
   return value;
@@ -347,6 +432,21 @@ export function Settings({
         {workflow ? (
           <fieldset className="settings-fields" disabled={workflowSaving}>
             <legend className="settings-legend">Effective behavior</legend>
+            {(() => {
+              const { lexical, local, custom } = recallModeState(workflowScope, workflowDraft, workflow.global, workflow.effective);
+              const choose = (mode) => {
+                const selected = setRecallMode(workflowDraft, mode);
+                setWorkflowDraft(selected);
+              };
+              return <div className="settings-row">
+                <fieldset className="settings-mode">
+                  <legend>How should information be found?</legend>
+                  <label className={`settings-mode-card${lexical ? ' settings-mode-card--selected' : ''}`}><input type="radio" name="settings-memory-recall-mode" checked={lexical} onChange={() => choose('lexical')} /><span>Find by words</span></label>
+                  <label className={`settings-mode-card${local ? ' settings-mode-card--selected' : ''}`}><input type="radio" name="settings-memory-recall-mode" checked={local} onChange={() => choose('local')} /><span>Find by meaning</span></label>
+                </fieldset>
+                {custom && <p className="settings-scope-note" role="status">Custom settings are active. Choose an option above to change them.</p>}
+              </div>;
+            })()}
             {WORKFLOW_FIELDS.map(({ name, label }) => {
               const effective = workflow.effective?.[name]?.enabled !== false;
               const value = workflowValue(workflowScope, workflowDraft, workflow.global, name);
@@ -517,6 +617,79 @@ export function Settings({
         {workflowSettingsError && workflow && <p className="settings-feedback settings-feedback--error" role="alert">Unable to refresh workflow preferences: {workflowSettingsError}</p>}
         {workflowFeedback && <p className={`settings-feedback settings-feedback--${workflowFeedback.type}`} role={workflowFeedback.type === 'error' ? 'alert' : 'status'}>{workflowFeedback.text}</p>}
         {workflow && <button className="settings-save" type="button" disabled={workflowSaving} onClick={() => saveWorkflow()}>{workflowSaving ? 'Saving…' : `Save ${sourceLabel(workflowScope)} workflow preferences`}</button>}
+        {workflow && <details>
+          <summary>Advanced settings</summary>
+          <fieldset className="settings-fields" disabled={workflowSaving}>
+            {MEMORY_RECALL_FIELDS.map(([field, label, kind, fallback]) => {
+              const id = `settings-workflow-memory-recall-${field}`;
+              const configured = Object.hasOwn(workflowDraft?.memory?.recall || {}, field)
+                ? workflowDraft.memory.recall[field]
+                : workflowScope === 'project' && Object.hasOwn(workflow.global?.memory?.recall || {}, field)
+                  ? workflow.global.memory.recall[field] : fallback;
+              const effective = workflow.effective?.memory?.recall?.[field] ?? fallback;
+              const source = workflow.sources?.memory?.recall?.[field] || 'default';
+              const canClear = workflowScope === 'project' && Object.hasOwn(workflowDraft?.memory?.recall || {}, field);
+              return <div className="settings-row" key={id}>
+                <label className={kind === 'checkbox' ? 'settings-toggle' : 'settings-control'} htmlFor={id}>
+                  <span>{label}</span>
+                  {kind === 'checkbox'
+                    ? <input id={id} type="checkbox" checked={configured} aria-describedby={`${id}-source`} onChange={(event) => setWorkflowDraft(recallCheckboxUpdate(field, event))} />
+                    : kind === 'select'
+                       ? <select id={id} value={configured} aria-describedby={`${id}-source`} onChange={(event) => setWorkflowDraft((current) => setRecallField(current, field, event.currentTarget.value))}>{fallback === 'lexical' ? [['lexical', 'By words'], ['semantic', 'By meaning'], ['hybrid', 'Combined']].map(([value, label]) => <option key={value} value={value}>{label}</option>) : fallback === 'ollama' ? [['ollama', 'On this computer'], ['openai-compatible', 'External service']].map(([value, label]) => <option key={value} value={value}>{label}</option>) : <option value="rrf">Rank by position</option>}</select>
+                      : kind === 'text'
+                        ? <input id={id} type="text" value={configured} aria-describedby={`${id}-source`} onChange={(event) => setWorkflowDraft((current) => setRecallField(current, field, event.currentTarget.value))} />
+                        : <input id={id} type="number" min={field === 'minRelevance' || field === 'minSimilarity' ? '0' : '1'} max={field === 'minRelevance' || field === 'minSimilarity' ? '1' : undefined} step={field === 'minRelevance' || field === 'minSimilarity' ? '0.01' : '1'} value={configured} aria-describedby={`${id}-source`} onChange={(event) => {
+                      const number = Number(event.currentTarget.value);
+                      if (Number.isFinite(number) && number >= 0 && (field === 'minRelevance' || field === 'minSimilarity' ? number <= 1 : Number.isSafeInteger(number) && number > 0)) setWorkflowDraft((current) => setRecallField(current, field, number));
+                    }} />}
+                </label>
+                <p className="settings-source" id={`${id}-source`}>Effective for selected project: {field === 'enabled' ? (effective ? 'enabled' : 'disabled') : effective} · Source: {sourceLabel(source)}</p>
+                {canClear && <button className="settings-clear" type="button" aria-label={`Clear project override for ${label}`} onClick={() => {
+                  const next = clearRecallField(workflowDraft, field);
+                  setWorkflowDraft(next);
+                  saveWorkflow('project', next);
+                }}>Clear project override</button>}
+              </div>;
+            })}
+            {(() => {
+              const memory = workflowScope === 'global' ? workflowDraft?.memory || {} : workflow.global?.memory || {};
+              const authorized = memory.remoteEmbeddingsAuthorized ?? false;
+              const endpoint = memory.embeddingEndpoint ?? '';
+              return <>
+                <div className="settings-row">
+                  <p className="settings-scope-note">External search sends project information to the configured address. Permission and address are managed in Global settings.</p>
+                </div>
+                {workflowScope === 'global' ? <>
+                  <div className="settings-row"><label className="settings-toggle" htmlFor="settings-workflow-remote-authorized"><span>Allow external search</span><input id="settings-workflow-remote-authorized" type="checkbox" checked={authorized} onChange={(event) => setWorkflowDraft((current) => ({ ...current, memory: { ...(current.memory || {}), remoteEmbeddingsAuthorized: event.currentTarget.checked } }))} /></label></div>
+                  <div className="settings-row"><label className="settings-control" htmlFor="settings-workflow-embedding-endpoint"><span>Search service address</span><input id="settings-workflow-embedding-endpoint" type="url" value={endpoint} onChange={(event) => setWorkflowDraft((current) => ({ ...current, memory: { ...(current.memory || {}), embeddingEndpoint: event.currentTarget.value } }))} /></label></div>
+                </> : <p className="settings-scope-note">These settings are managed in Global settings and cannot be changed for this project.</p>}
+              </>;
+            })()}
+            {MEMORY_RECALL_TRIGGERS.map((trigger) => {
+              const field = `triggers.${trigger}`;
+              const id = `settings-workflow-memory-recall-${field.replace('.', '-')}`;
+              const configured = Object.hasOwn(workflowDraft?.memory?.recall?.triggers || {}, trigger)
+                ? workflowDraft.memory.recall.triggers[trigger]
+                : workflowScope === 'project' && Object.hasOwn(workflow.global?.memory?.recall?.triggers || {}, trigger)
+                  ? workflow.global.memory.recall.triggers[trigger] : true;
+              const effective = workflow.effective?.memory?.recall?.triggers?.[trigger] ?? true;
+              const source = workflow.sources?.memory?.recall?.triggers?.[trigger] || 'default';
+              const canClear = workflowScope === 'project' && Object.hasOwn(workflowDraft?.memory?.recall?.triggers || {}, trigger);
+              const label = MEMORY_RECALL_TRIGGER_LABELS[trigger];
+              return <div className="settings-row" key={id}>
+                <label className="settings-toggle" htmlFor={id}><span>{label}</span>
+                  <input id={id} type="checkbox" checked={configured} aria-describedby={`${id}-source`} onChange={(event) => setWorkflowDraft(recallCheckboxUpdate(field, event))} />
+                </label>
+                <p className="settings-source" id={`${id}-source`}>Effective for selected project: {effective ? 'enabled' : 'disabled'} · Source: {sourceLabel(source)}</p>
+                {canClear && <button className="settings-clear" type="button" aria-label={`Clear project override for ${label}`} onClick={() => {
+                  const next = clearRecallField(workflowDraft, field);
+                  setWorkflowDraft(next);
+                  saveWorkflow('project', next);
+                }}>Clear project override</button>}
+              </div>;
+            })}
+          </fieldset>
+        </details>}
       </section>
 
       <section

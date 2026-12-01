@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
-import { summary, search, graph, injections, preferences, preferenceEstimate, drafts, review, createRelationship, deleteRelationship } from './memory.js';
+import { summary, search, graph, injections, preferences, preferenceEstimate, recalls, drafts, review, createRelationship, deleteRelationship } from './memory.js';
 import { initVault, initUserVault } from '../../../memory/vault.js';
 import { createNode, createEdge, listEdges } from '../../../memory/graph.js';
 import { memoryGetGlobalPreferences, memoryGetProjectPreferences } from '../../../memory/tools.js';
@@ -115,6 +115,105 @@ describe('memory lib — summary', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('memory lib — privacy-preserving recall telemetry', () => {
+  it('projects only allowlisted recall aggregates and excludes sensitive sentinels', async () => {
+    const telemetryFile = path.join(fakeHome, 'recalls.jsonl');
+    fs.writeFileSync(telemetryFile, `${JSON.stringify({
+      type: 'memory-recall', ts: 123, trigger: 'taskStart', workerRole: 'worker-code', selected: 4, injected: 2, discarded: 2,
+      discardReasons: { low_relevance: 2, 'secret text': 99 }, relevance: [0.82, 0.4, -1, 'SECRET_SCORE'],
+      estimatedTokens: 240, dedup: 1, latencyMs: 7, sessionID: 'SESSION_SENTINEL',
+      task: 'TASK_SENTINEL', file: 'FILE_SENTINEL', error: 'ERROR_SENTINEL', context: 'CONTEXT_SENTINEL',
+      memories: [{ id: 'MEMORY_SENTINEL', type: 'decision' }],
+    })}\n`);
+    const result = await recalls(telemetryFile);
+    assert.deepEqual(result.recalls, [{
+      ts: 123, event: 'taskStart', workerRole: 'Code', selected: 4, injected: 2, discarded: 2,
+      discardReasons: { low_relevance: 2 }, relevance: [0.82, 0.4], estimatedTokens: 240, dedup: 1, latencyMs: 7,
+      strategy: 'lexical', providerHealth: 'not_configured', fallbackReason: null,
+      index: { indexed: 0, pending: 0, stale: 0, bytes: 0 }, embeddingLatencyMs: 0, retrievalLatencyMs: 0,
+      cacheHits: 0, cacheRate: 0, estimatedEmbeddedTokens: 0,
+      candidateSources: { lexical: 0, semantic: 0, relation: 0 }, rerankScores: [],
+    }]);
+    for (const sentinel of ['SESSION_SENTINEL', 'TASK_SENTINEL', 'FILE_SENTINEL', 'ERROR_SENTINEL', 'CONTEXT_SENTINEL', 'MEMORY_SENTINEL']) {
+      assert.equal(JSON.stringify(result).includes(sentinel), false);
+    }
+  });
+
+  it('exposes only allowlisted worker labels and leaves historical recalls unattributed', async () => {
+    const telemetryFile = path.join(fakeHome, 'recalls-worker-role.jsonl');
+    fs.writeFileSync(telemetryFile, `${JSON.stringify({
+      type: 'memory-recall', ts: 2, trigger: 'workerDispatch,taskResume',
+      workerRole: 'worker-debug', sessionID: 'PRIVATE_SESSION', task: 'PRIVATE_TASK',
+    })}\n${JSON.stringify({
+      type: 'memory-recall', ts: 1, trigger: 'taskStart', sessionID: 'LEGACY_SESSION',
+    })}\n${JSON.stringify({
+      type: 'memory-recall', ts: 0, trigger: 'taskStart', workerRole: 'PRIVATE_ROLE',
+    })}\n`);
+    const { recalls: [future, historical, unrecognized] } = await recalls(telemetryFile);
+    assert.equal(future.workerRole, 'Debug');
+    assert.equal(future.event, 'workerDispatch,taskResume');
+    assert.equal(Object.hasOwn(historical, 'workerRole'), false);
+    assert.equal(Object.hasOwn(unrecognized, 'workerRole'), false);
+    assert.doesNotMatch(JSON.stringify([future, historical, unrecognized]), /PRIVATE_SESSION|LEGACY_SESSION|PRIVATE_TASK|PRIVATE_ROLE/);
+  });
+
+  it('keeps legacy scalar relevance and bounds score arrays and reason counts', async () => {
+    const telemetryFile = path.join(fakeHome, 'recalls-legacy.jsonl');
+    fs.writeFileSync(telemetryFile, `${JSON.stringify({
+      type: 'memory-recall', relevance: 0.5,
+      discardReasons: Object.fromEntries([
+        'max_memories_per_event', 'token_budget', 'superseded', 'insufficient_relevance', 'low_relevance', 'lexical_gate',
+      ].map((reason, index) => [reason, index])),
+    })}\n${JSON.stringify({
+      type: 'memory-recall', relevance: Array.from({ length: 25 }, (_, index) => index / 25),
+    })}\n`);
+    const result = await recalls(telemetryFile);
+    assert.equal(result.recalls[0].relevance, 0.5);
+    assert.equal(Object.keys(result.recalls[0].discardReasons).length, 6);
+    assert.equal(result.recalls[1].relevance.length, 20);
+  });
+
+  it('projects allowlisted hybrid metrics and bounds all numeric values', async () => {
+    const telemetryFile = path.join(fakeHome, 'recalls-metrics.jsonl');
+    fs.writeFileSync(telemetryFile, `${JSON.stringify({
+      type: 'memory-recall', strategy: 'hybrid', providerHealth: 'available', fallbackReason: 'semantic_unavailable',
+      index: { indexed: 5, pending: 2, stale: 1, bytes: 4096, path: 'PRIVATE_PATH' },
+      embeddingLatencyMs: 12, retrievalLatencyMs: 8, cacheHits: 3, cacheRate: 0.75,
+      estimatedEmbeddedTokens: 90, candidateSources: { lexical: 4, semantic: 3, relation: 1, ids: ['PRIVATE_ID'] },
+      rerankScores: [0.9, 1.1, 1.4, 1e100, 'PRIVATE_SCORE'], endpoint: 'PRIVATE_ENDPOINT', key: 'PRIVATE_KEY',
+    })}\n${JSON.stringify({
+      type: 'memory-recall', strategy: 'unknown', providerHealth: 'PRIVATE_PROVIDER',
+      fallbackReason: 'PRIVATE_REASON', cacheRate: 2, embeddingLatencyMs: -4,
+    })}\n`);
+    const result = await recalls(telemetryFile);
+    assert.equal(result.recalls[0].strategy, 'hybrid');
+    assert.equal(result.recalls[0].providerHealth, 'available');
+    assert.deepEqual(result.recalls[0].index, { indexed: 5, pending: 2, stale: 1, bytes: 4096 });
+    assert.deepEqual(result.recalls[0].candidateSources, { lexical: 4, semantic: 3, relation: 1 });
+    assert.deepEqual(result.recalls[0].rerankScores, [0.9, 1.1, 1.4]);
+    assert.equal(result.recalls[1].strategy, 'lexical');
+    assert.equal(result.recalls[1].providerHealth, 'not_configured');
+    assert.equal(result.recalls[1].fallbackReason, null);
+    assert.equal(result.recalls[1].cacheRate, 0);
+    assert.equal(result.recalls[1].embeddingLatencyMs, 0);
+    for (const sentinel of ['PRIVATE_PATH', 'PRIVATE_ID', 'PRIVATE_SCORE', 'PRIVATE_ENDPOINT', 'PRIVATE_KEY', 'PRIVATE_PROVIDER', 'PRIVATE_REASON']) {
+      assert.equal(JSON.stringify(result).includes(sentinel), false);
+    }
+  });
+
+  it('drops unrecognized trigger and discard-reason strings', async () => {
+    const telemetryFile = path.join(fakeHome, 'recalls-hostile.jsonl');
+    fs.writeFileSync(telemetryFile, `${JSON.stringify({
+      type: 'memory-recall', trigger: 'private task details',
+      discardReasons: { 'private arbitrary message': 1, unknown_code: 2, max_memories_per_event: 3 },
+    })}\n`);
+    const { recalls: [event] } = await recalls(telemetryFile);
+    assert.equal(event.event, 'unknown');
+    assert.deepEqual(event.discardReasons, { max_memories_per_event: 3 });
+    assert.doesNotMatch(JSON.stringify(event), /private task details|private arbitrary message|unknown_code/);
   });
 });
 
@@ -334,6 +433,7 @@ describe('memory lib — read-only scope projections and preference library', ()
       fs.writeFileSync(telemetryFile, [
         {
           ts: 100, type: 'memory-injected', sessionID: 'mixed-session', prompt: 'PROMPT_SENTINEL',
+          reason: 'compacted',
           memories: [
             { id: projectOne.id, type: 'decision', scope: 'project' },
             { id: projectTwo.id, type: 'solution', scope: 'project' },
@@ -344,6 +444,7 @@ describe('memory lib — read-only scope projections and preference library', ()
         },
         {
           ts: 200, type: 'memory-injected', sessionID: 'legacy-session',
+          reason: 'PRIVATE_REASON',
           memories: [{ id: projectTwo.id, type: 'solution' }],
         },
       ].map((event) => JSON.stringify(event)).join('\n') + '\n');
@@ -358,10 +459,12 @@ describe('memory lib — read-only scope projections and preference library', ()
       const projectResult = await injections(vaultDir, telemetryFile, { scope: 'project' });
       assert.equal(projectResult.injections.length, 2);
       const mixedProjectEvent = projectResult.injections.find((event) => event.sessionID === 'mixed-session');
+      assert.equal(mixedProjectEvent.reason, 'compacted');
       assert.deepEqual(mixedProjectEvent.memories.map((node) => node.id), [projectOne.id, projectTwo.id]);
       assert.equal(mixedProjectEvent.edges.length, 1);
       assert.equal(mixedProjectEvent.edges[0].scope, 'project');
       const legacyProjectRef = projectResult.injections.find((event) => event.sessionID === 'legacy-session').memories[0];
+      assert.equal(projectResult.injections.find((event) => event.sessionID === 'legacy-session').reason, null);
       assert.equal(legacyProjectRef.scope, 'project');
       assert.equal(legacyProjectRef.available, true);
       assert.equal(JSON.stringify(projectResult).includes('global one summary'), false);

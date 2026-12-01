@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/leorsousa05/guarana"><img src="https://img.shields.io/github/stars/leorsousa05/guarana?style=for-the-badge&logo=github&logoColor=white&color=f59e0b" alt="GitHub stars"></a>
-  <a href="https://github.com/leorsousa05/guarana/tree/main"><img src="https://img.shields.io/badge/source-v1.6.0%20candidate-f59e0b?style=for-the-badge&logo=github&logoColor=white" alt="GitHub main source candidate v1.6.0, unpublished and untagged"></a>
+  <a href="https://github.com/leorsousa05/guarana/tree/main"><img src="https://img.shields.io/badge/source-v1.6.1%20candidate-f59e0b?style=for-the-badge&logo=github&logoColor=white" alt="GitHub main source candidate v1.6.1, unpublished and untagged"></a>
   <img src="https://img.shields.io/badge/core_dependencies-zero-059669?style=for-the-badge" alt="Zero core runtime dependencies">
   <br>
   <a href="https://opencode.ai/"><img src="https://img.shields.io/badge/runtime-OpenCode-111827?style=for-the-badge" alt="OpenCode runtime"></a>
@@ -29,7 +29,7 @@ and memory, while the important state stays inspectable on disk.
   <img src="https://img.shields.io/badge/license-MIT-2563eb?style=flat-square" alt="MIT license">
 </p>
 
-**Current source candidate:** `1.6.0` is unpublished and untagged; its source is on [`main`](https://github.com/leorsousa05/guarana/tree/main). The stable installation instructions below remain for the `v1.5.0` tag.
+**Current source candidate:** `1.6.1` is unpublished and untagged; its source is on [`main`](https://github.com/leorsousa05/guarana/tree/main). The stable installation instructions below remain for the `v1.5.0` tag.
 
 ## What's New in 1.5.0
 
@@ -304,10 +304,12 @@ guarana specs -h
 
 guarana workflow read [--project]
 guarana workflow set <specs|verify|memory.autoInject|learningReview.enabled|learningReview.autoAccept> <true|false> [--project]
+guarana workflow set memory.recall.<field> <value> [--project]
+guarana workflow set memory.recall.triggers.<name> <true|false> [--project]
 guarana workflow set advisor.consultationPolicy <manual|recommended> [--project]
 guarana workflow set advisor.maxConsultationsPerTask <positive-integer> [--project]
 guarana workflow set memory.preferenceInjectionBudgetTokens <positive-integer> [--project]
-guarana workflow clear [specs|verify|memory.autoInject|memory.preferenceInjectionBudgetTokens|learningReview.enabled|learningReview.autoAccept|advisor.consultationPolicy|advisor.maxConsultationsPerTask] [--project]
+guarana workflow clear [specs|verify|memory.autoInject|memory.preferenceInjectionBudgetTokens|memory.recall.<field>|memory.recall.triggers.<name>|learningReview.enabled|learningReview.autoAccept|advisor.consultationPolicy|advisor.maxConsultationsPerTask] [--project]
 guarana workflow --help
 guarana workflow -h
 
@@ -318,9 +320,12 @@ guarana --version
 Advisor commands list available OpenCode models, inspect or update scoped model settings,
 and check managed command/profile health. Workflow settings support `specs`,
 independent `verify`, and `memory.autoInject` for automatic injection of saved
-memory preferences. Setting `memory.autoInject` to `false` disables automatic
-injection but leaves explicit on-demand memory search available; clearing the
-setting restores inheritance or the enabled default. The
+memory preferences. `memory.recall.*` configures proactive, bounded recovery of
+confirmed project decisions, bugs, solutions, and refactors; its triggers can be
+enabled independently. Recall is separate from preference injection, so setting
+`memory.autoInject` to `false` disables preference injection but leaves proactive
+project-knowledge recall available. Clearing a setting restores inheritance or
+its default. The
 `memory.preferenceInjectionBudgetTokens` budget can be read, set to a positive
 integer, or cleared; project values override global settings, and clearing a
 project value restores global inheritance. `--project` selects the project

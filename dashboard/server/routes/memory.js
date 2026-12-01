@@ -1,6 +1,6 @@
 import express from 'express';
 import path from 'node:path';
-import { summary, search, graph, injections, preferences, preferenceEstimate, drafts, review, learningReviewProposals, reviewLearningProposal, createRelationship, deleteRelationship } from '../lib/memory.js';
+import { summary, search, graph, injections, preferences, preferenceEstimate, recalls, drafts, review, learningReviewProposals, reviewLearningProposal, createRelationship, deleteRelationship } from '../lib/memory.js';
 
 const invalidQuery = Symbol('invalid memory query');
 const validScopes = new Set(['project', 'global']);
@@ -57,6 +57,12 @@ export function createMemoryRouter({ root }) {
     const selectedRoot = req.projectRoot || root;
     const telemetryFile = path.join(selectedRoot, '.specs', 'state', 'telemetry', 'events.jsonl');
     res.json(await injections(vaultDir(req), telemetryFile, { limit, scope }));
+  });
+
+  router.get('/recalls', async (req, res) => {
+    const selectedRoot = req.projectRoot || root;
+    const telemetryFile = path.join(selectedRoot, '.specs', 'state', 'telemetry', 'events.jsonl');
+    res.json(await recalls(telemetryFile, { limit: req.query.limit ? Number(req.query.limit) : undefined }));
   });
 
   router.get('/preferences', async (req, res) => {

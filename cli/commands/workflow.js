@@ -75,6 +75,11 @@ async function run(args, context = {}) {
       stdoutLine(context, `saved workflow preference ${parsed.section}.${parsed.field}=${parsed.value} (${scope})`);
       return 0;
     }
+    if (parsed.command === 'set-recall') {
+      settings.setMemoryRecallField(scope, parsed.field, parsed.value, options);
+      stdoutLine(context, `saved workflow preference memory.recall.${parsed.field}=${parsed.value} (${scope})`);
+      return 0;
+    }
 
     if (parsed.command === 'set-budget') {
       settings.setPreferenceInjectionBudget(scope, parsed.budgetTokens, options);
@@ -88,6 +93,9 @@ async function run(args, context = {}) {
     } else if (parsed.command === 'clear-auto-accept') {
       settings.clearLearningReviewAutoAccept(scope, options);
       stdoutLine(context, `cleared workflow preference learningReview.autoAccept (${scope})`);
+    } else if (parsed.command === 'clear-recall') {
+      settings.clearMemoryRecallField(scope, parsed.field, options);
+      stdoutLine(context, `cleared workflow preference memory.recall.${parsed.field} (${scope})`);
     } else if (parsed.command === 'clear-field') {
       settings.clearScopedWorkflowField(scope, parsed.section, parsed.field, options);
       stdoutLine(context, `cleared workflow preference ${parsed.section}.${parsed.field} (${scope})`);

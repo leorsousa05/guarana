@@ -90,6 +90,51 @@ test('Memory SSR exposes separate workspaces, Project knowledge default, and ind
   assert.doesNotMatch(html, /Global preference library|Private global memories/);
 });
 
+test('recall observability renders aggregate safe summary only', async (t) => {
+  const { RecallObservability } = await loadMemory(t);
+  const html = render(React.createElement(RecallObservability, { data: { recalls: [{
+    event: 'taskStart', selected: 3, injected: 2, discarded: 1, discardReasons: { low_relevance: 1 },
+    relevance: [0.7, 0.42], estimatedTokens: 120, dedup: 1, latencyMs: 4, task: 'PRIVATE_SENTINEL',
+    strategy: 'hybrid', providerHealth: 'available', fallbackReason: 'semantic_unavailable',
+    index: { indexed: 5, pending: 2, bytes: 4096 }, embeddingLatencyMs: 8, retrievalLatencyMs: 3,
+    cacheHits: 2, cacheRate: 0.5, candidateSources: { lexical: 4, semantic: 3, relation: 1 },
+    rerankScores: [0.7, 0.42], estimatedEmbeddedTokens: 50,
+  }] } }));
+  assert.match(html, /taskStart/);
+  assert.match(html, /2 injected, 1 discarded/);
+  assert.match(html, /low_relevance/);
+  assert.match(html, /Relevance scores: 0\.700, 0\.420/);
+  assert.match(html, /120 estimated tokens/);
+  assert.match(html, /dedup 1 · 4 ms/);
+  assert.match(html, /provider health available/);
+  assert.match(html, /strategy hybrid/);
+  assert.match(html, /5 indexed, 2 pending, 4096 bytes/);
+  assert.match(html, /embedding 8 ms, retrieval 3 ms/);
+  assert.match(html, /cache 2 hits \(0\.5 rate\)/);
+  assert.match(html, /candidates lexical 4, semantic 3, relation 1/);
+  assert.match(html, /fallback semantic_unavailable/);
+  assert.match(html, /50 estimated embedded tokens/);
+  assert.doesNotMatch(html, /PRIVATE_SENTINEL/);
+  const unknown = render(React.createElement(RecallObservability, { data: { recalls: [{
+    event: 'taskStart', providerHealth: 'PRIVATE_PROVIDER', fallbackReason: 'PRIVATE_REASON',
+  }] } }));
+  assert.match(unknown, /provider health not_configured/);
+  assert.match(unknown, /fallback none/);
+  assert.doesNotMatch(unknown, /PRIVATE_PROVIDER|PRIVATE_REASON/);
+});
+
+test('recall observability hides unrecognized trigger and discard reasons while retaining scores above one', async (t) => {
+  const { RecallObservability } = await loadMemory(t);
+  const html = render(React.createElement(RecallObservability, { data: { recalls: [{
+    event: 'private task details', discardReasons: { 'private arbitrary message': 1, token_budget: 2 },
+    rerankScores: [1.4],
+  }] } }));
+  assert.match(html, /<strong>unknown<\/strong>/);
+  assert.match(html, /reranking scores 1\.400/);
+  assert.match(html, /token_budget \(2\)/);
+  assert.doesNotMatch(html, /private task details|private arbitrary message/);
+});
+
 test('Workspace and local tablists retain ArrowLeft, ArrowRight, Home, and End roving focus', async (t) => {
   const { handleTabKeyDown } = await loadMemory(t);
   const lists = [

@@ -29,17 +29,21 @@ test('README CLI Reference includes every documented non-dashboard command form'
     .filter((row) => /^\s*guarana\s/.test(row))
     .map(publicUsageForm);
   const featureForms = [
+    'guarana memory index status|check|rebuild|diagnose',
     'guarana memory proposals --list',
     'guarana memory proposals --approve <id>',
     'guarana memory proposals --reject <id>',
     'guarana workflow set <specs|verify|memory.autoInject|learningReview.enabled|learningReview.autoAccept> <true|false> [--project]',
-    'guarana workflow clear [specs|verify|memory.autoInject|memory.preferenceInjectionBudgetTokens|learningReview.enabled|learningReview.autoAccept|advisor.consultationPolicy|advisor.maxConsultationsPerTask] [--project]',
+    'guarana workflow set memory.recall.<field> <value> [--project]',
+    'guarana workflow set memory.recall.triggers.<name> <true|false> [--project]',
+    'guarana workflow set memory.embeddingEndpoint|memory.remoteEmbeddingsAuthorized <value>',
+    'guarana workflow clear [specs|verify|memory.autoInject|memory.preferenceInjectionBudgetTokens|memory.recall.<field>|memory.recall.triggers.<name>|memory.embeddingEndpoint|memory.remoteEmbeddingsAuthorized|learningReview.enabled|learningReview.autoAccept|advisor.consultationPolicy|advisor.maxConsultationsPerTask] [--project]',
   ];
   const missing = expectedForms.filter((form) => !featureForms.includes(form) && !documentedForms.has(form));
 
   assert.deepEqual(missing, [], 'README omits public CLI usage forms');
-  assert.ok(featureForms.slice(0, 3).every((form) => MEMORY.helpLines.some((line) => publicUsageForm(line) === form)));
-  assert.ok(featureForms.slice(3).every((form) => WORKFLOW.helpLines.some((line) => publicUsageForm(line) === form)));
+  assert.ok(featureForms.slice(0, 4).every((form) => MEMORY.helpLines.some((line) => publicUsageForm(line) === form)));
+  assert.ok(featureForms.slice(4).every((form) => WORKFLOW.helpLines.some((line) => publicUsageForm(line) === form)));
   assert.match(renderDetailedHelp(MEMORY), /guarana memory proposals --approve <id>/);
   assert.match(renderDetailedHelp(WORKFLOW), /learningReview\.autoAccept/);
 });

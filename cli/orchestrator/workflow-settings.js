@@ -12,7 +12,11 @@ const MEMORY_AUTO_INJECT_FIELD = 'autoInject';
 const LEARNING_REVIEW_AUTO_ACCEPT_FIELD = 'autoAccept';
 const ADVISOR_POLICY_FIELD = 'consultationPolicy';
 const ADVISOR_LIMIT_FIELD = 'maxConsultationsPerTask';
+const RECALL_FIELDS = ['enabled', 'maxMemoriesPerEvent', 'maxTokensPerInjection', 'maxTokensPerTask', 'minRelevance', 'strategy', 'embeddingProvider', 'embeddingModel', 'candidateLimit', 'minSimilarity', 'fusion', 'timeoutMs', 'batchSize', 'concurrency'];
+export const MEMORY_RECALL_TRIGGERS = ['taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition', 'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction'];
+const RECALL_DEFAULTS = { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1 };
 
+// Remote API credentials are read only from GUARANA_EMBEDDING_API_KEY, never workflow config.
 function assertObject(value, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError(`${label} must be an object`);
@@ -46,7 +50,7 @@ function assertSafeScopePath(file) {
 }
 
 // Settings files are partial: omitted fields inherit from the next scope.
-export function validateWorkflowSettings(settings) {
+export function validateWorkflowSettings(settings, scope) {
   assertObject(settings, 'Workflow settings');
   const normalized = {};
 
@@ -79,9 +83,20 @@ export function validateWorkflowSettings(settings) {
     const memory = settings.memory;
     assertObject(memory, 'Workflow settings section "memory"');
     for (const field of Object.keys(memory)) {
-      if (field !== PREFERENCE_BUDGET_FIELD && field !== MEMORY_AUTO_INJECT_FIELD) {
+      if (field !== PREFERENCE_BUDGET_FIELD && field !== MEMORY_AUTO_INJECT_FIELD && field !== 'recall' && field !== 'embeddingEndpoint' && field !== 'remoteEmbeddingsAuthorized') {
         throw new TypeError(`Unknown workflow settings field: memory.${field}`);
       }
+    }
+    if (scope === 'project' && (Object.hasOwn(memory, 'embeddingEndpoint') || Object.hasOwn(memory, 'remoteEmbeddingsAuthorized'))) {
+      throw new TypeError('Workflow setting memory.embeddingEndpoint and memory.remoteEmbeddingsAuthorized are global-only');
+    }
+    if (Object.hasOwn(memory, 'embeddingEndpoint')) {
+      if (typeof memory.embeddingEndpoint !== 'string' || !memory.embeddingEndpoint.trim()) throw new TypeError('Workflow setting memory.embeddingEndpoint must be a non-empty string');
+      normalized.memory = { ...(normalized.memory || {}), embeddingEndpoint: memory.embeddingEndpoint };
+    }
+    if (Object.hasOwn(memory, 'remoteEmbeddingsAuthorized')) {
+      if (typeof memory.remoteEmbeddingsAuthorized !== 'boolean') throw new TypeError('Workflow setting memory.remoteEmbeddingsAuthorized must be a boolean');
+      normalized.memory = { ...(normalized.memory || {}), remoteEmbeddingsAuthorized: memory.remoteEmbeddingsAuthorized };
     }
     if (Object.hasOwn(memory, MEMORY_AUTO_INJECT_FIELD)) {
       if (typeof memory[MEMORY_AUTO_INJECT_FIELD] !== 'boolean') {
@@ -95,6 +110,43 @@ export function validateWorkflowSettings(settings) {
         throw new TypeError(`Workflow setting memory.${PREFERENCE_BUDGET_FIELD} must be a positive integer token budget`);
       }
       normalized.memory = { ...(normalized.memory || {}), [PREFERENCE_BUDGET_FIELD]: budget };
+    }
+    if (Object.hasOwn(memory, 'recall')) {
+      const recall = memory.recall;
+      assertObject(recall, 'Workflow setting memory.recall');
+      for (const field of Object.keys(recall)) {
+        if (!RECALL_FIELDS.includes(field) && field !== 'triggers') throw new TypeError(`Unknown workflow settings field: memory.recall.${field}`);
+      }
+      const normalizedRecall = {};
+      for (const field of RECALL_FIELDS) {
+        if (!Object.hasOwn(recall, field)) continue;
+        const value = recall[field];
+        if (field === 'enabled') {
+          if (typeof value !== 'boolean') throw new TypeError(`Workflow setting memory.recall.${field} must be a boolean`);
+        } else if (['strategy', 'embeddingProvider', 'fusion'].includes(field)) {
+          const allowed = { strategy: ['lexical', 'semantic', 'hybrid'], embeddingProvider: ['ollama', 'openai-compatible'], fusion: ['rrf'] }[field];
+          if (!allowed.includes(value)) throw new TypeError(`Invalid workflow setting memory.recall.${field}`);
+        } else if (['embeddingModel'].includes(field)) {
+          if (typeof value !== 'string' || !value.trim()) throw new TypeError(`Workflow setting memory.recall.${field} must be a non-empty string`);
+        } else if (field === 'minRelevance' || field === 'minSimilarity') {
+          if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) throw new TypeError(`Workflow setting memory.recall.${field} must be a finite number in [0,1]`);
+        } else {
+          const bounds = { candidateLimit: [1, 100], timeoutMs: [100, 60000], batchSize: [1, 32], concurrency: [1, 2] };
+          const [min, max] = bounds[field] || [1, Number.MAX_SAFE_INTEGER];
+          if (!Number.isSafeInteger(value) || value < min || value > max) throw new TypeError(`Workflow setting memory.recall.${field} must be an integer in [${min},${max}]`);
+        }
+        normalizedRecall[field] = value;
+      }
+      if (Object.hasOwn(recall, 'triggers')) {
+        assertObject(recall.triggers, 'Workflow setting memory.recall.triggers');
+        normalizedRecall.triggers = {};
+        for (const [name, value] of Object.entries(recall.triggers)) {
+          if (!MEMORY_RECALL_TRIGGERS.includes(name)) throw new TypeError(`Unknown workflow memory recall trigger: ${name}`);
+          if (typeof value !== 'boolean') throw new TypeError(`Workflow setting memory.recall.triggers.${name} must be a boolean`);
+          normalizedRecall.triggers[name] = value;
+        }
+      }
+      normalized.memory = { ...(normalized.memory || {}), recall: normalizedRecall };
     }
   }
 
@@ -146,7 +198,7 @@ export function workflowSettingsPaths({
   };
 }
 
-function readScope(file) {
+function readScope(file, scope) {
   assertSafeScopePath(file);
   let raw;
   try {
@@ -155,12 +207,12 @@ function readScope(file) {
     if (error.code === 'ENOENT') return {};
     throw error;
   }
-  return validateWorkflowSettings(JSON.parse(raw));
+  return validateWorkflowSettings(JSON.parse(raw), scope);
 }
 
 export function mergeWorkflowSettings(globalSettings, projectSettings) {
-  const global = validateWorkflowSettings(globalSettings);
-  const project = validateWorkflowSettings(projectSettings);
+  const global = validateWorkflowSettings(globalSettings, 'global');
+  const project = validateWorkflowSettings(projectSettings, 'project');
   const effective = {};
   const sources = {};
 
@@ -192,6 +244,28 @@ export function mergeWorkflowSettings(globalSettings, projectSettings) {
     effective.memory[MEMORY_AUTO_INJECT_FIELD] = projectAutoInject ?? globalAutoInject;
     sources.memory[MEMORY_AUTO_INJECT_FIELD] = projectAutoInject !== undefined ? 'project' : 'global';
   }
+  effective.memory.recall = {};
+  sources.memory.recall = {};
+  for (const field of RECALL_FIELDS) {
+    const projectValue = project.memory?.recall?.[field];
+    const globalValue = global.memory?.recall?.[field];
+    effective.memory.recall[field] = projectValue ?? globalValue ?? RECALL_DEFAULTS[field];
+    sources.memory.recall[field] = projectValue !== undefined ? 'project' : globalValue !== undefined ? 'global' : 'default';
+  }
+  effective.memory.remoteEmbeddingsAuthorized = global.memory?.remoteEmbeddingsAuthorized ?? false;
+  sources.memory.remoteEmbeddingsAuthorized = global.memory?.remoteEmbeddingsAuthorized === undefined ? 'default' : 'global';
+  if (global.memory?.embeddingEndpoint !== undefined) {
+    effective.memory.embeddingEndpoint = global.memory.embeddingEndpoint;
+    sources.memory.embeddingEndpoint = 'global';
+  }
+  effective.memory.recall.triggers = {};
+  sources.memory.recall.triggers = {};
+  for (const name of MEMORY_RECALL_TRIGGERS) {
+    const projectValue = project.memory?.recall?.triggers?.[name];
+    const globalValue = global.memory?.recall?.triggers?.[name];
+    effective.memory.recall.triggers[name] = projectValue ?? globalValue ?? true;
+    sources.memory.recall.triggers[name] = projectValue !== undefined ? 'project' : globalValue !== undefined ? 'global' : 'default';
+  }
 
   effective.learningReview = {};
   sources.learningReview = {};
@@ -218,7 +292,7 @@ export function mergeWorkflowSettings(globalSettings, projectSettings) {
 // Malformed or invalid files fail closed by throwing; callers can report it.
 export function readWorkflowSettings(options = {}) {
   const files = workflowSettingsPaths(options);
-  return mergeWorkflowSettings(readScope(files.global), readScope(files.project));
+  return mergeWorkflowSettings(readScope(files.global, 'global'), readScope(files.project, 'project'));
 }
 
 function scopeFile(scope, options) {
@@ -254,7 +328,7 @@ function atomicWriteJson(file, value) {
 
 // Replaces one scope after full validation; the other scope is never touched.
 export function writeWorkflowSettings(scope, settings, options = {}) {
-  const normalized = validateWorkflowSettings(settings);
+  const normalized = validateWorkflowSettings(settings, scope);
   const file = scopeFile(scope, options);
   atomicWriteJson(file, normalized);
   return normalized;
@@ -268,7 +342,7 @@ export function setWorkflowPreference(scope, name, enabled, options = {}) {
     throw new TypeError(`Workflow setting ${name}.enabled must be a boolean`);
   }
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   current[name] = { ...(current[name] || {}), enabled };
   return writeWorkflowSettings(scope, current, options);
 }
@@ -277,7 +351,7 @@ export function setWorkflowPreference(scope, name, enabled, options = {}) {
 export function clearWorkflowPreference(scope, name, options = {}) {
   if (name === 'memory') {
     const file = scopeFile(scope, options);
-    const current = readScope(file);
+    const current = readScope(file, scope);
     delete current.memory;
     return writeWorkflowSettings(scope, current, options);
   }
@@ -285,7 +359,7 @@ export function clearWorkflowPreference(scope, name, options = {}) {
     throw new TypeError(`Unknown workflow preference: ${name}`);
   }
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   delete current[name];
   return writeWorkflowSettings(scope, current, options);
 }
@@ -295,14 +369,14 @@ export function setPreferenceInjectionBudget(scope, budget, options = {}) {
     throw new TypeError(`Workflow setting memory.${PREFERENCE_BUDGET_FIELD} must be a positive integer token budget`);
   }
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   current.memory = { ...(current.memory || {}), [PREFERENCE_BUDGET_FIELD]: budget };
   return writeWorkflowSettings(scope, current, options);
 }
 
 export function clearPreferenceInjectionBudget(scope, options = {}) {
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   if (current.memory) {
     delete current.memory[PREFERENCE_BUDGET_FIELD];
     if (!Object.keys(current.memory).length) delete current.memory;
@@ -315,14 +389,14 @@ export function setMemoryAutoInject(scope, enabled, options = {}) {
     throw new TypeError(`Workflow setting memory.${MEMORY_AUTO_INJECT_FIELD} must be a boolean`);
   }
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   current.memory = { ...(current.memory || {}), [MEMORY_AUTO_INJECT_FIELD]: enabled };
   return writeWorkflowSettings(scope, current, options);
 }
 
 export function clearMemoryAutoInject(scope, options = {}) {
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   if (current.memory) {
     delete current.memory[MEMORY_AUTO_INJECT_FIELD];
     if (!Object.keys(current.memory).length) delete current.memory;
@@ -335,7 +409,7 @@ export function setLearningReviewAutoAccept(scope, enabled, options = {}) {
     throw new TypeError(`Workflow setting learningReview.${LEARNING_REVIEW_AUTO_ACCEPT_FIELD} must be a boolean`);
   }
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   current.learningReview = {
     ...(current.learningReview || {}),
     [LEARNING_REVIEW_AUTO_ACCEPT_FIELD]: enabled,
@@ -345,7 +419,7 @@ export function setLearningReviewAutoAccept(scope, enabled, options = {}) {
 
 export function clearLearningReviewAutoAccept(scope, options = {}) {
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   if (current.learningReview) {
     delete current.learningReview[LEARNING_REVIEW_AUTO_ACCEPT_FIELD];
     if (!Object.keys(current.learningReview).length) delete current.learningReview;
@@ -355,17 +429,42 @@ export function clearLearningReviewAutoAccept(scope, options = {}) {
 
 export function setScopedWorkflowField(scope, section, field, value, options = {}) {
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   current[section] = { ...(current[section] || {}), [field]: value };
   return writeWorkflowSettings(scope, current, options);
 }
 
 export function clearScopedWorkflowField(scope, section, field, options = {}) {
   const file = scopeFile(scope, options);
-  const current = readScope(file);
+  const current = readScope(file, scope);
   if (current[section]) {
     delete current[section][field];
     if (!Object.keys(current[section]).length) delete current[section];
   }
+  return writeWorkflowSettings(scope, current, options);
+}
+
+export function setMemoryRecallField(scope, field, value, options = {}) {
+  const file = scopeFile(scope, options);
+  const current = readScope(file, scope);
+  current.memory = { ...(current.memory || {}), recall: { ...(current.memory?.recall || {}) } };
+  if (field.startsWith('triggers.')) current.memory.recall.triggers = { ...(current.memory.recall.triggers || {}), [field.slice(9)]: value };
+  else current.memory.recall[field] = value;
+  return writeWorkflowSettings(scope, current, options);
+}
+
+export function clearMemoryRecallField(scope, field, options = {}) {
+  const file = scopeFile(scope, options);
+  const current = readScope(file, scope);
+  const recall = current.memory?.recall;
+  if (!recall) return current;
+  if (field.startsWith('triggers.')) {
+    if (recall.triggers) {
+      delete recall.triggers[field.slice(9)];
+      if (!Object.keys(recall.triggers).length) delete recall.triggers;
+    }
+  } else delete recall[field];
+  if (!Object.keys(recall).length) delete current.memory.recall;
+  if (current.memory && !Object.keys(current.memory).length) delete current.memory;
   return writeWorkflowSettings(scope, current, options);
 }

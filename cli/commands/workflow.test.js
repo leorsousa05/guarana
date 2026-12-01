@@ -65,8 +65,8 @@ test('workflow read reports scoped partial settings, enabled defaults, and per-f
     assert.deepEqual(parsedOutput(await invoke(['workflow', 'read'])), {
       scope: 'global',
       settings: {},
-      effective: { specs: { enabled: true }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
-      sources: { specs: 'default', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'default' }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
+      effective: { specs: { enabled: true }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
+      sources: { specs: 'default', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'default', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
     });
     const ttyRead = await invoke(['workflow', 'read'], { stdoutTTY: true, stderrTTY: true });
     assert.equal(ttyRead.status, 0);
@@ -77,8 +77,8 @@ test('workflow read reports scoped partial settings, enabled defaults, and per-f
     assert.deepEqual(parsedOutput(await invoke(['workflow', 'read', '--project'])), {
       scope: 'project',
       settings: {},
-      effective: { specs: { enabled: true }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
-      sources: { specs: 'default', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'default' }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
+      effective: { specs: { enabled: true }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
+      sources: { specs: 'default', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'default', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
     });
     assert.deepEqual([fs.readFileSync(projectAdvisor), fs.readFileSync(globalAdvisor)], advisorBefore);
     assert.equal(fs.existsSync(path.join(project, '.guarana', 'workflow.json')), false);
@@ -101,8 +101,8 @@ test('workflow set and clear target only the selected scope and project clear re
     assert.deepEqual(parsedOutput(await invoke(['workflow', 'read'])), {
       scope: 'global',
        settings: { specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 4096 } },
-        effective: { specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 4096 }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
-        sources: { specs: 'global', verify: 'global', memory: { preferenceInjectionBudgetTokens: 'global' }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
+         effective: { specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 4096, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
+         sources: { specs: 'global', verify: 'global', memory: { preferenceInjectionBudgetTokens: 'global', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
     });
     assert.deepEqual(await invoke(['workflow', 'set', 'verify', 'true', '--project']), {
       status: 0, stdout: 'saved workflow preference verify.enabled=true (project)\n', stderr: '',
@@ -114,8 +114,8 @@ test('workflow set and clear target only the selected scope and project clear re
     assert.deepEqual(parsedOutput(await invoke(['workflow', 'read', '--project'])), {
       scope: 'project',
        settings: { verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: 1024 } },
-        effective: { specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: 1024 }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
-        sources: { specs: 'global', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'project' }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
+         effective: { specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: 1024, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
+         sources: { specs: 'global', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'project', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
     });
 
     assert.deepEqual(await invoke(['workflow', 'clear', 'verify', '--project']), {
@@ -127,8 +127,8 @@ test('workflow set and clear target only the selected scope and project clear re
     assert.deepEqual(parsedOutput(await invoke(['workflow', 'read', '--project'])), {
       scope: 'project',
        settings: {},
-        effective: { specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 4096 }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
-        sources: { specs: 'global', verify: 'global', memory: { preferenceInjectionBudgetTokens: 'global' }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
+        effective: { specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 4096, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
+        sources: { specs: 'global', verify: 'global', memory: { preferenceInjectionBudgetTokens: 'global', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
     });
 
     await invoke(['workflow', 'set', 'specs', 'true', '--project']);
@@ -150,8 +150,8 @@ test('workflow CLI exposes scoped memory auto-injection controls', async () => {
     assert.deepEqual(parsedOutput(await invoke(['workflow', 'read'])), {
       scope: 'global',
       settings: { memory: { autoInject: false } },
-      effective: { specs: { enabled: true }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null, autoInject: false }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
-      sources: { specs: 'default', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'default', autoInject: 'global' }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
+       effective: { specs: { enabled: true }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null, remoteEmbeddingsAuthorized: false, autoInject: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
+       sources: { specs: 'default', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'default', remoteEmbeddingsAuthorized: 'default', autoInject: 'global', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
     });
 
     assert.deepEqual(await invoke(['workflow', 'set', 'memory.autoInject', 'true', '--project']), {
@@ -203,6 +203,44 @@ test('learning-review enabled and Advisor policy/limit CLI fields set, read, and
   });
 });
 
+test('recall workflow CLI sets, reads, clears and inherits independently of autoInject', async () => {
+  await isolated(async () => {
+    await invoke(['workflow', 'set', 'memory.recall.maxTokensPerTask', '7000']);
+    await invoke(['workflow', 'set', 'memory.recall.triggers.taskStart', 'false']);
+    await invoke(['workflow', 'set', 'memory.autoInject', 'false']);
+    await invoke(['workflow', 'set', 'memory.recall.maxTokensPerTask', '2000', '--project']);
+    let read = parsedOutput(await invoke(['workflow', 'read', '--project']));
+    assert.equal(read.effective.memory.recall.maxTokensPerTask, 2000);
+    assert.equal(read.sources.memory.recall.maxTokensPerTask, 'project');
+    assert.equal(read.effective.memory.recall.triggers.taskStart, false);
+    assert.equal(read.sources.memory.recall.triggers.taskStart, 'global');
+    assert.equal(read.effective.memory.autoInject, false);
+    assert.equal(read.effective.memory.recall.enabled, true);
+    await invoke(['workflow', 'clear', 'memory.recall.maxTokensPerTask', '--project']);
+    read = parsedOutput(await invoke(['workflow', 'read', '--project']));
+    assert.equal(read.effective.memory.recall.maxTokensPerTask, 7000);
+    await invoke(['workflow', 'clear', 'memory.recall.triggers.taskStart']);
+    assert.equal(parsedOutput(await invoke(['workflow', 'read'])).effective.memory.recall.triggers.taskStart, true);
+  });
+});
+
+test('workflow CLI configures hybrid recall and global-only remote embedding authorization', async () => {
+  await isolated(async () => {
+    await invoke(['workflow', 'set', 'memory.recall.strategy', 'hybrid', '--project']);
+    await invoke(['workflow', 'set', 'memory.recall.timeoutMs', '60000']);
+    await invoke(['workflow', 'set', 'memory.embeddingEndpoint', 'https://example.test']);
+    await invoke(['workflow', 'set', 'memory.remoteEmbeddingsAuthorized', 'true']);
+    const read = parsedOutput(await invoke(['workflow', 'read', '--project']));
+    assert.equal(read.effective.memory.recall.strategy, 'hybrid');
+    assert.equal(read.effective.memory.recall.timeoutMs, 60000);
+    assert.equal(read.effective.memory.embeddingEndpoint, 'https://example.test');
+    assert.equal(read.effective.memory.remoteEmbeddingsAuthorized, true);
+    assert.equal((await invoke(['workflow', 'set', 'memory.remoteEmbeddingsAuthorized', 'true', '--project'])).status, 1);
+    await invoke(['workflow', 'clear', 'memory.remoteEmbeddingsAuthorized']);
+    assert.equal(parsedOutput(await invoke(['workflow', 'read'])).effective.memory.remoteEmbeddingsAuthorized, false);
+  });
+});
+
 test('workflow rejects malformed and invalid settings without overwriting them', async () => {
   await isolated(async ({ project }) => {
     const projectFile = path.join(project, '.guarana', 'workflow.json');
@@ -242,7 +280,7 @@ test('workflow argument errors and detailed help have deterministic output and n
 
     const help = await invoke(['workflow', '--help']);
     assert.deepEqual(help, { status: 0, stdout: workflow.HELP, stderr: '' });
-    assert.match(help.stdout, /guarana workflow clear \[specs\|verify\|memory\.autoInject\|memory\.preferenceInjectionBudgetTokens\|learningReview\.enabled\|learningReview\.autoAccept\|advisor\.consultationPolicy\|advisor\.maxConsultationsPerTask\] \[--project\]/);
+    assert.match(help.stdout, /guarana workflow clear .*memory\.recall/);
   });
 });
 

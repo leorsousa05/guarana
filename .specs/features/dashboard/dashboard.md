@@ -17,6 +17,10 @@ Hooked events:
 - `session.created` / `session.idle` / `session.error` / `session.compacted` → `{ts, type:"session", status, sessionID}`
 - `todo.updated` → `{ts, type:"todo", sessionID, count}`
 
+### Clarification — 2026-11-30: safe tool telemetry
+
+The implemented `tool.execute.after` event retains `{ts,type,tool,sessionID,ok}` and does not include a free-text, output-derived error. Tool-execution lifecycle events contain only the safe tool name, status, timestamp, and session association.
+
 Constraints:
 - JS, no external npm deps (local plugin; must not require a package.json).
 - Append-only JSONL, one event per line. Never throws — telemetry must not break a run (wrap in try/catch).

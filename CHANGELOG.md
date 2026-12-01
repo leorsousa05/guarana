@@ -6,6 +6,18 @@ separate maintainer action.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-01 (unpublished, untagged candidate)
+
+### Added
+- Agent + Memory brings observed worker and session activity, safe interactions, observed memory-graph and injection links, and independent recall history and engine details into the Dashboard.
+- Configurable contextual recall and hybrid lexical/semantic retrieval, including embedding-provider settings, are available through the CLI and Dashboard; remote embedding use requires explicit authorization.
+
+### Changed
+- Dashboard graph interactions, layout, and light/dark contrast are refined, with activity and recall presented through privacy-safe metadata.
+
+### Fixed
+- Starting a new task clears the prior verification condition unless a replacement is supplied, in canonical and bundled CLI flows, including direct `workflow_tick` starts.
+
 ## [1.6.0] - 2026-11-27 (unpublished, untagged candidate)
 
 ### Added

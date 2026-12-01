@@ -11,6 +11,12 @@ const SESSION_STATUSES = {
   "session.error": "error",
   "session.compacted": "compacted",
 };
+const SESSION_EXECUTION_STATUSES = {
+  "session.execution.started": "started",
+  "session.execution.succeeded": "succeeded",
+  "session.execution.failed": "failed",
+  "session.execution.interrupted": "interrupted",
+};
 const OBSERVED_SESSION_STATUSES = new Set(['busy', 'running', 'retry', 'idle', 'error', 'compacted', 'created']);
 
 const advisorState = globalThis[Symbol.for('guarana.telemetry.advisor-executions')] ||
@@ -26,6 +32,37 @@ function safeID(value) {
 function safeSessionID(value) {
   const id = safeID(value);
   return id === 'unknown' ? null : id;
+}
+function observedTimestamp(event) {
+  const data = event?.data || {};
+  const candidates = [event?.created, event?.time, event?.timestamp, data.time, data.timestamp];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'number' && Number.isFinite(candidate)) return candidate;
+    if (typeof candidate === 'string') {
+      const parsed = Date.parse(candidate);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    if (candidate && typeof candidate === 'object') {
+      const created = candidate.created;
+      if (typeof created === 'number' && Number.isFinite(created)) return created;
+    }
+  }
+  return null;
+}
+function safeCallID(value) {
+  const id = safeID(value);
+  return id && id !== 'unknown' && /^[A-Za-z0-9_.:-]{1,200}$/.test(id)
+    && !/token|password|secret|bearer|api[_-]?key/i.test(id)
+    ? id
+    : null;
+}
+function safeSkillID(value) {
+  return typeof value === 'string'
+    && value.length <= 80
+    && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)
+    && !/token|password|secret|bearer|api[_-]?key/i.test(value)
+    ? value
+    : null;
 }
 function lifecycleSource(event) {
   const data = event?.data || {};
@@ -112,10 +149,9 @@ export const GuaranaTelemetry = async ({ directory }) => {
     return null;
   }
 
-  const recordTool = (input, output, safeAdvisorTask = false) => {
+  const recordTool = (input, output) => {
     try {
       const error = resultError(output);
-      const advisorTask = safeAdvisorTask || (String(input?.tool || '').toLowerCase() === 'task' && input?.args?.subagent_type === 'guarana-advisor');
       const ev = {
         ts: Date.now(),
         type: "tool",
@@ -126,7 +162,6 @@ export const GuaranaTelemetry = async ({ directory }) => {
           "unknown",
         ok: !error,
       };
-      if (error && !advisorTask) ev.error = error;
       append(ev);
     } catch (err) {
       append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
@@ -158,6 +193,14 @@ export const GuaranaTelemetry = async ({ directory }) => {
   const recordEvent = (event) => {
     try {
       const type = event && event.type;
+      const executionStatus = SESSION_EXECUTION_STATUSES[type];
+      if (executionStatus) {
+        const sessionID = safeSessionID(event?.data?.sessionID);
+        const ts = observedTimestamp(event);
+        if (sessionID && ts !== null) {
+          append({ ts, type: 'session-execution', status: executionStatus, sessionID });
+        }
+      }
       if (type === 'session.created') {
         const { data, props, info } = lifecycleSource(event);
         const childID = safeSessionID(data.sessionID) || safeSessionID(info.id) || safeSessionID(props.sessionID) || safeSessionID(event.sessionID);
@@ -238,9 +281,18 @@ export const GuaranaTelemetry = async ({ directory }) => {
 
   return {
     'tool.execute.before': async (input, output) => {
+      const tool = safeID(input?.tool);
+      const sessionID = safeSessionID(input?.sessionID);
+      const args = output?.args || input?.args || {};
+      if (tool && tool !== 'skill' && sessionID && tool.length <= 40 && /^[A-Za-z0-9_][A-Za-z0-9_.:-]*$/.test(tool)
+        && !/token|password|secret|bearer|api[_-]?key/i.test(tool)) {
+        const execution = { ts: Date.now(), type: 'tool-execution', tool, status: 'running', sessionID };
+        const callID = safeCallID(input?.callID);
+        if (callID) execution.callID = callID;
+        append(execution);
+      }
       try {
         if (String(input?.tool || '').toLowerCase() !== 'task') return;
-        const args = output?.args || input?.args || {};
         if (args.subagent_type !== 'guarana-advisor') return;
         const parentSessionID = safeID(input?.sessionID);
         const callID = safeID(input?.callID);
@@ -279,7 +331,38 @@ export const GuaranaTelemetry = async ({ directory }) => {
           if (childSessionID) event.childSessionID = childSessionID;
           append(event);
         }
-        recordTool(input, output, advisorTask);
+        if (input?.tool === 'skill') {
+          const sessionID = safeSessionID(input?.sessionID);
+          const args = output?.args || input?.args || {};
+          const skill = safeSkillID(args?.id);
+          if (sessionID && skill) {
+            const failed = resultError(output) || output?.isError === true;
+            append({
+              ts: Date.now(),
+              type: 'skill-execution',
+              skill,
+              status: failed ? 'error' : 'completed',
+              sessionID,
+            });
+          }
+        } else {
+          recordTool(input, output);
+        }
+        const tool = safeID(input?.tool);
+        const sessionID = safeSessionID(input?.sessionID);
+        if (tool && tool !== 'skill' && sessionID && tool.length <= 40 && /^[A-Za-z0-9_][A-Za-z0-9_.:-]*$/.test(tool)
+          && !/token|password|secret|bearer|api[_-]?key/i.test(tool)) {
+          const execution = {
+            ts: Date.now(),
+            type: 'tool-execution',
+            tool,
+            status: resultError(output) || output?.isError === true ? 'error' : 'completed',
+            sessionID,
+          };
+          const executionCallID = safeCallID(input?.callID);
+          if (executionCallID) execution.callID = executionCallID;
+          append(execution);
+        }
         if (advisorTask && callID) advisorState.dispatches.delete(callID);
       } catch (err) {
         append({ ts: Date.now(), type: "telemetry-error", error: String(err) });

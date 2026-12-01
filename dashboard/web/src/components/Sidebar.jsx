@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 const WORKSPACES = [
   {
     id: 'operation',
@@ -7,6 +9,7 @@ const WORKSPACES = [
       ['now', 'Activity'],
       ['runs', 'Runs'],
       ['workflow', 'Workflow'],
+      ['agent-memory', 'Agent + Memory'],
     ],
   },
   {
@@ -26,9 +29,22 @@ const WORKSPACES = [
   },
 ];
 
-export function Sidebar({ active, onSelect }) {
+export function Sidebar({ active, onSelect, variant = 'sidebar' }) {
+  const className = variant === 'topbar' ? 'sidebar sidebar--topbar' : 'sidebar';
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    if (variant !== 'topbar') return;
+    const nav = navRef.current;
+    const button = nav?.querySelector('.sect-nav-btn--active');
+    if (!nav || !button) return;
+    const navBounds = nav.getBoundingClientRect();
+    const buttonBounds = button.getBoundingClientRect();
+    nav.scrollLeft += buttonBounds.left - navBounds.left;
+  }, [active, variant]);
+
   return (
-    <aside className="sidebar" aria-label="Dashboard sections">
+    <aside className={className} aria-label="Dashboard sections">
       <div className="sidebar-brand">
         <svg className="sidebar-brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
           <path className="brand-mark-leaf" d="M20 15C21 7 27 3 35 3c-1 8-5 13-14 14" />
@@ -41,7 +57,7 @@ export function Sidebar({ active, onSelect }) {
         </span>
       </div>
       <p className="sidebar-label">Workspaces</p>
-      <nav className="sect-nav" aria-label="Dashboard workspaces">
+      <nav className="sect-nav" aria-label="Dashboard workspaces" ref={navRef}>
         {WORKSPACES.map(({ id, label, destinations }) => (
           <section className="sect-nav-group" key={id} aria-labelledby={`sect-nav-${id}`}>
             <h2 className="sect-nav-group-title" id={`sect-nav-${id}`}>{label}</h2>

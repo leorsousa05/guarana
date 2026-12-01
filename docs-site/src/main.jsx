@@ -211,13 +211,13 @@ function Memory() {
         <p className="kicker">Memória com limites claros</p>
         <h2 id="memory-title">O que permanece<br />fica no seu disco.</h2>
         <p>Specs e estado de trabalho vivem em <code>.specs/</code>. O grafo de conhecimento do projeto fica em <code>.guarana/memory/</code>; preferências globais ficam no vault privado do usuário.</p>
-        <p>Decisões, bugs, soluções e refactors são consultados sob demanda. Novas preferências usam as categorias <code>agent_behavior</code>, <code>workflow</code> ou <code>communication</code>; preferências confirmadas nessas categorias podem entrar automaticamente no contexto. Preferências Globais confirmadas legadas sem categoria armazenada continuam elegíveis como <code>general</code>, sem reescrita do vault; preferências de projeto sem categoria continuam excluídas. A injeção tem orçamento limitado. Desativar <code>memory.autoInject</code> desliga a injeção, mas não a busca explícita.</p>
+        <p>Decisões, bugs, soluções e refactors confirmados podem ser recuperados automaticamente como contexto histórico e limitado quando tarefa, workflow, metadados de arquivos ou erros indicarem relevância. Novas preferências usam as categorias <code>agent_behavior</code>, <code>workflow</code> ou <code>communication</code>; sua injeção continua em uma configuração separada. Preferências Globais confirmadas legadas sem categoria armazenada continuam elegíveis como <code>general</code>, sem reescrita do vault; preferências de projeto sem categoria continuam excluídas. Desativar <code>memory.autoInject</code> desliga a injeção de preferências, mas não o recall proativo de conhecimento.</p>
         <a className="memory-link" href={source('docs/reference/memory.md')}>Entenda o modelo de memória <span aria-hidden="true">↗</span></a>
       </div>
       <div className="memory-map" aria-label="Separação entre arquivos de projeto e preferências privadas">
         <div className="map-row"><span>Projeto</span><code>.specs/</code><small>estado · specs · decisões</small></div>
         <div className="map-branch" aria-hidden="true">↳</div>
-        <div className="map-row map-row-muted"><span>Conhecimento</span><code>.guarana/memory/</code><small>busca sob demanda</small></div>
+        <div className="map-row map-row-muted"><span>Conhecimento</span><code>.guarana/memory/</code><small>recall contextual</small></div>
         <div className="map-divider"><span>fronteira do projeto</span></div>
         <div className="map-row map-row-global"><span>Usuário</span><code>vault global</code><small>preferências privadas</small></div>
       </div>

@@ -42,7 +42,7 @@ export function createWorkflowRouter({ root }) {
 
     let settings;
     try {
-      settings = validateWorkflowSettings(body.settings);
+      settings = validateWorkflowSettings(body.settings, scope);
     } catch (error) {
       return res.status(400).json({ error: `Invalid workflow settings: ${error.message}` });
     }

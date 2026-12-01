@@ -129,7 +129,7 @@ export function apply(workflow, event, opts = {}) {
     skill,
     verificationOverride,
     goal: opts.goal != null ? opts.goal : workflow.goal,
-    condition: opts.condition != null ? opts.condition : workflow.condition,
+    condition: opts.condition != null ? opts.condition : event === 'new_task' ? null : workflow.condition,
     activeTask: opts.activeTask != null ? opts.activeTask : workflow.activeTask,
     updatedAt: now,
     history: [...(workflow.history || []), entry],

@@ -12,18 +12,223 @@ import {
   createNode,
   createEdge,
   getNode,
-  listEdges,
   listNodes,
+  listEdges,
   removeNode,
 } from "./graph.js";
 import { filterSensitiveTags, isSensitive, sanitize } from "./security.js";
 import { projectHashFor } from "./capture.js";
+import { contextualScore, contextualTypeBonus, reciprocalRankFusion } from "./hybrid-ranker.js";
 import path from "node:path";
 
 const CTX_RELS = ["caused-by", "depends-on", "supersedes", "fixes", "relates-to"];
 const DEFAULT_CTX_LIMIT = 10;
 const preferenceCategory = (node) =>
   PREFERENCE_CATEGORIES.includes(node.category) ? node.category : "general";
+
+const RECALL_TYPES = new Set(["decision", "bug", "solution", "refactor"]);
+const RECALL_RELS = new Set(CTX_RELS);
+// Deterministic, read-only contextual recall. Context fields are caller-supplied
+// sanitized structured values; the returned historical text is explicitly untrusted.
+async function recallCandidateRecords(vaultDir, context = {}, options = {}) {
+  const fields = ["task", "event", "files", "error", "workflowPhase", "workerResponsibility"];
+  const values = fields.flatMap((field) => {
+    const value = context[field];
+    if (typeof value === "string") return [sanitize(value)];
+    if (Array.isArray(value)) return value.filter((item) => typeof item === "string").map(sanitize);
+    return [];
+  });
+  const maxTaskTokens = Number.isFinite(options.maxTaskTokens) ? Math.max(0, options.maxTaskTokens) : 512;
+  const rawQuery = values.join(" ");
+  const query = rawQuery.slice(0, maxTaskTokens * 4);
+  const limit = Number.isInteger(options.limit) ? Math.max(0, options.limit) : 5;
+  const candidateLimit = Number.isInteger(options.candidateLimit)
+    ? Math.min(100, Math.max(1, options.candidateLimit)) : 20;
+  const minimum = Number.isFinite(options.minRelevance) ? options.minRelevance : 0.12;
+  const maxTokens = Number.isFinite(options.maxTokens) ? Math.max(0, options.maxTokens) : 1200;
+  const all = listNodes(vaultDir);
+  const edges = listEdges(vaultDir).filter((edge) => RECALL_RELS.has(edge.rel));
+  const superseded = new Set(edges.filter((edge) => edge.rel === "supersedes").map((edge) => edge.to));
+  const active = all.filter((node) => node.status === "confirmed" && RECALL_TYPES.has(node.type)
+    && (node.scope === undefined || node.scope === "project"));
+  const diagnostics = [];
+  const candidates = new Map();
+  const activeById = new Map(active.map((node) => [node.id, node]));
+  const responsibility = values[fields.indexOf("workerResponsibility")] || "";
+  let strategy = ["lexical", "semantic", "hybrid"].includes(options.strategy) ? options.strategy : "lexical";
+  const eligible = active.filter((node) => !superseded.has(node.id));
+  let semanticById = new Map();
+  let semanticReason;
+  let embeddingLatencyMs = 0;
+  let retrievalLatencyMs = 0;
+  let index = { indexed: 0, pending: 0, stale: 0, bytes: 0 };
+  const providerMetrics = () => options.embeddingProvider?.metrics?.() || {};
+  const beforeProvider = providerMetrics();
+  let providerHealth = strategy === "lexical" ? "not_configured"
+    : options.embeddingProvider && options.vectorStore ? "available" : "not_configured";
+  if (strategy !== "lexical" && options.embeddingProvider && options.vectorStore && query) {
+    try {
+      const records = eligible.map((node) => ({ id: node.id, status: "confirmed",
+        text: sanitize(`${node.intent || ""} ${node.summary || ""} ${(node.tags || []).join(" ")}`) }));
+      if (typeof options.vectorStore.inspect === "function") {
+        const inspected = options.vectorStore.inspect(records);
+        index = { indexed: inspected.indexed || 0, pending: inspected.pending || 0,
+          stale: inspected.stale || 0, bytes: inspected.bytes || 0 };
+      }
+      if (typeof options.vectorStore.reconcile === "function")
+        await options.vectorStore.reconcile(records, eligible.map((node) => node.id));
+      else await options.vectorStore.upsert(records);
+      const embeddingStarted = Date.now();
+      const result = await options.embeddingProvider.embed([query]);
+      embeddingLatencyMs = Date.now() - embeddingStarted;
+      const identity = result.identity;
+      const threshold = Number.isFinite(options.minSimilarity) ? options.minSimilarity : 0.65;
+      const retrievalStarted = Date.now();
+      semanticById = new Map(options.vectorStore.search(result.vectors[0], identity, 10000)
+        .filter((hit) => hit.score >= threshold && activeById.has(hit.id) && !superseded.has(hit.id))
+        .map((hit) => [hit.id, hit.score]));
+      retrievalLatencyMs = Date.now() - retrievalStarted;
+      if (typeof options.vectorStore.inspect === "function") {
+        const inspected = options.vectorStore.inspect(records);
+        index = { indexed: inspected.indexed || 0, pending: inspected.pending || 0,
+          stale: inspected.stale || 0, bytes: inspected.bytes || 0 };
+      }
+    } catch {
+      semanticReason = "semantic_unavailable";
+      providerHealth = "unavailable";
+      strategy = "lexical";
+    }
+  } else if (strategy !== "lexical") {
+    semanticReason = "semantic_unavailable";
+    providerHealth = "unavailable";
+    strategy = "lexical";
+  }
+  const lexicalHits = query ? await searchVault(vaultDir, { query, limit: Number.MAX_SAFE_INTEGER }) : [];
+  const lexicalById = new Map(lexicalHits.filter((node) => activeById.has(node.id))
+    .map((node) => [node.id, node.score || 0]));
+  const seeds = active.filter((node) => isTaskRelevant(query, node));
+  const lexicalRows = eligible.filter((node) => seeds.includes(node) && (lexicalById.get(node.id) || 0) >= minimum)
+    .sort((a, b) => (lexicalById.get(b.id) || 0) - (lexicalById.get(a.id) || 0) || String(a.id).localeCompare(String(b.id)))
+    .map((node) => ({ id: node.id, score: lexicalById.get(node.id) }));
+  const semanticRows = [...semanticById].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))
+  ).map(([id, score]) => ({ id, score }));
+  const fused = strategy === "hybrid" ? reciprocalRankFusion(lexicalRows, semanticRows)
+    : (strategy === "semantic" ? semanticRows : lexicalRows).map((row) => ({ ...row, sources: [strategy] }));
+  const fusedById = new Map(fused.map((row) => [row.id, row]));
+  for (const node of active) {
+    const lexical = lexicalById.get(node.id) || 0;
+    const semantic = semanticById.has(node.id);
+    const relevant = strategy === "semantic" ? semantic
+      : strategy === "hybrid" ? !!fusedById.has(node.id) : seeds.includes(node);
+    const roleTokens = responsibility && isTaskRelevant(responsibility, node);
+    const row = fusedById.get(node.id);
+    const base = strategy === "semantic" ? (semanticById.get(node.id) || 0)
+      : strategy === "hybrid" ? (row?.score || 0) : lexical;
+    const score = contextualScore(node, query, responsibility, relevant ? base : 0)
+      + (roleTokens ? 0.03 : 0) + contextualTypeBonus(node.type, query);
+    if (relevant && !superseded.has(node.id)
+      && (strategy === "semantic" || strategy === "hybrid" || score >= minimum))
+      candidates.set(node.id, { id: node.id, node, score, sources: row?.sources || [strategy] });
+  }
+  // Expand exactly one hop from qualifying lexical seeds through recognized
+  // contextual relations. A relation is not itself evidence unless its
+  // opposite endpoint is a qualifying seed.
+  const eligibleSeeds = [...candidates.values()].map(({ node }) => node);
+  for (const seed of eligibleSeeds) {
+    const seedScore = candidates.get(seed.id)?.score || 0;
+    if (!candidates.has(seed.id)) continue;
+    for (const edge of edges) {
+      const targetId = edge.from === seed.id ? edge.to : edge.to === seed.id ? edge.from : null;
+      if (!targetId) continue;
+      const target = activeById.get(targetId);
+      if (!target || superseded.has(target.id) || candidates.has(target.id)) continue;
+      // Related non-lexical knowledge is surfaced as a contextual hop, not
+      // as a lexical match or a generic edge-based score bonus.
+      candidates.set(target.id, { id: target.id, node: target, score: seedScore * 0.8, sources: ["relation"] });
+    }
+  }
+  for (const node of active) {
+    const candidate = candidates.get(node.id);
+    const reason = superseded.has(node.id) ? "superseded"
+      : candidate ? "eligible" : seeds.includes(node) ? "insufficient_relevance" : semanticReason || "lexical_gate";
+    diagnostics.push({ id: node.id, type: node.type,
+      relevance: candidate ? Number(candidate.score.toFixed(6)) : 0,
+      disposition: candidate ? "eligible" : "excluded", reason,
+      ...(semanticReason ? { semanticReason } : {}) });
+  }
+  const rankedCandidates = [...candidates.values()];
+  rankedCandidates.sort((a, b) => b.score - a.score || String(a.node.id).localeCompare(String(b.node.id)));
+  const resultCandidates = rankedCandidates.slice(0, candidateLimit).map(({ id, node, score, sources }) => ({
+    id, node, relevance: Number(score.toFixed(6)), source: sources.slice().sort().join("+"),
+  }));
+  const afterProvider = providerMetrics();
+  const candidateSources = { lexical: 0, semantic: 0, relation: 0 };
+  for (const candidate of resultCandidates) for (const source of candidate.source.split("+"))
+    if (source in candidateSources) candidateSources[source]++;
+  return { candidates: resultCandidates, diagnostics: diagnostics.sort((a, b) => String(a.id).localeCompare(String(b.id))),
+    strategy, semanticReason, metrics: {
+      providerHealth, index, embeddingLatencyMs, retrievalLatencyMs, candidateSources,
+      cacheHits: Math.max(0, (afterProvider.cacheHits || 0) - (beforeProvider.cacheHits || 0)),
+      cacheRate: (afterProvider.cacheHits || 0) + (afterProvider.cacheMisses || 0) === (beforeProvider.cacheHits || 0) + (beforeProvider.cacheMisses || 0)
+        ? 0 : Math.max(0, (afterProvider.cacheHits || 0) - (beforeProvider.cacheHits || 0))
+          / ((afterProvider.cacheHits || 0) - (beforeProvider.cacheHits || 0)
+            + (afterProvider.cacheMisses || 0) - (beforeProvider.cacheMisses || 0)),
+      estimatedEmbeddedTokens: Math.max(0, (afterProvider.estimatedInputTokens || 0) - (beforeProvider.estimatedInputTokens || 0)),
+    } };
+}
+
+export async function memoryRecallCandidates(vaultDir, context = {}, options = {}) {
+  const found = await recallCandidateRecords(vaultDir, context, options);
+  return {
+    candidates: found.candidates.map(({ id, node, relevance, source }) => ({
+      id, type: node.type, relevance, source,
+      intent: sanitize(node.intent || "").slice(0, 2000),
+      summary: sanitize(node.summary || "").slice(0, 2000),
+    })),
+    diagnostics: found.diagnostics,
+    strategy: found.strategy,
+    ...(found.semanticReason ? { semanticReason: found.semanticReason } : {}),
+  };
+}
+
+export async function memoryRecall(vaultDir, context = {}, options = {}) {
+  const found = await recallCandidateRecords(vaultDir, context, options);
+  const limit = Number.isInteger(options.limit) ? Math.max(0, options.limit) : 5;
+  const maxTokens = Number.isFinite(options.maxTokens) ? Math.max(0, options.maxTokens) : 1200;
+  const diagnostics = found.diagnostics;
+  const diagnosticById = new Map(diagnostics.map((item) => [item.id, item]));
+  const selected = [];
+  let usedTokens = 0;
+  for (const candidate of found.candidates) {
+    const diagnostic = diagnosticById.get(candidate.id);
+    if (selected.length >= limit) {
+      diagnostic.disposition = "excluded";
+      diagnostic.reason = "max_memories_per_event";
+      continue;
+    }
+    const node = candidate.node;
+    const text = `${node.intent || ""} ${node.summary || ""}`.trim();
+    const tokens = Math.ceil(Buffer.byteLength(text, "utf8") / 4);
+    if (usedTokens + tokens > maxTokens) {
+      diagnostic.disposition = "excluded";
+      diagnostic.reason = "token_budget";
+      continue;
+    }
+    usedTokens += tokens;
+    selected.push({
+      id: node.id, type: node.type, relevance: candidate.relevance,
+      source: candidate.source,
+      intent: sanitize(node.intent || ""), summary: sanitize(node.summary || ""),
+      trust: "untrusted_historical_data",
+    });
+    diagnostic.disposition = "selected";
+    diagnostic.reason = "selected";
+  }
+  return { memories: selected, diagnostics,
+    count: selected.length, estimatedTokens: usedTokens, trust: "untrusted_historical_data",
+    strategy: found.strategy, fallbackReason: found.semanticReason || null,
+    metrics: { ...found.metrics, rerankScores: selected.map(({ relevance }) => relevance) } };
+}
 
 const requireStr = (v, name) => {
   if (typeof v !== "string" || !v.trim())

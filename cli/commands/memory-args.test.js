@@ -10,6 +10,8 @@ describe('parseMemoryArgs', () => {
     ['--help', ['--help'], { command: 'help' }],
     ['-h', ['-h'], { command: 'help' }],
     ['init', ['init'], { command: 'init' }],
+    ['vector index status', ['index', 'status'], { command: 'index', action: 'status' }],
+    ['vector index rebuild', ['index', 'rebuild'], { command: 'index', action: 'rebuild' }],
     ['status ignores extra arguments', ['status', 'extra'], { command: 'status' }],
     ['search term and all filters', [
       'search', 'coffee', '--type', 'decision', '--project', 'HASH',
@@ -105,6 +107,7 @@ describe('parseMemoryArgs', () => {
     [['search', '--limit'], 'missing value for --limit'],
     [['export'], 'missing file: guarana memory export <file>'],
     [['import'], 'missing file: guarana memory import <file>'],
+    [['index'], 'usage: guarana memory index status|check|rebuild|diagnose'],
     [['compact', '--threshold', '-1'], 'invalid --threshold value: -1'],
     [['compact', '--threshold'], 'missing value for --threshold'],
     [['prune'], 'invalid --keep value: undefined'],

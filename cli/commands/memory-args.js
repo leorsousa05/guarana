@@ -46,6 +46,13 @@ function parseMemoryArgs(args) {
     return { command: 'search', term, options };
   }
 
+  if (subcommand === 'index') {
+    const action = args[1];
+    if (!['status', 'check', 'rebuild', 'diagnose'].includes(action))
+      fail('usage: guarana memory index status|check|rebuild|diagnose');
+    return { command: 'index', action };
+  }
+
   if (subcommand === 'export' || subcommand === 'import') {
     const file = args[1];
     if (!file) fail(`missing file: guarana memory ${subcommand} <file>`);

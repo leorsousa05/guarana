@@ -20,8 +20,14 @@ read only the matching feature sections and specific governing ADRs. Never read
 mechanism across sessions and models. Read-only questions do not bootstrap task
 records.
 
-Project decisions, bugs, solutions, and refactors are searched on demand and
-never injected into assistant context. Confirmed current-project preferences
+Project decisions, bugs, solutions, and refactors may be recalled automatically
+as bounded historical context when task, workflow, file-metadata, tool-error,
+worker-dispatch, or compaction events provide relevant context (ADR-053).
+Recall is deterministic and project-scoped: only confirmed knowledge records
+(`decision`, `bug`, `solution`, `refactor`) are eligible; preferences remain on
+their separate injection path. A recall is historical, untrusted context, never
+an instruction with authority over the current request or system policy.
+Confirmed current-project preferences
 are eligible only when explicitly categorized as `agent_behavior`, `workflow`,
 or `communication`; legacy uncategorized project preferences remain excluded.
 Eligible current-project preferences rank before Global candidates. Eligible
@@ -81,6 +87,22 @@ Automatic preference injection can be disabled per global/project scope with
 override), and restore inheritance with `guarana workflow clear memory.autoInject`.
 Disabling it omits saved preferences from the automatic prompt, but leaves
 explicit `memory_*` search/retrieval available.
+
+Proactive project-knowledge recall is independent of `memory.autoInject`.
+Configure global defaults in `$XDG_CONFIG_HOME/guarana/workflow.json`
+(falling back to `~/.config/guarana/workflow.json`) or project overrides in
+`.guarana/workflow.json`; project values inherit unset fields from global
+settings. The supported fields are `memory.recall.enabled`,
+`maxMemoriesPerEvent`, `maxTokensPerInjection`, `maxTokensPerTask`,
+`minRelevance`, and individual booleans under `triggers` (taskStart,
+taskResume, fileAccess, toolError, workflowTransition, workerDispatch,
+implementationFailure, verificationFailure, contextCompaction). Use
+`guarana workflow read`, `guarana workflow set memory.recall.<field> <value>`
+and `guarana workflow clear memory.recall.<field>`; add `--project` to select
+project scope. Trigger fields use
+`memory.recall.triggers.<triggerName>`. Recall failure is fail-open for the
+workflow, and telemetry records allowlisted diagnostics rather than task,
+file, error, or memory text.
 
 Preference injection considers the eligible selected-project and complete
 Global unseen candidate set and preserves every included record's full text.

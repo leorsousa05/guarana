@@ -13,8 +13,8 @@ import { buildSystemBlock, buildInjection, resolveSkillBody, completionAction } 
 import { ensureSpecs, taskSlug } from './specs.js';
 import {
   clearLearningReviewAutoAccept, clearMemoryAutoInject, clearPreferenceInjectionBudget, clearWorkflowPreference, readWorkflowSettings,
-  setLearningReviewAutoAccept, setMemoryAutoInject, setPreferenceInjectionBudget, setWorkflowPreference,
-  validateWorkflowSettings, workflowSettingsPaths, writeWorkflowSettings,
+  setLearningReviewAutoAccept, setMemoryAutoInject, setMemoryRecallField, clearMemoryRecallField, setPreferenceInjectionBudget, setWorkflowPreference,
+  validateWorkflowSettings, workflowSettingsPaths, writeWorkflowSettings, mergeWorkflowSettings,
   setScopedWorkflowField, clearScopedWorkflowField,
 } from './workflow-settings.js';
 
@@ -80,13 +80,13 @@ test('workflow settings default on, use isolated XDG paths, and merge fields ind
   const empty = readWorkflowSettings(options);
   assert.deepEqual(empty.effective, {
     specs: { enabled: true }, verify: { enabled: true },
-    memory: { preferenceInjectionBudgetTokens: null },
+     memory: { preferenceInjectionBudgetTokens: null, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } },
     learningReview: { enabled: false, autoAccept: false },
     advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
   });
   assert.deepEqual(empty.sources, {
     specs: 'default', verify: 'default',
-    memory: { preferenceInjectionBudgetTokens: 'default' },
+     memory: { preferenceInjectionBudgetTokens: 'default', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } },
     learningReview: { enabled: 'default', autoAccept: 'default' },
     advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' },
   });
@@ -98,12 +98,12 @@ test('workflow settings default on, use isolated XDG paths, and merge fields ind
   writeWorkflowSettings('project', { verify: { enabled: true } }, options);
   let resolved = readWorkflowSettings(options);
   assert.deepEqual(resolved.effective, {
-    specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null },
+    specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } },
     learningReview: { enabled: false, autoAccept: false },
     advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
   });
   assert.deepEqual(resolved.sources, {
-    specs: 'global', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'default' },
+    specs: 'global', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'default', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } },
     learningReview: { enabled: 'default', autoAccept: 'default' },
     advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' },
   });
@@ -111,7 +111,7 @@ test('workflow settings default on, use isolated XDG paths, and merge fields ind
   clearWorkflowPreference('project', 'verify', options);
   resolved = readWorkflowSettings(options);
   assert.deepEqual(resolved.effective, {
-    specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: null },
+    specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: null, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } },
     learningReview: { enabled: false, autoAccept: false },
     advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
   });
@@ -121,7 +121,7 @@ test('workflow settings default on, use isolated XDG paths, and merge fields ind
   setWorkflowPreference('project', 'specs', false, options);
   resolved = readWorkflowSettings(options);
   assert.deepEqual(resolved.effective, {
-    specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null },
+    specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: null, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } },
     learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
   });
   clearWorkflowPreference('project', 'specs', options);
@@ -160,6 +160,69 @@ test('automatic memory injection inherits per scope and can be disabled or resto
   resolved = readWorkflowSettings(options);
   assert.equal(resolved.effective.memory.autoInject, false);
   assert.equal(resolved.sources.memory.autoInject, 'global');
+});
+
+test('memory recall validates and inherits scalar and trigger fields independently of autoInject', () => {
+  const root = tmp();
+  const options = { directory: path.join(root, 'project'), env: { XDG_CONFIG_HOME: path.join(root, 'xdg') } };
+  const defaults = readWorkflowSettings(options);
+  assert.deepEqual(defaults.effective.memory.recall, {
+    enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1,
+    triggers: Object.fromEntries(['taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition', 'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction'].map((name) => [name, true])),
+  });
+  setMemoryRecallField('global', 'maxTokensPerTask', 7000, options);
+  setMemoryRecallField('global', 'triggers.taskStart', false, options);
+  setMemoryAutoInject('global', false, options);
+  setMemoryRecallField('project', 'maxTokensPerTask', 2000, options);
+  let resolved = readWorkflowSettings(options);
+  assert.equal(resolved.effective.memory.recall.maxTokensPerTask, 2000);
+  assert.equal(resolved.sources.memory.recall.maxTokensPerTask, 'project');
+  assert.equal(resolved.effective.memory.recall.triggers.taskStart, false);
+  assert.equal(resolved.sources.memory.recall.triggers.taskStart, 'global');
+  assert.equal(resolved.effective.memory.autoInject, false);
+  assert.equal(resolved.effective.memory.recall.enabled, true);
+  clearMemoryRecallField('project', 'maxTokensPerTask', options);
+  assert.equal(readWorkflowSettings(options).effective.memory.recall.maxTokensPerTask, 7000);
+  for (const invalid of [
+    { memory: { recall: { enabled: 'true' } } },
+    { memory: { recall: { maxTokensPerTask: 0 } } },
+    { memory: { recall: { minRelevance: Infinity } } },
+    { memory: { recall: { minRelevance: 1.1 } } },
+    { memory: { recall: { triggers: { unknownTrigger: true } } } },
+  ]) assert.throws(() => validateWorkflowSettings(invalid), TypeError);
+  assert.equal(validateWorkflowSettings({ memory: { recall: { minSimilarity: 0 } } }).memory.recall.minSimilarity, 0);
+});
+
+test('hybrid recall controls inherit independently and remote controls remain global-only', () => {
+  const root = tmp();
+  const options = { directory: path.join(root, 'project'), env: { XDG_CONFIG_HOME: path.join(root, 'xdg') } };
+  const recall = {
+    strategy: 'hybrid', embeddingProvider: 'openai-compatible', embeddingModel: 'model-x',
+    candidateLimit: 50, minSimilarity: 0.4, fusion: 'rrf', timeoutMs: 30000, batchSize: 16, concurrency: 2,
+  };
+  writeWorkflowSettings('global', { memory: { recall, embeddingEndpoint: 'https://example.test', remoteEmbeddingsAuthorized: true } }, options);
+  writeWorkflowSettings('project', { memory: { recall: { strategy: 'semantic', candidateLimit: 10 } } }, options);
+  const resolved = readWorkflowSettings(options);
+  for (const [field, value] of Object.entries(recall)) {
+    assert.equal(resolved.effective.memory.recall[field], field === 'strategy' ? 'semantic' : field === 'candidateLimit' ? 10 : value);
+    assert.equal(resolved.sources.memory.recall[field], ['strategy', 'candidateLimit'].includes(field) ? 'project' : 'global');
+  }
+  assert.equal(resolved.effective.memory.remoteEmbeddingsAuthorized, true);
+  assert.equal(resolved.effective.memory.embeddingEndpoint, 'https://example.test');
+  assert.equal(resolved.sources.memory.remoteEmbeddingsAuthorized, 'global');
+  assert.throws(() => writeWorkflowSettings('project', { memory: { remoteEmbeddingsAuthorized: true } }, options), /global-only/);
+  assert.throws(() => writeWorkflowSettings('project', { memory: { embeddingEndpoint: 'https://example.test' } }, options), /global-only/);
+  assert.throws(() => mergeWorkflowSettings({}, { memory: { remoteEmbeddingsAuthorized: true } }), /global-only/);
+  const projectFile = workflowSettingsPaths(options).project;
+  fs.mkdirSync(path.dirname(projectFile), { recursive: true });
+  fs.writeFileSync(projectFile, JSON.stringify({ memory: { remoteEmbeddingsAuthorized: true } }));
+  assert.throws(() => readWorkflowSettings(options), /global-only/);
+  for (const invalid of [
+    { memory: { recall: { unknownControl: 1 } } },
+    { memory: { recall: { candidateLimit: 101 } } },
+    { memory: { recall: { strategy: 'auto' } } },
+    { memory: { embeddingApiKey: 'secret' } },
+  ]) assert.throws(() => validateWorkflowSettings(invalid), TypeError);
 });
 
 test('learning review auto-accept uses the exact contract, defaults off, and inherits project over global', () => {

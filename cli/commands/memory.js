@@ -55,6 +55,78 @@ async function searchMemory(parsed, vaultDir, searchVault, context = {}) {
   stdoutLine(context, `${results.length} confirmed match(es)`);
 }
 
+async function memoryIndex(action, vaultDir, graph, context) {
+  const [providerModule, storeModule, orchestratorSettings] = await Promise.all([
+    import(pathToFileURL(path.join(engineDir(), 'embedding-provider.js')).href),
+    import(pathToFileURL(path.join(engineDir(), 'vector-store.js')).href),
+    import(pathToFileURL(path.join(__dirname, '..', '..', 'orchestrator', 'workflow-settings.js')).href),
+  ]);
+  const effective = orchestratorSettings.readWorkflowSettings({ directory: process.cwd() }).effective;
+  const memory = effective.memory || {};
+  const recall = memory.recall || {};
+  const kind = recall.embeddingProvider || 'ollama';
+  const model = recall.embeddingModel || 'bge-m3';
+  const endpoint = memory.embeddingEndpoint || undefined;
+  const authorized = memory.remoteEmbeddingsAuthorized === true;
+  const loopback = (value) => {
+    try { const host = new URL(value).hostname.toLowerCase(); return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host); }
+    catch { return false; }
+  };
+  const remoteBlocked = (kind === 'openai-compatible' && (!authorized || !endpoint))
+    || (kind === 'ollama' && endpoint && !loopback(endpoint) && !authorized);
+  const endpointIdentity = endpoint ? require('crypto').createHash('sha256').update(endpoint).digest('hex') : 'default';
+  const indexFile = path.join(vaultDir, 'recall-vectors',
+    `${kind}-${require('crypto').createHash('sha256').update(`${model}::${endpointIdentity}`).digest('hex').slice(0, 16)}.json`);
+  const records = graph.listNodes(vaultDir).filter((node) =>
+    node.status === 'confirmed' && (node.scope === undefined || node.scope === 'project')
+    && ['decision', 'bug', 'solution', 'refactor'].includes(node.type))
+    .map((node) => ({ id: node.id, status: node.status, text: [node.intent, node.summary, ...(node.tags || [])].filter(Boolean).join('\n') }));
+  const store = storeModule.createVectorStore({
+    filePath: indexFile,
+    provider: { provider: kind, model, embed: async () => { throw new Error('provider unavailable'); } },
+  });
+  const counts = store.inspect(records);
+  stdoutLine(context, `index: indexed ${counts.indexed}, pending ${counts.pending}, stale ${counts.stale}, integrity ${counts.integrity}, bytes ${counts.bytes}`);
+  if (action === 'status') return;
+  if (action === 'check' || action === 'diagnose' || action === 'rebuild') {
+    let health = { available: false };
+    let latency = null;
+    let provider = null;
+    if (remoteBlocked) {
+      stdoutLine(context, `provider: unavailable (${kind === 'openai-compatible' ? 'remote_not_authorized' : 'remote_ollama_not_authorized'})`);
+    } else {
+      try {
+        provider = providerModule.createEmbeddingProvider({
+          kind, model, baseUrl: endpoint, authorized: kind !== 'openai-compatible' || authorized,
+          apiKey: kind === 'openai-compatible' ? process.env.GUARANA_EMBEDDING_API_KEY : undefined,
+          timeoutMs: recall.timeoutMs,
+        });
+        const started = Date.now();
+        health = await provider.health();
+        latency = Date.now() - started;
+        stdoutLine(context, `provider: ${health.available ? 'available' : 'unavailable'} (${kind}/${model}${health.identity?.dimension ? `/dimension ${health.identity.dimension}` : ''}${latency !== null ? `, ${latency}ms` : ''})`);
+      } catch {
+        stdoutLine(context, `provider: unavailable (${kind}/${model})`);
+      }
+    }
+    if (action === 'rebuild') {
+      if (!health.available || !provider) {
+        stdoutLine(context, 'rebuild: skipped; provider unavailable');
+        return;
+      }
+      const realStore = storeModule.createVectorStore({ filePath: indexFile, provider, concurrency: recall.concurrency });
+      const result = await realStore.rebuild(records);
+      stdoutLine(context, `rebuild: indexed ${result.indexed}, skipped ${result.skipped}`);
+    } else if (action === 'diagnose') {
+      stdoutLine(context, `fallback: ${recall.strategy === 'lexical' || !recall.strategy ? 'lexical (configured)' : 'lexical fallback available'}`);
+      if (counts.pending) stdoutLine(context, `action: run \`guarana memory index rebuild\` to index pending eligible memories`);
+      if (counts.stale) stdoutLine(context, 'action: rebuild to remove stale derived entries');
+      if (counts.integrity === 'identity-mismatch') stdoutLine(context, 'action: rebuild because the stored provider/model differs from configuration');
+      if (!health.available) stdoutLine(context, 'action: check provider availability and global authorization/endpoint settings');
+    }
+  }
+}
+
 async function run(args, context = {}) {
   const { vault, graph, search, tools, compact } = await engine();
   const vaultDir = vault.projectVaultDir(process.cwd());
@@ -82,6 +154,12 @@ async function run(args, context = {}) {
       if (cfg.maxNodes != null && nodes.length > cfg.maxNodes) {
         stdoutLine(context, `WARNING: node count (${nodes.length}) exceeds maxNodes (${cfg.maxNodes}). Run \`guarana memory compact\` or \`guarana memory prune\`.`);
       }
+      break;
+    }
+    case 'index': {
+      requireVault(vaultDir);
+      try { await memoryIndex(parsed.action, vaultDir, graph, context); }
+      catch (error) { stdoutLine(context, `index operation unavailable: ${error.message}`); }
       break;
     }
     case 'search': {

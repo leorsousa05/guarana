@@ -57,6 +57,25 @@ const preferenceCategories = new Set(['agent_behavior', 'workflow', 'communicati
 const preferenceCategory = (node) =>
   preferenceCategories.has(node.category) ? node.category : 'general';
 const isPreferencePriority = (priority) => priority === 'essential' || priority === 'normal';
+const recallTriggers = [
+  'taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition',
+  'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction',
+];
+const recallDiscardReasons = [
+  'max_memories_per_event', 'token_budget', 'superseded', 'insufficient_relevance',
+  'low_relevance', 'lexical_gate',
+];
+const recallInjectionReasons = new Set(['session-start', 'compacted', 'new-memories']);
+const recallWorkerRoles = new Map([
+  ['worker-code', 'Code'], ['code', 'Code'],
+  ['worker-debug', 'Debug'], ['debug', 'Debug'],
+  ['worker-research', 'Research'], ['research', 'Research'],
+  ['worker-specs', 'Specs'], ['specs', 'Specs'],
+  ['worker-verify', 'Verify'], ['verify_worker', 'Verify'], ['verify', 'Verify'],
+  ['worker-build', 'Build'], ['build', 'Build'],
+  ['worker-plan', 'Plan'], ['plan', 'Plan'],
+  ['guarana-advisor', 'Advisor'],
+]);
 
 // Node/edge counts broken down by type and draft/confirmed status.
 export async function summary(vaultDir, opts = {}) {
@@ -168,6 +187,67 @@ export async function preferenceEstimate(projectVaultDir) {
   } catch (err) {
     return { error: errMsg(err) };
   }
+}
+
+// Recall telemetry is intentionally projected from aggregate fields only. Never
+// return the source event, context, task, or file metadata to the dashboard.
+export async function recalls(telemetryFile, opts = {}) {
+  const limit = Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, 100) : 40;
+  const bounded = (value, max = 1_000_000_000) =>
+    Number.isFinite(value) && value >= 0 && value <= max ? value : null;
+  const count = (value) => bounded(value) ?? 0;
+  const enumValue = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
+  const triggerValue = (value) => {
+    if (typeof value !== 'string') return 'unknown';
+    const triggers = [...new Set(value.split(',').map((trigger) => trigger.trim())
+      .filter((trigger) => recallTriggers.includes(trigger)))];
+    return triggers.length ? triggers.join(',') : 'unknown';
+  };
+  const reasons = ['provider_cooldown', 'remote_not_authorized', 'provider_configuration',
+    'provider_unavailable', 'semantic_unavailable'];
+  const sources = ['lexical', 'semantic', 'relation'];
+  const aggregate = (value, keys, max = 1_000_000_000) => Object.fromEntries(keys.map((key) =>
+    [key, bounded(value?.[key], max) ?? 0]));
+  return {
+    recalls: readJsonl(telemetryFile)
+      .filter((event) => event.type === 'memory-recall')
+      .sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0))
+      .slice(0, limit)
+      .map((event) => ({
+        ts: typeof event.ts === 'number' ? event.ts : null,
+        event: triggerValue(event.trigger),
+        ...(recallWorkerRoles.has(event.workerRole || event.agent)
+          ? { workerRole: recallWorkerRoles.get(event.workerRole || event.agent) }
+          : {}),
+        selected: count(event.selected),
+        injected: count(event.injected),
+        discarded: count(event.discarded),
+        discardReasons: event.discardReasons && typeof event.discardReasons === 'object' && !Array.isArray(event.discardReasons)
+          ? Object.fromEntries(Object.entries(event.discardReasons)
+            .filter(([reason, value]) => recallDiscardReasons.includes(reason)
+              && bounded(value) !== null)
+            .slice(0, 20))
+          : {},
+        relevance: Array.isArray(event.relevance)
+          ? event.relevance.filter((score) => bounded(score, 2) !== null).slice(0, 20)
+          : bounded(event.relevance, 2),
+        estimatedTokens: bounded(event.estimatedTokens),
+        dedup: count(event.dedup),
+        latencyMs: bounded(event.latencyMs, 10_000_000),
+        strategy: enumValue(event.strategy, ['lexical', 'semantic', 'hybrid'], 'lexical'),
+        providerHealth: enumValue(event.providerHealth, ['available', 'unavailable', 'not_configured'], 'not_configured'),
+        fallbackReason: enumValue(event.fallbackReason, reasons, null),
+        index: aggregate(event.index, ['indexed', 'pending', 'stale', 'bytes']),
+        embeddingLatencyMs: bounded(event.embeddingLatencyMs, 10_000_000) ?? 0,
+        retrievalLatencyMs: bounded(event.retrievalLatencyMs, 10_000_000) ?? 0,
+        cacheHits: count(event.cacheHits),
+        cacheRate: bounded(event.cacheRate, 1) ?? 0,
+        estimatedEmbeddedTokens: count(event.estimatedEmbeddedTokens),
+        candidateSources: aggregate(event.candidateSources, sources),
+        rerankScores: Array.isArray(event.rerankScores)
+          ? event.rerankScores.filter((score) => bounded(score, 2) !== null).slice(0, 20) : [],
+      })),
+  };
 }
 
 // Confirmed-only search; draft isolation is enforced by the engine.
@@ -328,7 +408,7 @@ export async function injections(vaultDir, telemetryFile, opts = {}) {
           ts: event.ts ?? null,
           sessionID: event.sessionID || 'unknown',
           workflowState: event.workflowState || null,
-          reason: event.reason || null,
+          reason: recallInjectionReasons.has(event.reason) ? event.reason : null,
           memories,
           edges,
         };

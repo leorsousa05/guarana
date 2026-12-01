@@ -8,6 +8,8 @@ import { MemoryInjections } from './MemoryInjections.jsx';
 import { MemoryPreferences } from './MemoryPreferences.jsx';
 
 const TYPE_LABEL = { decision: 'decision', bug: 'bug', solution: 'solution', refactor: 'refactor', preference: 'preference', supernode: 'supernode', atom: 'atom' };
+const RECALL_TRIGGERS = new Set(['taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition', 'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction']);
+const RECALL_DISCARD_REASONS = new Set(['max_memories_per_event', 'token_budget', 'superseded', 'insufficient_relevance', 'low_relevance', 'lexical_gate']);
 
 const WORKSPACES = [
   ['project', 'Project knowledge', 'Selected-project records, graph, drafts, and legacy history'],
@@ -178,9 +180,36 @@ export function MemorySummary({ data }) {
   );
 }
 
+export function RecallObservability({ data }) {
+  const events = Array.isArray(data?.recalls) ? data.recalls : [];
+  if (!events.length) return <p>No recall events recorded.</p>;
+  const relevanceText = (relevance) => Array.isArray(relevance)
+    ? relevance.length ? relevance.map((score) => typeof score === 'number' && Number.isFinite(score) ? score.toFixed(3) : '—').join(', ') : '—'
+    : relevance ?? '—';
+  return <section aria-label="Recall observability">
+    <h4>Contextual recall activity</h4>
+    <ul>{events.map((event, index) => <li key={`${event.ts}-${index}`}>
+       <strong>{RECALL_TRIGGERS.has(event.event) ? event.event : 'unknown'}</strong>: {event.selected} selected, {event.injected} injected, {event.discarded} discarded
+      {' · '}relevance scores <span aria-label={`Relevance scores: ${relevanceText(event.relevance)}`}>{relevanceText(event.relevance)}</span> · {event.estimatedTokens ?? '—'} estimated tokens
+      {' · '}dedup {event.dedup} · {event.latencyMs ?? '—'} ms
+      {' · '}provider health {['available', 'unavailable', 'not_configured'].includes(event.providerHealth) ? event.providerHealth : 'not_configured'}
+      {' · '}strategy {['lexical', 'semantic', 'hybrid'].includes(event.strategy) ? event.strategy : 'lexical'}
+      {' · '}index {event.index?.indexed ?? 0} indexed, {event.index?.pending ?? 0} pending, {event.index?.bytes ?? 0} bytes
+      {' · '}embedding {event.embeddingLatencyMs ?? 0} ms, retrieval {event.retrievalLatencyMs ?? 0} ms
+      {' · '}cache {event.cacheHits ?? 0} hits ({event.cacheRate ?? 0} rate)
+      {' · '}candidates lexical {event.candidateSources?.lexical ?? 0}, semantic {event.candidateSources?.semantic ?? 0}, relation {event.candidateSources?.relation ?? 0}
+      {' · '}reranking scores {relevanceText(event.rerankScores)}
+      {' · '}fallback {['provider_cooldown', 'remote_not_authorized', 'provider_configuration', 'provider_unavailable', 'semantic_unavailable'].includes(event.fallbackReason) ? event.fallbackReason : 'none'}
+      {' · '}{event.estimatedEmbeddedTokens ?? 0} estimated embedded tokens
+      {Object.entries(event.discardReasons || {}).filter(([reason]) => RECALL_DISCARD_REASONS.has(reason)).length > 0 && <span> · discard reasons: {Object.entries(event.discardReasons || {}).filter(([reason]) => RECALL_DISCARD_REASONS.has(reason)).map(([reason, count]) => `${reason} (${count})`).join(', ')}</span>}
+    </li>)}</ul>
+  </section>;
+}
+
 function ProjectKnowledge({ tab, setTab }) {
   const projectFetch = useProjectFetch();
   const summary = usePoll('/api/memory/summary?scope=project', 5000);
+  const recallData = usePoll('/api/memory/recalls', 5000);
   const graph = usePoll('/api/memory/graph?scope=project', 5000);
   const [sel, setSel] = useState(null);
   const [q, setQ] = useState('');
@@ -289,6 +318,7 @@ function ProjectKnowledge({ tab, setTab }) {
           </header>
           {!summary.data && !summary.error && <p className="loading" role="status">loading project summary…</p>}
           {sdata && <MemorySummary data={sdata} />}
+          <RecallObservability data={recallData.data} />
           {sdata && memorySummaryRows(sdata)[0]?.[1] === 0 && <EmptyState copy="No project memories are recorded for this project yet." />}
         </>}
 

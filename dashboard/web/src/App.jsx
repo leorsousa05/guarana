@@ -15,8 +15,9 @@ import { OperationPulse } from './components/OperationPulse.jsx';
 import { Skills } from './components/Skills.jsx';
 import { Settings } from './components/Settings.jsx';
 import { KnowledgeHome } from './components/KnowledgeHome.jsx';
+import { AgentMemory } from './components/AgentMemory.jsx';
 
-const VIEWS = ['overview', 'operation', 'now', 'runs', 'knowledge', 'specs', 'workflow', 'memory', 'skills', 'settings'];
+const VIEWS = ['overview', 'operation', 'now', 'runs', 'knowledge', 'specs', 'workflow', 'agent-memory', 'memory', 'skills', 'settings'];
 
 // Read a valid deep link first, then use the saved start page when the URL has
 // no recognized route. A malformed saved value falls back to Overview.
@@ -197,8 +198,9 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
     <main id="main-content" tabIndex={-1} className="app-main">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Header lastEventTs={lastEventTs} tickerTick={mergedEvents.length} projectSelector={projectSelector} />
-      <div className="app-shell">
-        <Sidebar active={active} onSelect={selectView} />
+      {active === 'agent-memory' && <Sidebar active={active} onSelect={selectView} variant="topbar" />}
+      <div className={`app-shell${active === 'agent-memory' ? ' app-shell--topbar' : ''}`}>
+        {active !== 'agent-memory' && <Sidebar active={active} onSelect={selectView} />}
         <div className="app-content">
           {!['overview', 'operation', 'knowledge'].includes(active) && summary.error && <ErrorBanner text={summary.error} />}
           {!['overview', 'operation', 'knowledge'].includes(active) && !summary.data && !summary.error && <p className="loading" role="status">loading dashboard…</p>}
@@ -248,6 +250,7 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
           )}
           {active === 'specs' && <Specs tracker={tracker.data} state={state.data} />}
           {active === 'workflow' && <Workflow data={workflow.data} />}
+          {active === 'agent-memory' && <AgentMemory summary={summary.data} summaryError={summary.error} summaryLoading={!summary.data && !summary.error} events={mergedEvents} eventQueryKey={recentIDs} eventsReady={!recentIDs || Boolean(recentEvents.lastUpdated && summary.lastUpdated && recentEvents.lastUpdated >= summary.lastUpdated)} />}
           {active === 'memory' && <Memory />}
           {active === 'skills' && <Skills />}
           {active === 'settings' && (

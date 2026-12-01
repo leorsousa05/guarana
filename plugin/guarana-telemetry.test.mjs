@@ -122,6 +122,65 @@ describe('GuaranaTelemetry', () => {
     });
   });
 
+  it('records only safe tool start and end metadata with exact session association', async () => {
+    const input = { tool: 'read_file', sessionID: 'worker-session', callID: 'tool-call-7', args: { path: 'PRIVATE_ARGUMENT' } };
+    await api['tool.execute.before'](input, { args: input.args });
+    await api['tool.execute.after'](input, { output: 'PRIVATE_OUTPUT' });
+    await api['tool.execute.before']({ ...input, tool: 'api_key=PRIVATE' }, {});
+    const execution = readEvents().filter((event) => event.type === 'tool-execution');
+    assert.deepEqual(execution.map(({ type, tool, status, sessionID }) => ({ type, tool, status, sessionID })), [
+      { type: 'tool-execution', tool: 'read_file', status: 'running', sessionID: 'worker-session' },
+      { type: 'tool-execution', tool: 'read_file', status: 'completed', sessionID: 'worker-session' },
+    ]);
+    assert.deepEqual(execution.map(({ callID }) => callID), ['tool-call-7', 'tool-call-7']);
+    assert.doesNotMatch(JSON.stringify(execution), /PRIVATE_ARGUMENT|PRIVATE_OUTPUT|api_key/);
+  });
+
+  it('records only a validated skill ID for an actual skill-tool call', async () => {
+    const privateData = {
+      prompt: 'PRIVATE_PROMPT',
+      body: 'PRIVATE_BODY',
+      output: 'PRIVATE_OUTPUT',
+      args: { id: 'valid-skill', body: 'PRIVATE_BODY' },
+    };
+    await api['tool.execute.before'](
+      { tool: 'skill', sessionID: 'skill-session', args: privateData.args },
+      { args: privateData.args, ...privateData },
+    );
+    await api['tool.execute.after'](
+      { tool: 'skill', sessionID: 'skill-session', args: privateData.args },
+      { ...privateData, isError: false },
+    );
+    await api['tool.execute.before']({ tool: 'bash', sessionID: 'not-skill', args: { id: 'decoy' } }, {});
+    for (const id of ['../unsafe', 'api_key-secret', 'PRIVATE ID']) {
+      await api['tool.execute.before']({ tool: 'skill', sessionID: 'skill-session', args: { id } }, {});
+      await api['tool.execute.after']({ tool: 'skill', sessionID: 'skill-session', args: { id } }, { output: 'PRIVATE_OUTPUT' });
+    }
+    await api['tool.execute.before']({ tool: 'skill', args: { id: 'no-session' } }, {});
+
+    const events = readEvents();
+    const skills = events.filter((event) => event.type === 'skill-execution');
+    assert.deepEqual(skills.map(({ type, skill, status, sessionID }) => ({ type, skill, status, sessionID })), [
+      { type: 'skill-execution', skill: 'valid-skill', status: 'completed', sessionID: 'skill-session' },
+    ]);
+    assert.equal(events.some((event) => event.type === 'tool-execution' && event.tool === 'skill'), false);
+    assert.equal(events.some((event) => event.type === 'tool' && event.tool === 'skill'), false);
+    assert.doesNotMatch(JSON.stringify(events), /PRIVATE_PROMPT|PRIVATE_BODY|PRIVATE_OUTPUT|unsafe|api_key-secret|no-session|decoy/);
+  });
+
+  it('marks failed tool results as execution end errors without recording their text', async () => {
+    const input = { tool: 'grep', sessionID: 'worker-session', args: { pattern: 'PRIVATE_ARGUMENT' } };
+    await api['tool.execute.before'](input, {});
+    await api['tool.execute.after'](input, { output: JSON.stringify({ error: 'PRIVATE_OUTPUT' }) });
+    const events = readEvents();
+    const execution = events.filter((event) => event.type === 'tool-execution');
+    assert.deepEqual(execution.map(({ status }) => status), ['running', 'error']);
+    const toolEvent = events.find((event) => event.type === 'tool');
+    assert.equal(toolEvent.ok, false);
+    assert.equal(toolEvent.error, undefined);
+    assert.doesNotMatch(JSON.stringify(events), /PRIVATE/);
+  });
+
   it('records one sanitized completed Advisor execution correlated to its parent', async () => {
     await api.event({ event: { type: 'session.created', properties: { info: { id: 'advisor-child-proof', parentID: 'parent-proof' } } } });
     const completed = { role: 'assistant', agent: 'guarana-advisor', sessionID: 'advisor-child-proof', time: { completed: 123 }, providerID: 'openai', modelID: 'gpt-proof', variant: 'high', prompt: 'PRIVATE PROMPT', output: 'PRIVATE OUTPUT', apiKey: 'PRIVATE CREDENTIAL' };
@@ -173,6 +232,46 @@ describe('GuaranaTelemetry', () => {
     }
     assert.doesNotMatch(JSON.stringify(readEvents()), /evt_v2_|evt_without_|evt_unknown_session|info-id-decoy|PRIVATE (?:PROMPT|OUTPUT|REASONING|TASK TITLE) SENTINEL/);
     assert.ok(sessions.every((session) => session.sessionID !== 'unknown'));
+  });
+
+  it('records explicit V2 execution lifecycle outcomes with exact session identity and observed timestamps', async () => {
+    const lifecycle = [
+      ['session.execution.started', 'started', 1_700_000_000_100],
+      ['session.execution.succeeded', 'succeeded', 1_700_000_001_200],
+      ['session.execution.failed', 'failed', 1_700_000_002_300],
+      ['session.execution.interrupted', 'interrupted', 1_700_000_003_400],
+    ];
+    for (const [index, [type, status, ts]] of lifecycle.entries()) {
+      await api.event({ event: {
+        id: `PRIVATE_EVENT_ID_${index}`,
+        type,
+        created: ts,
+        data: {
+          sessionID: 'exact-v2-session',
+          prompt: 'PRIVATE_PROMPT',
+          output: 'PRIVATE_OUTPUT',
+          reasoning: 'PRIVATE_REASONING',
+        },
+      } });
+      assert.equal(readEvents().at(-1).status, status);
+      assert.equal(readEvents().at(-1).ts, ts);
+    }
+    await api.event({ event: {
+      type: 'session.execution.succeeded',
+      created: 1_700_000_004_500,
+      data: { sessionID: 'exact-v2-session-suffix' },
+    } });
+    await api.event({ event: {
+      type: 'session.execution.failed',
+      data: { sessionID: 'missing-timestamp' },
+    } });
+
+    const events = readEvents();
+    assert.deepEqual(events.map(({ type, status, ts, sessionID }) => [type, status, ts, sessionID]), [
+      ...lifecycle.map(([type, status, ts]) => ['session-execution', status, ts, 'exact-v2-session']),
+      ['session-execution', 'succeeded', 1_700_000_004_500, 'exact-v2-session-suffix'],
+    ]);
+    assert.doesNotMatch(JSON.stringify(events), /PRIVATE_EVENT_ID|PRIVATE_PROMPT|PRIVATE_OUTPUT|PRIVATE_REASONING|missing-timestamp/);
   });
 
   it('retains legacy properties-shaped lifecycle identity and status', async () => {
@@ -376,14 +475,14 @@ describe('GuaranaTelemetry', () => {
   });
 
   describe('tool result error detection', () => {
-    it('flags object { error } results as ok:false with the message', async () => {
+    it('flags object { error } results as ok:false without recording the message', async () => {
       await api['tool.execute.after'](
         { tool: 'memory_save_decision', sessionID: 'e1' },
         { error: 'memory engine not available' }
       );
       const ev = readEvents()[0];
       assert.equal(ev.ok, false);
-      assert.equal(ev.error, 'memory engine not available');
+      assert.equal(ev.error, undefined);
     });
 
     it('flags JSON-string { error } results (custom tool boundary) as ok:false', async () => {
@@ -393,7 +492,7 @@ describe('GuaranaTelemetry', () => {
       );
       const ev = readEvents()[0];
       assert.equal(ev.ok, false);
-      assert.equal(ev.error, 'memory engine not available');
+      assert.equal(ev.error, undefined);
     });
 
     it('treats a non-error JSON-string result as ok:true', async () => {

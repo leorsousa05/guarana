@@ -162,6 +162,121 @@ test('Settings SSR combines Models with scoped workflow and web preferences, eff
   assert.match(narrow, /\.settings-tab\s*\{[^}]*font-size:\s*0\.64rem/s);
 });
 
+test('Settings renders the workflow loading state without advanced settings when workflow data is unavailable', async (t) => {
+  const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
+  t.after(() => vite.close());
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const html = renderToStaticMarkup(React.createElement(Settings, { workflowSettings: null }));
+
+  assert.match(html, /Loading workflow preferences…/);
+  assert.doesNotMatch(html, /<summary>Advanced settings<\/summary>/);
+});
+
+test('Memory Recall presents simple modes and keeps advanced scoped settings and triggers collapsed', async (t) => {
+  const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
+  t.after(() => vite.close());
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const html = renderToStaticMarkup(React.createElement(Settings, {
+    workflowSettings: {
+      global: { memory: { autoInject: false, recall: { enabled: false, maxTokensPerTask: 3000, triggers: { fileAccess: false } } } },
+      project: { memory: { recall: { maxTokensPerTask: 2000, triggers: { taskStart: false } } } },
+      effective: { memory: { autoInject: false, recall: { enabled: false, strategy: 'semantic', embeddingProvider: 'openai-compatible', maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 2000, minRelevance: 0.12, triggers: { taskStart: false, taskResume: true, fileAccess: false, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } } },
+      sources: { memory: { autoInject: 'global', recall: { enabled: 'global', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'project', minRelevance: 'default', triggers: { taskStart: 'project', fileAccess: 'global' } } } },
+    },
+  }));
+  assert.doesNotMatch(html, /Find useful project information during work/);
+  assert.match(html, /<details><summary>Advanced settings<\/summary>/);
+  assert.match(html, /<legend>How should information be found\?<\/legend>/);
+  assert.match(html, /<label class="settings-mode-card[^"]*"><input type="radio" name="settings-memory-recall-mode"/);
+  assert.match(html, /Find by words/);
+  assert.match(html, /Find by meaning/);
+  assert.match(html, /<option value="lexical"[^>]*>By words<\/option>[\s\S]*<option value="semantic"[^>]*>By meaning<\/option>[\s\S]*<option value="hybrid"[^>]*>Combined<\/option>/);
+  assert.match(html, /<option value="ollama"[^>]*>On this computer<\/option>[\s\S]*<option value="openai-compatible"[^>]*>External service<\/option>/);
+  assert.match(html, /<option value="rrf"[^>]*>Rank by position<\/option>/);
+  assert.match(html, /role="status">Custom settings are active. Choose an option above to change them.<\/p>/);
+  const visibleText = html.replace(/<[^>]*>/g, '');
+  const simpleLabels = html.match(/<fieldset class="settings-mode">[\s\S]*?<\/fieldset>/)[0];
+  assert.match(simpleLabels, /Find by words[\s\S]*Find by meaning/);
+  assert.doesNotMatch(simpleLabels.replace(/<[^>]*>/g, ''), /[À-ÿ]|lexical|semantic|hybrid|ollama|openai|embedding|recall/i);
+  assert.doesNotMatch(visibleText, /Lexical|Ollama|hybrid|OpenAI-compatible|embedding|Recall on|[À-ÿ]/);
+  for (const title of ['Automatically find saved information', 'Results per event', 'Content limit per event', 'Content limit per task', 'Minimum relevance', 'Search method', 'Meaning search provider', 'Meaning search model', 'Candidates to compare', 'Minimum match score', 'Result ranking method', 'Search time limit (milliseconds)', 'Items per batch', 'Concurrent searches']) {
+    assert.ok(html.includes(title), `visible title: ${title}`);
+  }
+  for (const title of ['At task start', 'When a task resumes', 'When a file is read', 'After a tool error', 'When a workflow step changes', 'When a worker is assigned', 'After an implementation failure', 'After a verification failure', 'When conversation history is shortened']) {
+    assert.ok(html.includes(title), `visible trigger title: ${title}`);
+  }
+  for (const field of ['strategy', 'embeddingProvider', 'embeddingModel', 'candidateLimit', 'minSimilarity', 'fusion', 'timeoutMs', 'batchSize', 'concurrency']) {
+    assert.match(html, new RegExp(`id="settings-workflow-memory-recall-${field}"`));
+  }
+  assert.match(html, /managed in Global settings and cannot be changed for this project/);
+  assert.match(html, /External search sends project information to the configured address/);
+  assert.match(html, /External search sends project information to the configured address/);
+  assert.match(html, /These settings are managed in Global settings and cannot be changed for this project/);
+  assert.doesNotMatch(visibleText, /GUARANA_EMBEDDING_API_KEY|Authorize remote embeddings|Embedding endpoint/);
+  assert.doesNotMatch(html, /type="password"|API key/i);
+  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
+  assert.match(css, /\.settings-mode\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(css, /\.settings-mode-card--selected\s*\{[^}]*border-color:\s*var\(--global-accent\)[^}]*background:\s*var\(--hover\)/s);
+  assert.match(css, /\.settings-mode-card input\s*\{[^}]*accent-color:\s*var\(--global-accent\)/s);
+  assert.match(css, /\.settings-mode-card input:focus-visible\s*\{[^}]*outline:\s*2px/s);
+  assert.match(css, /\.settings-mode-card:focus-within\s*\{[^}]*outline:\s*2px/s);
+  const narrowMode = mediaBlock(css, 'max-width: 480px');
+  assert.match(narrowMode, /\.settings-mode\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+  for (const field of ['enabled', 'maxMemoriesPerEvent', 'maxTokensPerInjection', 'maxTokensPerTask', 'minRelevance']) {
+    assert.match(html, new RegExp(`id="settings-workflow-memory-recall-${field}"`));
+  }
+  for (const trigger of ['taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition', 'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction']) {
+    assert.match(html, new RegExp(`id="settings-workflow-memory-recall-triggers-${trigger}"`));
+  }
+  assert.match(html, /id="settings-workflow-memory-recall-enabled-source">Effective for selected project: disabled · Source: Global/);
+  assert.match(html, /id="settings-workflow-memory-recall-timeoutMs" type="number"[^>]*value="500"/);
+  assert.match(html, /id="settings-workflow-memory-recall-maxTokensPerTask-source">Effective for selected project: 2000 · Source: Project/);
+  assert.match(html, /id="settings-workflow-memory-recall-triggers-fileAccess-source">Effective for selected project: disabled · Source: Global/);
+  assert.match(html, /Clear project override for Content limit per task/);
+  assert.match(html, /id="settings-workflow-memory-autoInject" type="checkbox"/);
+});
+
+test('recall mode choices preserve unrelated configuration, triggers, remote values, and project inheritance', async (t) => {
+  const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
+  t.after(() => vite.close());
+  const { setRecallMode } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const custom = { memory: { recall: { strategy: 'semantic', embeddingProvider: 'openai-compatible', embeddingModel: 'custom', timeoutMs: 900, triggers: { taskStart: false } }, embeddingEndpoint: 'https://private.invalid', remoteEmbeddingsAuthorized: true }, verify: { enabled: false } };
+  assert.deepEqual(setRecallMode(custom, 'local'), { memory: { recall: { strategy: 'hybrid', embeddingProvider: 'ollama', embeddingModel: 'custom', timeoutMs: 900, triggers: { taskStart: false } }, embeddingEndpoint: 'https://private.invalid', remoteEmbeddingsAuthorized: true }, verify: { enabled: false } });
+  assert.deepEqual(setRecallMode(custom, 'lexical'), { memory: { recall: { strategy: 'lexical', embeddingProvider: 'openai-compatible', embeddingModel: 'custom', timeoutMs: 900, triggers: { taskStart: false } }, embeddingEndpoint: 'https://private.invalid', remoteEmbeddingsAuthorized: true }, verify: { enabled: false } });
+  assert.deepEqual(setRecallMode({ verify: { enabled: false } }, 'local'), { verify: { enabled: false }, memory: { recall: { strategy: 'hybrid', embeddingProvider: 'ollama' } } });
+});
+
+test('recall mode selection reflects inherited values, pending scope overrides, and custom configurations', async (t) => {
+  const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
+  t.after(() => vite.close());
+  const { recallModeState } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const inheritedGlobal = { memory: { recall: { strategy: 'hybrid', embeddingProvider: 'ollama' } } };
+  assert.deepEqual(recallModeState('project', {}, inheritedGlobal, {}), { lexical: false, local: true, custom: false });
+
+  const pendingProject = { memory: { recall: { strategy: 'lexical' } } };
+  assert.deepEqual(recallModeState('project', pendingProject, inheritedGlobal, { memory: { recall: { strategy: 'hybrid', embeddingProvider: 'ollama' } } }), { lexical: true, local: false, custom: false });
+  assert.deepEqual(recallModeState('project', { memory: { recall: { strategy: 'semantic', embeddingProvider: 'openai-compatible' } } }, inheritedGlobal, {}), { lexical: false, local: false, custom: true });
+  assert.deepEqual(recallModeState('project', {}, {}, { memory: { recall: { strategy: 'unrecognized' } } }), { lexical: false, local: false, custom: true });
+});
+
+test('Recall field updates preserve other memory settings, clear only one override, and save through workflow API', async (t) => {
+  const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
+  t.after(() => vite.close());
+  const { clearRecallField, putScopedSettings, recallCheckboxUpdate, setRecallField } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const initial = { memory: { autoInject: false, preferenceInjectionBudgetTokens: 8192, recall: { enabled: true, triggers: { taskStart: true, fileAccess: false } } }, verify: { enabled: false } };
+  const updated = setRecallField(initial, 'maxTokensPerTask', 2500);
+  assert.deepEqual(updated, { memory: { autoInject: false, preferenceInjectionBudgetTokens: 8192, recall: { enabled: true, triggers: { taskStart: true, fileAccess: false }, maxTokensPerTask: 2500 } }, verify: { enabled: false } });
+  assert.deepEqual(clearRecallField(updated, 'triggers.taskStart'), { memory: { autoInject: false, preferenceInjectionBudgetTokens: 8192, recall: { enabled: true, triggers: { fileAccess: false }, maxTokensPerTask: 2500 } }, verify: { enabled: false } });
+  const deferred = recallCheckboxUpdate('triggers.taskResume', { currentTarget: { checked: false } });
+  assert.deepEqual(deferred(updated).memory.recall.triggers, { taskStart: true, fileAccess: false, taskResume: false });
+  const calls = [];
+  await putScopedSettings('/api/workflow/settings', 'project', updated, async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    return { ok: true, json: async () => ({}) };
+  });
+  assert.deepEqual(calls, [{ url: '/api/workflow/settings', body: { scope: 'project', settings: updated } }]);
+});
+
 test('preference budget selector renders Automatic fallback and preserves custom inherited values', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());

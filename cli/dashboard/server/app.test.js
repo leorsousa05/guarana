@@ -1270,11 +1270,19 @@ describe('GET/PUT /api/workflow/settings', () => {
     assert.deepEqual(initial.global, { specs: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 8192 } });
     assert.deepEqual(initial.project, {});
     assert.deepEqual(initial.effective, {
-      specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: 8192 },
+      specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: 8192, remoteEmbeddingsAuthorized: false, recall: {
+        enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12,
+        strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1,
+        triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true },
+      } },
       learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
     });
     assert.deepEqual(initial.sources, {
-      specs: 'global', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'global' },
+      specs: 'global', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'global', remoteEmbeddingsAuthorized: 'default', recall: {
+        enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default',
+        strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default',
+        triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' },
+      } },
       learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' },
     });
 
@@ -1289,8 +1297,8 @@ describe('GET/PUT /api/workflow/settings', () => {
       ok: true,
       global: { specs: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 8192 } },
       project: { specs: { enabled: true }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 2048 } },
-      effective: { specs: { enabled: true }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 2048 }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
-      sources: { specs: 'project', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'project' }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
+        effective: { specs: { enabled: true }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 2048, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } }, learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 } },
+        sources: { specs: 'project', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'project', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } }, learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' } },
     });
     const projectFile = path.join(root, '.guarana', 'workflow.json');
     assert.deepEqual(JSON.parse(fs.readFileSync(projectFile, 'utf8')), {
@@ -1301,11 +1309,11 @@ describe('GET/PUT /api/workflow/settings', () => {
     const inheritedSpecs = await inheritSpecs.json();
     assert.equal(inheritSpecs.status, 200);
     assert.deepEqual(inheritedSpecs.effective, {
-      specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 8192 },
+      specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 8192, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } },
       learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
     });
     assert.deepEqual(inheritedSpecs.sources, {
-      specs: 'global', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'global' },
+      specs: 'global', verify: 'project', memory: { preferenceInjectionBudgetTokens: 'global', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } },
       learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' },
     });
 
@@ -1313,11 +1321,11 @@ describe('GET/PUT /api/workflow/settings', () => {
     const inheritedAll = await inheritAll.json();
     assert.equal(inheritAll.status, 200);
     assert.deepEqual(inheritedAll.effective, {
-      specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: 8192 },
+      specs: { enabled: false }, verify: { enabled: true }, memory: { preferenceInjectionBudgetTokens: 8192, remoteEmbeddingsAuthorized: false, recall: { enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12, strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1, triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true } } },
       learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
     });
     assert.deepEqual(inheritedAll.sources, {
-      specs: 'global', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'global' },
+      specs: 'global', verify: 'default', memory: { preferenceInjectionBudgetTokens: 'global', remoteEmbeddingsAuthorized: 'default', recall: { enabled: 'default', maxMemoriesPerEvent: 'default', maxTokensPerInjection: 'default', maxTokensPerTask: 'default', minRelevance: 'default', strategy: 'default', embeddingProvider: 'default', embeddingModel: 'default', candidateLimit: 'default', minSimilarity: 'default', fusion: 'default', timeoutMs: 'default', batchSize: 'default', concurrency: 'default', triggers: { taskStart: 'default', taskResume: 'default', fileAccess: 'default', toolError: 'default', workflowTransition: 'default', workerDispatch: 'default', implementationFailure: 'default', verificationFailure: 'default', contextCompaction: 'default' } } },
       learningReview: { enabled: 'default', autoAccept: 'default' }, advisor: { consultationPolicy: 'default', maxConsultationsPerTask: 'default' },
     });
     assert.deepEqual(fs.readFileSync(globalFile), globalBefore);
@@ -1364,6 +1372,8 @@ describe('GET/PUT /api/workflow/settings', () => {
       { settings: { memory: { preferenceInjectionBudgetTokens: 1.5 } } },
       { settings: { memory: { preferenceInjectionBudgetTokens: '100' } } },
       { settings: { learningReview: { autoAccept: 'true' } } },
+      { scope: 'project', settings: { memory: { embeddingEndpoint: 'https://example.test' } } },
+      { scope: 'project', settings: { memory: { remoteEmbeddingsAuthorized: true } } },
     ];
     for (const body of invalidBodies) {
       const response = await putSettings(body);
@@ -1435,7 +1445,11 @@ describe('GET/PUT /api/workflow/settings', () => {
     });
     assert.deepEqual(projectBody.project, { verify: { enabled: false } });
     assert.deepEqual(projectBody.effective, {
-      specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 8192 },
+      specs: { enabled: false }, verify: { enabled: false }, memory: { preferenceInjectionBudgetTokens: 8192, remoteEmbeddingsAuthorized: false, recall: {
+        enabled: true, maxMemoriesPerEvent: 5, maxTokensPerInjection: 1500, maxTokensPerTask: 4000, minRelevance: 0.12,
+        strategy: 'lexical', embeddingProvider: 'ollama', embeddingModel: 'bge-m3', candidateLimit: 20, minSimilarity: 0.65, fusion: 'rrf', timeoutMs: 500, batchSize: 8, concurrency: 1,
+        triggers: { taskStart: true, taskResume: true, fileAccess: true, toolError: true, workflowTransition: true, workerDispatch: true, implementationFailure: true, verificationFailure: true, contextCompaction: true },
+      } },
       learningReview: { enabled: false, autoAccept: false }, advisor: { consultationPolicy: 'recommended', maxConsultationsPerTask: 3 },
     });
     assert.deepEqual(fs.readFileSync(globalFile), Buffer.from('{\n  "specs": {\n    "enabled": false\n  },\n  "memory": {\n    "preferenceInjectionBudgetTokens": 8192\n  }\n}\n'));
