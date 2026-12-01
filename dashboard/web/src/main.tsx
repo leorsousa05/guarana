@@ -4,4 +4,4 @@ import App from './App.jsx';
 import './tailwind.css';
 import './style.css';
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')!).render(<App />);
