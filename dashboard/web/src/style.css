@@ -1387,147 +1387,14 @@ h1, h2, h3, h4, h5 {
   margin: 1rem 0 0.4rem;
 }
 
-/* ---------- NOW panel ---------- */
-
-.now-panel {
-  border: 1px solid var(--ink);
-  padding: 0.9rem 1rem;
-}
-
-.now-row--head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--hairline);
-  padding-bottom: 0.5rem;
-  margin-bottom: 0.6rem;
-}
-
-.now-session {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.now-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.5rem 1rem;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.now-grid dt {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  opacity: 0.65;
-}
-
-.now-grid dd {
-  margin: 0;
-  font-size: 0.92rem;
-  overflow-wrap: anywhere;
-}
-
-.now-goal {
-  border-top: 1px solid var(--hairline);
-  margin: 0.6rem 0 0;
-  padding-top: 0.5rem;
-}
-
-/* ---------- resume card + health gauges ---------- */
-
-.resume-card {
-  margin-top: 1rem;
-  border: 1px dashed var(--ink);
-  padding: 0.6rem 0.8rem;
-}
-
-.resume-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
-}
-
-.resume-copy {
-  font: inherit;
-  font-size: 0.78rem;
-  background: transparent;
-  border: 1px solid var(--ink);
-  color: var(--ink);
-  padding: 0.2em 0.6em;
-  cursor: pointer;
-}
-
-.resume-copy--error {
-  border-color: var(--guarana);
-  color: var(--guarana);
-}
-
-.resume-goal {
-  margin: 0;
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
-}
-
-.resume-goal .md,
 .ov-lede .md,
 .flag-line .md {
   margin-top: 0.45rem;
 }
 
-.resume-goal .md > :first-child,
 .ov-lede .md > :first-child,
 .flag-line .md > :first-child {
   margin-top: 0;
-}
-
-.health {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.75rem;
-  margin-top: 1rem;
-  border-top: 1px solid var(--hairline);
-  padding-top: 0.75rem;
-}
-
-.health-gauge {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.health-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink);
-}
-
-.health-bar {
-  height: 0.5rem;
-  border: 1px solid var(--hairline);
-  background: transparent;
-  position: relative;
-}
-
-.health-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--leaf);
-}
-
-.health-fill--bad {
-  background: var(--guarana);
-}
-
-.health-value {
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .empty-copy {

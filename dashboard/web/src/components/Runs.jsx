@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { fmtTs, fmtDur } from '../lib/format.ts';
 import { Stamp } from './common.tsx';
 import { RunModal } from './RunModal.jsx';
-import { lastSessionStatus } from './NowPanel.jsx';
+import { lastSessionStatus } from './NowPanel.tsx';
 
 export const RUNS_PAGE_SIZE = 25;
 export const UNTAGGED_PROJECT = 'untagged (legacy)';

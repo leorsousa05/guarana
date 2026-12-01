@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePoll } from '../hooks/usePoll.ts';
-import { parseGoal } from './NowPanel.jsx';
+import { parseGoal } from './NowPanel.tsx';
 import { handleMemoryBubbleKeyDown, layoutMemoryBubbles, qualifyMemoryGraph } from '../lib/memoryBubbleLayout.js';
 
 const ACTIVE_STATUSES = new Set(['busy', 'running']);
