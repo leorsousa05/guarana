@@ -1,15 +1,21 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { EventStream } from './EventStream.tsx';
 
-const modalFocusables = (root) =>
+interface RunModalProps {
+  sessionID: string;
+  onClose: () => void;
+  trigger: HTMLElement | null;
+}
+
+const modalFocusables = (root: HTMLElement | null): HTMLElement[] =>
   root
-    ? [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
-        (el) => !el.disabled
+    ? [...root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+        (el) => !(el as HTMLButtonElement).disabled
       )
     : [];
 
-export function RunModal({ sessionID, onClose, trigger }) {
-  const boxRef = useRef(null);
+export function RunModal({ sessionID, onClose, trigger }: RunModalProps) {
+  const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = boxRef.current;
     if (box) {
@@ -17,7 +23,7 @@ export function RunModal({ sessionID, onClose, trigger }) {
       (els[0] || box).focus();
     }
   }, []);
-  const handleKey = (e) => {
+  const handleKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       onClose();
