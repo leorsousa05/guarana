@@ -1,25 +1,40 @@
 import { useMemo, useState } from 'react';
-import { fmtTs, fmtDur } from '../lib/format.ts';
+import { fmtTs, fmtDur, type Timestamp } from '../lib/format.ts';
 import { Stamp } from './common.tsx';
 import { RunModal } from './RunModal.jsx';
-import { lastSessionStatus } from './NowPanel.tsx';
+import { lastSessionStatus, type SessionEvent } from './NowPanel.tsx';
+
+interface RunRecord {
+  sessionID: string;
+  project?: string | null;
+  start: Timestamp;
+  durationMs: number | null | undefined;
+  toolCalls: number;
+  tokens: number;
+  errors: number;
+}
+
+interface RunsProps {
+  summary: { runs: RunRecord[] };
+  mergedEvents: SessionEvent[];
+}
 
 export const RUNS_PAGE_SIZE = 25;
 export const UNTAGGED_PROJECT = 'untagged (legacy)';
 
-export const projectForRun = (run) => run.project || UNTAGGED_PROJECT;
+export const projectForRun = (run: RunRecord): string => run.project || UNTAGGED_PROJECT;
 
-export function filterRunsByProject(runs, project) {
+export function filterRunsByProject(runs: RunRecord[], project: string): RunRecord[] {
   return project === 'all' ? runs : runs.filter((run) => projectForRun(run) === project);
 }
 
-export function visibleRunPage(runs, expanded) {
+export function visibleRunPage(runs: RunRecord[], expanded: boolean): RunRecord[] {
   return expanded ? runs : runs.slice(0, RUNS_PAGE_SIZE);
 }
 
-export function Runs({ summary, mergedEvents }) {
-  const [selected, setSelected] = useState(null);
-  const [trigger, setTrigger] = useState(null);
+export function Runs({ summary, mergedEvents }: RunsProps) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [project, setProject] = useState('all');
   const [expanded, setExpanded] = useState(false);
 
@@ -36,7 +51,7 @@ export function Runs({ summary, mergedEvents }) {
   const visible = visibleRunPage(filtered, expanded);
   const hiddenCount = filtered.length - visible.length;
 
-  const statusOf = (sessionId) => lastSessionStatus(mergedEvents, sessionId) || 'unknown';
+  const statusOf = (sessionId: string) => lastSessionStatus(mergedEvents, sessionId) || 'unknown';
   const closeModal = () => {
     setSelected(null);
     if (trigger) trigger.focus();

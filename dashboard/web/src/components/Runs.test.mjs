@@ -14,7 +14,7 @@ const render = (element) => renderToStaticMarkup(element);
 test('Runs renders the full session ledger fields, matching status, counts, and legacy project', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Runs, filterRunsByProject, projectForRun } = await vite.ssrLoadModule('/src/components/Runs.jsx');
+  const { Runs, filterRunsByProject, projectForRun } = await vite.ssrLoadModule('/src/components/Runs.tsx');
   const started = 1_700_000_000_000;
   const runs = [
     { sessionID: 'run-alpha', project: 'alpha', start: started, durationMs: 1234, toolCalls: 7, tokens: 12345, errors: 2 },
@@ -68,7 +68,7 @@ test('Runs renders the full session ledger fields, matching status, counts, and 
 test('Runs starts at 25 rows, expands/collapses against the filtered set, and resets expansion on filter changes', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Runs, RUNS_PAGE_SIZE, visibleRunPage, filterRunsByProject } = await vite.ssrLoadModule('/src/components/Runs.jsx');
+  const { Runs, RUNS_PAGE_SIZE, visibleRunPage, filterRunsByProject } = await vite.ssrLoadModule('/src/components/Runs.tsx');
   const runs = Array.from({ length: 27 }, (_, index) => ({
     sessionID: `session-${index}`,
     project: index === 0 ? 'single' : 'main',
@@ -87,8 +87,8 @@ test('Runs starts at 25 rows, expands/collapses against the filtered set, and re
   assert.equal(visibleRunPage(runs, false).length, 25);
   assert.equal(visibleRunPage(runs, true).length, 27);
   assert.equal(filterRunsByProject(runs, 'single').length, 1);
-  assert.match(readSource('Runs.jsx'), /setProject\(e\.target\.value\);\s*setExpanded\(false\)/);
-  assert.match(readSource('Runs.jsx'), /expanded && filtered\.length > RUNS_PAGE_SIZE/);
+  assert.match(readSource('Runs.tsx'), /setProject\(e\.target\.value\);\s*setExpanded\(false\)/);
+  assert.match(readSource('Runs.tsx'), /expanded && filtered\.length > RUNS_PAGE_SIZE/);
 });
 
 test('Run event dialog retains close, Escape, focus containment, restoration, and contained scroll semantics', async (t) => {
@@ -97,7 +97,7 @@ test('Run event dialog retains close, Escape, focus containment, restoration, an
   const { RunModal } = await vite.ssrLoadModule('/src/components/RunModal.jsx');
   const html = render(React.createElement(RunModal, { sessionID: 'run-alpha', onClose() {}, trigger: null }));
   const modalSource = readSource('RunModal.jsx');
-  const runsSource = readSource('Runs.jsx');
+  const runsSource = readSource('Runs.tsx');
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
 
   assert.match(html, /class="modal-backdrop"/);

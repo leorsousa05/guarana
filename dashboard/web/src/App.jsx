@@ -6,7 +6,7 @@ import { ProjectSelector } from './components/ProjectSelector.jsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { ErrorBanner } from './components/common.tsx';
 import { Activity, activitySessionIDs } from './components/Activity.jsx';
-import { Runs } from './components/Runs.jsx';
+import { Runs } from './components/Runs.tsx';
 import { Specs } from './components/Specs.jsx';
 import { Memory } from './components/Memory.jsx';
 import { Workflow } from './components/Workflow.jsx';
