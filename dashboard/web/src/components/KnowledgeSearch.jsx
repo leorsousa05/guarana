@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { memorySearchUrl } from './Memory.jsx';
 import { loadMemoryPreferences } from './MemoryPreferences.jsx';
-import { filterSkills } from './Skills.jsx';
+import { filterSkills } from './Skills.tsx';
 import { useProjectFetch } from '../lib/projectApi.ts';
 
 const SOURCE_GROUPS = [

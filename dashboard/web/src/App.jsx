@@ -12,7 +12,7 @@ import { Memory } from './components/Memory.jsx';
 import { Workflow } from './components/Workflow.jsx';
 import { Overview } from './components/Overview.jsx';
 import { OperationPulse } from './components/OperationPulse.jsx';
-import { Skills } from './components/Skills.jsx';
+import { Skills } from './components/Skills.tsx';
 import { Settings } from './components/Settings.jsx';
 import { KnowledgeHome } from './components/KnowledgeHome.jsx';
 import { AgentMemory } from './components/AgentMemory.jsx';

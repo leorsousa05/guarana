@@ -4,17 +4,51 @@ import { useProjectFetch } from '../lib/projectApi.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { SpecsMarkdownModal } from './SpecsMarkdownModal.jsx';
 
-const TABS = [
+type SkillScope = 'global' | 'project';
+
+interface SkillSummary {
+  name: string;
+  description?: string;
+  category?: string;
+  scope?: SkillScope;
+}
+
+interface SkillDocument {
+  name: string;
+  content: string;
+}
+
+interface SkillReadResponse extends SkillDocument {
+  error?: string;
+}
+
+interface SkillsData {
+  global?: SkillSummary[];
+  project?: SkillSummary[];
+  error?: string;
+}
+
+interface SkillsPayload {
+  global: SkillSummary[];
+  project: SkillSummary[];
+}
+
+interface SkillsResponse {
+  data: SkillsData | null;
+  error: string | null;
+}
+
+const TABS: ReadonlyArray<readonly [SkillScope, string]> = [
   ['global', 'Global'],
   ['project', 'Project'],
 ];
 
-const SCOPE_CONTEXT = {
+const SCOPE_CONTEXT: Record<SkillScope, string> = {
   global: 'Available across projects.',
   project: 'Generated for this project.',
 };
 
-const CATEGORY_LABELS = {
+const CATEGORY_LABELS: Record<string, string> = {
   development: 'Development',
   automation: 'Automation',
   research: 'Research',
@@ -23,7 +57,9 @@ const CATEGORY_LABELS = {
   general: 'General',
 };
 
-function successfulSkillsData(response) {
+const isSkillScope = (id: string): id is SkillScope => TABS.some(([tab]) => tab === id);
+
+function successfulSkillsData(response: SkillsResponse): SkillsPayload | null {
   const data = response?.data;
   if (
     response?.error ||
@@ -32,16 +68,22 @@ function successfulSkillsData(response) {
     !Array.isArray(data.global) ||
     !Array.isArray(data.project)
   ) return null;
-  return data;
+  return { global: data.global, project: data.project };
 }
 
-export function filterSkills(skills, query) {
+export function filterSkills(skills: SkillSummary[], query: string): SkillSummary[] {
   const term = query.trim().toLowerCase();
   if (!term) return skills;
   return skills.filter((skill) => `${skill.name}\n${skill.category || 'general'}\n${skill.description}`.toLowerCase().includes(term));
 }
 
-export function SkillScopeTabs({ response, scope, onScopeChange }) {
+interface SkillScopeTabsProps {
+  response: SkillsResponse;
+  scope: SkillScope;
+  onScopeChange: (scope: SkillScope) => void;
+}
+
+export function SkillScopeTabs({ response, scope, onScopeChange }: SkillScopeTabsProps) {
   const skillsByScope = successfulSkillsData(response);
 
   return (
@@ -49,7 +91,9 @@ export function SkillScopeTabs({ response, scope, onScopeChange }) {
       className="skills-tabs"
       role="tablist"
       aria-label="Skill scope"
-      onKeyDown={(event) => handleTabKeyDown(event, TABS.map(([id]) => id), onScopeChange)}
+      onKeyDown={(event) => handleTabKeyDown(event, TABS.map(([id]) => id), (id) => {
+        if (isSkillScope(id)) onScopeChange(id);
+      })}
     >
       {TABS.map(([id, label]) => {
         const count = skillsByScope ? ` (${skillsByScope[id].length})` : '';
@@ -75,12 +119,18 @@ export function SkillScopeTabs({ response, scope, onScopeChange }) {
   );
 }
 
-export function SelectedSkill({ skill, scope, onRead }) {
+interface SelectedSkillProps {
+  skill: SkillSummary | null;
+  scope: SkillScope;
+  onRead: (skill: SkillSummary) => void;
+}
+
+export function SelectedSkill({ skill, scope, onRead }: SelectedSkillProps) {
   if (!skill) return null;
   const resolvedScope = skill.scope || scope;
   return (
     <aside className="skills-selected" aria-label="Selected skill">
-      <p className="skills-selected-scope">{resolvedScope} scope · {CATEGORY_LABELS[skill.category] || CATEGORY_LABELS.general}</p>
+      <p className="skills-selected-scope">{resolvedScope} scope · {CATEGORY_LABELS[skill.category ?? 'general'] || CATEGORY_LABELS.general}</p>
       <h3>{skill.name}</h3>
       <p>{skill.description}</p>
       <button type="button" className="skills-selected-read" onClick={() => onRead(skill)}>Read full skill</button>
@@ -88,8 +138,20 @@ export function SelectedSkill({ skill, scope, onRead }) {
   );
 }
 
-function ScopePanel({ response, data, scope, active, search, onSearch, onRead, selectedSkill, onSelectSkill }) {
-  const [, label] = TABS.find(([id]) => id === scope);
+interface ScopePanelProps {
+  response: SkillsResponse;
+  data: SkillsPayload | null;
+  scope: SkillScope;
+  active: boolean;
+  search: string;
+  onSearch: (search: string) => void;
+  onRead: (skill: SkillSummary) => void;
+  selectedSkill: SkillSummary | null;
+  onSelectSkill: (skill: SkillSummary) => void;
+}
+
+function ScopePanel({ response, data, scope, active, search, onSearch, onRead, selectedSkill, onSelectSkill }: ScopePanelProps) {
+  const label = TABS.find(([id]) => id === scope)?.[1] ?? scope;
   const skills = data?.[scope] || [];
   const visibleSkills = filterSkills(skills, search);
   const error = response.error
@@ -153,7 +215,7 @@ function ScopePanel({ response, data, scope, active, search, onSearch, onRead, s
                     }}
                   >
                     <span className="skill-entry-name">{skill.name}</span>
-                    <span className="skill-entry-category">{CATEGORY_LABELS[skill.category] || CATEGORY_LABELS.general}</span>
+                    <span className="skill-entry-category">{CATEGORY_LABELS[skill.category ?? 'general'] || CATEGORY_LABELS.general}</span>
                     <span className="skill-entry-description">{skill.description}</span>
                     <span className="skill-entry-action">Read</span>
                   </button>
@@ -170,6 +232,15 @@ function ScopePanel({ response, data, scope, active, search, onSearch, onRead, s
   );
 }
 
+interface SkillsRegistryProps {
+  response: SkillsResponse;
+  scope?: SkillScope;
+  onScopeChange?: (scope: SkillScope) => void;
+  reading?: SkillDocument | null;
+  onRead?: (skill: SkillSummary) => void;
+  onClose?: () => void;
+}
+
 export function SkillsRegistry({
   response,
   scope = 'global',
@@ -177,11 +248,11 @@ export function SkillsRegistry({
   reading = null,
   onRead = () => {},
   onClose = () => {},
-}) {
+}: SkillsRegistryProps) {
   const [search, setSearch] = useState('');
-  const [selectedSkill, setSelectedSkill] = useState(null);
+  const [selectedSkill, setSelectedSkill] = useState<SkillSummary | null>(null);
   const data = successfulSkillsData(response);
-  const changeScope = (nextScope) => {
+  const changeScope = (nextScope: SkillScope) => {
     setSearch('');
     setSelectedSkill(null);
     onScopeChange(nextScope);
@@ -219,9 +290,13 @@ export function SkillsRegistry({
       </div>
 
       {reading && (
+        // SpecsMarkdownModal is untyped JS, so TypeScript infers its props as required; these are the optional ones this view leaves unset.
         <SpecsMarkdownModal
           title={reading.name}
           text={reading.content}
+          path={undefined}
+          onOpenFile={undefined}
+          canOpen={undefined}
           onClose={onClose}
         />
       )}
@@ -230,22 +305,22 @@ export function SkillsRegistry({
 }
 
 export function Skills() {
-  const response = usePoll('/api/skills', 5000);
+  const response = usePoll<SkillsData>('/api/skills', 5000);
   const projectFetch = useProjectFetch();
-  const [scope, setScope] = useState('global');
-  const [reading, setReading] = useState(null);
-  const [readError, setReadError] = useState(null);
+  const [scope, setScope] = useState<SkillScope>('global');
+  const [reading, setReading] = useState<SkillDocument | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
 
-  const readSkill = async (skill) => {
+  const readSkill = async (skill: SkillSummary) => {
     setReadError(null);
     try {
       const selectedScope = skill.scope || scope;
       const result = await projectFetch(`/api/skills/${encodeURIComponent(selectedScope)}/${encodeURIComponent(skill.name)}`);
-      const data = await result.json();
+      const data: SkillReadResponse = await result.json();
       if (!result.ok || data.error) throw new Error(data.error || 'Unable to read skill.');
       setReading(data);
     } catch (error) {
-      setReadError(error.message || 'Unable to read skill.');
+      setReadError((error instanceof Error && error.message) || 'Unable to read skill.');
     }
   };
 

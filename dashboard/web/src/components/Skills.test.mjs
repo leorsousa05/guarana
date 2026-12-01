@@ -19,7 +19,7 @@ test('Skills registry keeps accessible scopes, generated counts, findability, an
   });
   t.after(() => vite.close());
 
-  const { Skills, SkillsRegistry, SelectedSkill, filterSkills } = await vite.ssrLoadModule('/src/components/Skills.jsx');
+  const { Skills, SkillsRegistry, SelectedSkill, filterSkills } = await vite.ssrLoadModule('/src/components/Skills.tsx');
   const { handleTabKeyDown } = await vite.ssrLoadModule('/src/components/common.tsx');
   const globalSkill = {
     name: 'review-release-candidate',
