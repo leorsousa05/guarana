@@ -1,7 +1,45 @@
 import { fmtTs } from '../lib/format.ts';
 
-const ACTIVE_STATUSES = new Set(['busy', 'running']);
-const EVENT_LABELS = Object.freeze({
+interface OperationRun {
+  status: string;
+  errors: number;
+}
+
+interface OperationEvent {
+  type: string;
+  ts: number;
+  status?: string;
+  ok?: boolean;
+}
+
+interface OperationSummary {
+  runs?: OperationRun[];
+}
+
+interface PulseSignal {
+  label: string;
+  timestamp: number;
+  error: boolean;
+}
+
+interface OperationPulseProjection {
+  observedSessions: number;
+  activeSessions: number;
+  errorSignals: number;
+  signals: PulseSignal[];
+}
+
+interface OperationPulseProps {
+  summary?: OperationSummary | null;
+  summaryError?: unknown;
+  summaryLoading?: boolean;
+  events?: OperationEvent[] | null;
+  eventsError?: unknown;
+  eventsLoading?: boolean;
+}
+
+const ACTIVE_STATUSES: ReadonlySet<string> = new Set(['busy', 'running']);
+const EVENT_LABELS: Readonly<Record<string, string>> = Object.freeze({
   tool: 'Tool call',
   session: 'Session',
   workflow: 'Workflow',
@@ -16,19 +54,22 @@ const EVENT_LABELS = Object.freeze({
   'orchestrator-error': 'Orchestrator error',
   error: 'Error',
 });
-const ERROR_EVENT_TYPES = new Set(['telemetry-error', 'memory-error', 'orchestrator-error', 'error']);
+const ERROR_EVENT_TYPES: ReadonlySet<string> = new Set(['telemetry-error', 'memory-error', 'orchestrator-error', 'error']);
 
-function safeTimestamp(value) {
+function safeTimestamp(value: number): number | null {
   return Number.isFinite(value) && Number.isFinite(new Date(value).getTime()) ? value : null;
 }
 
-function isErrorSignal(event) {
+function isErrorSignal(event: OperationEvent): boolean {
   return ERROR_EVENT_TYPES.has(event.type)
     || event.status === 'error'
     || (event.type === 'tool' && event.ok === false);
 }
 
-export function projectOperationPulse(summary, events) {
+export function projectOperationPulse(
+  summary: OperationSummary | null | undefined,
+  events: OperationEvent[] | null | undefined,
+): OperationPulseProjection {
   const runs = Array.isArray(summary?.runs)
     ? summary.runs.filter((run) => run && typeof run === 'object' && !Array.isArray(run))
     : [];
@@ -61,7 +102,7 @@ export function OperationPulse({
   events,
   eventsError,
   eventsLoading,
-}) {
+}: OperationPulseProps) {
   const summaryReady = !summaryError && !summaryLoading && Array.isArray(summary?.runs);
   const pulse = projectOperationPulse(summary, events);
 
