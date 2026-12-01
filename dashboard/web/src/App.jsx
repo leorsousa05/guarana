@@ -14,7 +14,7 @@ import { Overview } from './components/Overview.jsx';
 import { OperationPulse } from './components/OperationPulse.tsx';
 import { Skills } from './components/Skills.tsx';
 import { Settings } from './components/Settings.tsx';
-import { KnowledgeHome } from './components/KnowledgeHome.jsx';
+import { KnowledgeHome } from './components/KnowledgeHome.tsx';
 import { AgentMemory } from './components/AgentMemory.jsx';
 
 const VIEWS = ['overview', 'operation', 'now', 'runs', 'knowledge', 'specs', 'workflow', 'agent-memory', 'memory', 'skills', 'settings'];

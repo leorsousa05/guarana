@@ -20,7 +20,7 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
 
   const { viewFromHash } = await vite.ssrLoadModule('/src/App.jsx');
   const { Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.tsx');
-  const { KnowledgeHome } = await vite.ssrLoadModule('/src/components/KnowledgeHome.jsx');
+  const { KnowledgeHome } = await vite.ssrLoadModule('/src/components/KnowledgeHome.tsx');
   const legacyRoutes = [
     ['overview', 'Overview'],
     ['now', 'Activity'],

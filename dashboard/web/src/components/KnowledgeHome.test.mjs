@@ -19,7 +19,7 @@ async function loadKnowledgeHome(t) {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());
-  return vite.ssrLoadModule('/src/components/KnowledgeHome.jsx');
+  return vite.ssrLoadModule('/src/components/KnowledgeHome.tsx');
 }
 
 function sourceStates(overrides = {}) {

@@ -1,30 +1,55 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useProjectFetch } from '../lib/projectApi.ts';
 import { loadMemoryPreferences } from './MemoryPreferences.tsx';
 import { KnowledgeSearch } from './KnowledgeSearch.tsx';
 
-const PROJECT_SOURCE_LOADERS = {
-  tracker: (projectFetch) => projectJson(projectFetch, '/api/specs/tracker', (data) => Array.isArray(data?.rows)),
-  decisions: (projectFetch) => projectJson(projectFetch, '/api/decisions/pending', (data) => Array.isArray(data?.decisions)),
-  documents: (projectFetch) => projectJson(projectFetch, '/api/specs/tree', (data) => Array.isArray(data?.files) && data.files.every((file) => typeof file === 'string')),
-  memory: (projectFetch) => projectJson(projectFetch, '/api/memory/summary?scope=project', (data) => Boolean(data?.nodes && typeof data.nodes === 'object')),
-  skills: (projectFetch) => projectJson(projectFetch, '/api/skills', (data) => Array.isArray(data?.global) && Array.isArray(data?.project)),
+type ProjectFetch = (input: string, options?: RequestInit) => Promise<Response>;
+type SelectRoute = (route: string) => void;
+type PreferenceRecord = Awaited<ReturnType<typeof loadMemoryPreferences>>[number];
+type TrackerRow = { skill?: string; status?: string | null; proof?: string; change?: string };
+type Decision = { statement?: string; file?: string };
+type MemorySummary = {
+  nodes: { total?: number; confirmed?: number; draft?: number; byScope?: { project?: number } };
+};
+type SkillSummary = { name: string };
+
+type SourceData = {
+  tracker: { rows: TrackerRow[] };
+  decisions: { decisions: Decision[] };
+  documents: { files: string[] };
+  memory: MemorySummary;
+  skills: { global: SkillSummary[]; project: SkillSummary[] };
+  preferences: PreferenceRecord[];
+};
+type SourceId = keyof SourceData;
+type ProjectSourceId = Exclude<SourceId, 'preferences'>;
+type SourceState<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
+type KnowledgeSources = { [K in SourceId]: SourceState<SourceData[K]> };
+type SourceUpdate = (id: SourceId, state: SourceState<unknown>) => void;
+
+const PROJECT_SOURCE_LOADERS: { [K in ProjectSourceId]: (projectFetch: ProjectFetch) => Promise<SourceData[K]> } = {
+  tracker: (projectFetch) => projectJson<SourceData['tracker']>(projectFetch, '/api/specs/tracker', (data) => Array.isArray(data?.rows)),
+  decisions: (projectFetch) => projectJson<SourceData['decisions']>(projectFetch, '/api/decisions/pending', (data) => Array.isArray(data?.decisions)),
+  documents: (projectFetch) => projectJson<SourceData['documents']>(projectFetch, '/api/specs/tree', (data) => Array.isArray(data?.files) && data.files.every((file) => typeof file === 'string')),
+  memory: (projectFetch) => projectJson<SourceData['memory']>(projectFetch, '/api/memory/summary?scope=project', (data) => Boolean(data?.nodes && typeof data.nodes === 'object')),
+  skills: (projectFetch) => projectJson<SourceData['skills']>(projectFetch, '/api/skills', (data) => Array.isArray(data?.global) && Array.isArray(data?.project)),
 };
 
-const PROJECT_SOURCE_IDS = Object.keys(PROJECT_SOURCE_LOADERS);
+const PROJECT_SOURCE_IDS = Object.keys(PROJECT_SOURCE_LOADERS) as ProjectSourceId[];
 const INITIAL_SOURCES = Object.fromEntries(
   [...PROJECT_SOURCE_IDS, 'preferences'].map((id) => [id, { status: 'loading' }]),
-);
+) as KnowledgeSources;
 
-async function projectJson(projectFetch, url, isValid) {
+async function projectJson<T>(projectFetch: ProjectFetch, url: string, isValid: (data: T) => boolean): Promise<T> {
   const response = await projectFetch(url);
   const data = await response.json();
   if (!response.ok || data?.error || !isValid(data)) throw new Error('Invalid or unavailable response.');
   return data;
 }
 
-async function loadSource(id, load, onUpdate) {
-  let state;
+async function loadSource<T>(id: SourceId, load: () => Promise<T>, onUpdate: SourceUpdate): Promise<SourceState<T>> {
+  let state: SourceState<T>;
   try {
     state = { status: 'ready', data: await load() };
   } catch {
@@ -34,14 +59,17 @@ async function loadSource(id, load, onUpdate) {
   return state;
 }
 
-export async function loadProjectKnowledgeSources(projectFetch, onUpdate = () => {}) {
-  return Object.fromEntries(await Promise.all(PROJECT_SOURCE_IDS.map(async (id) => [
+export async function loadProjectKnowledgeSources(projectFetch: ProjectFetch, onUpdate: SourceUpdate = () => {}) {
+  return Object.fromEntries(await Promise.all(PROJECT_SOURCE_IDS.map(async (id): Promise<[ProjectSourceId, SourceState<unknown>]> => [
     id,
-    await loadSource(id, () => PROJECT_SOURCE_LOADERS[id](projectFetch), onUpdate),
+    await loadSource<SourceData[ProjectSourceId]>(id, () => PROJECT_SOURCE_LOADERS[id](projectFetch), onUpdate),
   ])));
 }
 
-export async function loadGlobalPreferenceSource(onUpdate = () => {}, preferencesLoader = loadMemoryPreferences) {
+export async function loadGlobalPreferenceSource(
+  onUpdate: SourceUpdate = () => {},
+  preferencesLoader: typeof loadMemoryPreferences = loadMemoryPreferences,
+) {
   return loadSource(
     'preferences',
     async () => {
@@ -53,7 +81,7 @@ export async function loadGlobalPreferenceSource(onUpdate = () => {}, preference
   );
 }
 
-function routeLink(route, label, onSelect) {
+function routeLink(route: string, label: string, onSelect?: SelectRoute) {
   return (
     <a
       className="knowledge-route-link"
@@ -68,7 +96,14 @@ function routeLink(route, label, onSelect) {
   );
 }
 
-function KnowledgeSource({ id, title, scope, state, className = '', children }) {
+function KnowledgeSource<T>({ id, title, scope, state, className = '', children }: {
+  id: SourceId;
+  title: string;
+  scope: string;
+  state: SourceState<T>;
+  className?: string;
+  children: (data: T) => ReactNode;
+}) {
   return (
     <section
       className={['knowledge-record', className].filter(Boolean).join(' ')}
@@ -92,13 +127,13 @@ function KnowledgeSource({ id, title, scope, state, className = '', children }) 
   );
 }
 
-function trackerStatus(row) {
+function trackerStatus(row: TrackerRow) {
   return typeof row?.status === 'string' && row.status.trim() ? row.status.trim() : 'Unspecified';
 }
 
-function TrackerSnapshot({ data, onSelect }) {
+function TrackerSnapshot({ data, onSelect }: { data: SourceData['tracker']; onSelect?: SelectRoute }) {
   const rows = data.rows;
-  const counts = new Map();
+  const counts = new Map<string, number>();
   rows.forEach((row) => {
     const status = trackerStatus(row);
     counts.set(status, (counts.get(status) || 0) + 1);
@@ -138,7 +173,7 @@ function TrackerSnapshot({ data, onSelect }) {
   );
 }
 
-function DecisionSnapshot({ data, onSelect }) {
+function DecisionSnapshot({ data, onSelect }: { data: SourceData['decisions']; onSelect?: SelectRoute }) {
   const decisions = data.decisions;
   return (
     <>
@@ -161,7 +196,7 @@ function DecisionSnapshot({ data, onSelect }) {
   );
 }
 
-function DocumentSnapshot({ data, onSelect }) {
+function DocumentSnapshot({ data, onSelect }: { data: SourceData['documents']; onSelect?: SelectRoute }) {
   const files = data.files;
   return (
     <>
@@ -181,7 +216,7 @@ function DocumentSnapshot({ data, onSelect }) {
   );
 }
 
-function ProjectMemorySnapshot({ data, onSelect }) {
+function ProjectMemorySnapshot({ data, onSelect }: { data: MemorySummary; onSelect?: SelectRoute }) {
   const metrics = [
     ['Project records', data.nodes.byScope?.project ?? data.nodes.total],
     ['Confirmed', data.nodes.confirmed],
@@ -204,13 +239,13 @@ function ProjectMemorySnapshot({ data, onSelect }) {
   );
 }
 
-function SkillsSnapshot({ data, onSelect }) {
+function SkillsSnapshot({ data, onSelect }: { data: SourceData['skills']; onSelect?: SelectRoute }) {
   return (
     <div className="knowledge-skill-scopes">
-      {[
+      {([
         ['global', 'Global skills', 'Available across projects'],
         ['project', 'Project skills', 'Generated for the selected project'],
-      ].map(([scope, label, description]) => (
+      ] as const).map(([scope, label, description]) => (
         <div className="knowledge-skill-scope" key={scope}>
           <div><h3>{label}</h3><p>{description}</p></div>
           <strong>{data[scope].length}</strong>
@@ -227,7 +262,7 @@ function SkillsSnapshot({ data, onSelect }) {
   );
 }
 
-function PreferencesSnapshot({ preferences, onSelect }) {
+function PreferencesSnapshot({ preferences, onSelect }: { preferences: PreferenceRecord[]; onSelect?: SelectRoute }) {
   return (
     <>
       <p className="knowledge-ledger-total"><strong>{preferences.length}</strong> active global {preferences.length === 1 ? 'preference' : 'preferences'}</p>
@@ -248,7 +283,7 @@ function PreferencesSnapshot({ preferences, onSelect }) {
   );
 }
 
-export function KnowledgeAtAGlance({ sources = INITIAL_SOURCES, onSelect }) {
+export function KnowledgeAtAGlance({ sources = INITIAL_SOURCES, onSelect }: { sources?: KnowledgeSources; onSelect?: SelectRoute }) {
   return (
     <section className="knowledge-ledger" aria-label="Knowledge at a glance">
       <div className="knowledge-project-ledger">
@@ -278,7 +313,7 @@ export function KnowledgeAtAGlance({ sources = INITIAL_SOURCES, onSelect }) {
   );
 }
 
-export function KnowledgeHome({ onSelect }) {
+export function KnowledgeHome({ onSelect }: { onSelect?: SelectRoute }) {
   const projectFetch = useProjectFetch();
   const [sources, setSources] = useState(INITIAL_SOURCES);
 
@@ -286,7 +321,7 @@ export function KnowledgeHome({ onSelect }) {
     let current = true;
     setSources((previous) => ({
       ...previous,
-      ...Object.fromEntries(PROJECT_SOURCE_IDS.map((id) => [id, { status: 'loading' }])),
+      ...Object.fromEntries(PROJECT_SOURCE_IDS.map((id): [ProjectSourceId, { status: 'loading' }] => [id, { status: 'loading' }])),
     }));
     void loadProjectKnowledgeSources(projectFetch, (id, state) => {
       if (current) setSources((previous) => ({ ...previous, [id]: state }));
