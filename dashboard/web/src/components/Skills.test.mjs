@@ -147,9 +147,9 @@ test('Skills registry keeps accessible scopes, generated counts, findability, an
   assert.equal(keyboard('Home', 'project'), 'global');
   assert.equal(keyboard('End', 'global'), 'project');
 
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  assert.match(css, /\.skills-page,\s*\.skills-page \* \{ min-width: 0; \}/);
-  assert.match(css, /\.skills-selected\s*\{[^}]*border-top:\s*2px solid var\(--ink\)/s);
-  assert.match(css, /@media \(max-width: 540px\)[\s\S]*?\.skills-page \.skill-entry\s*\{\s*grid-template-columns: minmax\(0, 1fr\) auto/s);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.skills-page, \.skills-page \*/);
+  const source = fs.readFileSync(path.join(webRoot, 'src/components/Skills.tsx'), 'utf8');
+  assert.match(source, /<section id="skills" className="[^"]*\bmin-w-0\b[^"]*\[&_\*\]:min-w-0/);
+  assert.match(source, /className="[^"]*\bborder-t-2\b[^"]*\bborder-ink\b[^"]*" aria-label="Selected skill"/);
+  assert.match(source, /SKILL_ENTRY_CLASS = '[^']*\[@media\(max-width:540px\)\]:grid-cols-\[minmax\(0,1fr\)_auto\]/);
+  assert.match(source, /<section id="skills" className="[^"]*motion-reduce:/);
 });
