@@ -1,10 +1,21 @@
 import { usePoll } from '../hooks/usePoll.ts';
 import { fmtTime } from '../lib/format.ts';
 import { Stamp } from './common.tsx';
-import { TICKER_KIND } from './Ticker.tsx';
+import { TICKER_KIND, type TickerEvent } from './Ticker.tsx';
 
-export function EventStream({ sessionID }) {
-  const { data } = usePoll(`/api/telemetry/events?session=${encodeURIComponent(sessionID)}`);
+// Ticker events always carry a kind; TICKER_KIND is indexed by it.
+type StreamEvent = TickerEvent & { type: string };
+
+interface TelemetryEventsResponse {
+  events: StreamEvent[];
+}
+
+interface EventStreamProps {
+  sessionID: string;
+}
+
+export function EventStream({ sessionID }: EventStreamProps) {
+  const { data } = usePoll<TelemetryEventsResponse>(`/api/telemetry/events?session=${encodeURIComponent(sessionID)}`);
   if (!data) return <p className="loading" role="status">loading events…</p>;
   return (
     <div className="events">
