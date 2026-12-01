@@ -26,7 +26,7 @@ const findElement = (element, predicate) => {
 test('Specs Overview preserves tracker links, priority roadmap, and project-state reading actions', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.tsx');
   const html = render(React.createElement(Specs, {
     tracker: {
       schema: 'guarana',
@@ -60,7 +60,7 @@ test('Specs Overview preserves tracker links, priority roadmap, and project-stat
 test('Specs state readers forward their title and supplied text to the inline reader', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { LedgerPage } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { LedgerPage } = await vite.ssrLoadModule('/src/components/Specs.tsx');
   for (const [title, text] of [
     ['project-state.md', '# Current work\n\nRead this exact state.'],
     ['known-issues.md', '## Open issue\n\nRead this exact issue.'],
@@ -73,7 +73,7 @@ test('Specs state readers forward their title and supplied text to the inline re
     assert.deepEqual(calls, [[title, text]]);
   }
 
-  const source = readSource('Specs.jsx');
+  const source = readSource('Specs.tsx');
   assert.match(source, /<LedgerPage title="project-state\.md"[^>]*onOpen=\{onOpenText\}/);
   assert.match(source, /<LedgerPage title="known-issues\.md"[^>]*onOpen=\{onOpenText\}/);
   assert.match(source, /const openText = \(title, text\) => setReader\(\{ title, text \}\)/);
@@ -85,7 +85,7 @@ test('Specs state readers forward their title and supplied text to the inline re
 test('Roadmap Read sends the exact item to the inline reader without requesting a fake file path', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Roadmap } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { Roadmap } = await vite.ssrLoadModule('/src/components/Specs.tsx');
   const item = 'Keep this exact blocked roadmap text, including its details.';
   const inlineReads = [];
   const fileRequests = [];
@@ -101,7 +101,7 @@ test('Roadmap Read sends the exact item to the inline reader without requesting 
   assert.deepEqual(inlineReads, [['Roadmap — blocked', item]]);
   assert.deepEqual(fileRequests, [], 'the Read action does not pass its title to the file opener');
 
-  const source = readSource('Specs.jsx');
+  const source = readSource('Specs.tsx');
   assert.match(source, /<Roadmap tracker=\{tracker\} onOpenText=\{onOpenText\} \/>/);
   assert.match(source, /<MdLink text=\{row\.proof\} onOpenFile=\{onOpen\} canOpen=\{isDocPath\} \/>/);
 });
@@ -109,7 +109,7 @@ test('Roadmap Read sends the exact item to the inline reader without requesting 
 test('Specs rollup groups tracker rows by their final recognized stage and prioritizes actions', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.tsx');
   const html = render(React.createElement(Specs, {
     tracker: {
       schema: 'guarana',
@@ -181,7 +181,7 @@ test('Specs rollup groups tracker rows by their final recognized stage and prior
 test('Specs keeps Unknown-schema, loading, empty-roadmap, and state-only Overview content', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.tsx');
 
   const unknown = render(React.createElement(Specs, {
     tracker: { schema: 'unknown', rows: [], message: 'External schema is not renderable.' },
@@ -212,7 +212,7 @@ test('Specs keeps Unknown-schema, loading, empty-roadmap, and state-only Overvie
 test('Specs decision queue presents pending actions, states, and documents file-wide resolution limits', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { PendingDecisionQueue, postDecisionResolution } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { PendingDecisionQueue, postDecisionResolution } = await vite.ssrLoadModule('/src/components/Specs.tsx');
   const decision = { file: '.specs/decisions/ADR-090-example.md', statement: 'Should the record keep this action?' };
   const queue = (props = {}) => render(React.createElement(PendingDecisionQueue, {
     decisions: [decision], error: null, loading: false, resolving: null, resolution: null,
@@ -250,7 +250,7 @@ test('Specs decision queue presents pending actions, states, and documents file-
     /409 Conflict/
   );
 
-  const specsSource = readSource('Specs.jsx');
+  const specsSource = readSource('Specs.tsx');
   assert.match(specsSource, /usePoll\('\/api\/decisions\/pending'/);
   assert.match(specsSource, /pending\.refetch\(\)/);
   assert.match(specsSource, /onResolve\(decision\.file, decision\.statement, 'accepted'\)/);
@@ -260,7 +260,7 @@ test('Specs decision queue presents pending actions, states, and documents file-
 test('Specs tabs keep reciprocal tab-panel IDs and support arrow, Home, and End navigation', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { Specs } = await vite.ssrLoadModule('/src/components/Specs.tsx');
   const { handleTabKeyDown } = await vite.ssrLoadModule('/src/components/common.tsx');
   const html = render(React.createElement(Specs, { tracker: { schema: 'guarana', rows: [], BLOCKED: [], NEXT: [], DONE: [] }, state: {} }));
 
@@ -293,7 +293,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
   const { Documents, buildGroups, filterDocumentGroups } = await vite.ssrLoadModule('/src/components/Documents.tsx');
-  const { flattenDocumentPaths } = await vite.ssrLoadModule('/src/components/Specs.jsx');
+  const { flattenDocumentPaths } = await vite.ssrLoadModule('/src/components/Specs.tsx');
   const tree = [
     'state/project-state.md', 'state/known-issues.md',
     'decisions/ADR-012-second.md', 'decisions/ADR-003-first.md',
@@ -345,7 +345,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   }));
   assert.match(fallbackHtml, /<h3 id="spec-reading-title">guide<\/h3>/);
 
-  const specsSource = readSource('Specs.jsx');
+  const specsSource = readSource('Specs.tsx');
   assert.match(specsSource, /projectFetch\('\/api\/specs\/tree'\)/);
   assert.match(specsSource, /\/api\/specs\/file\?path=\$\{encodeURIComponent\(path\)\}/);
   assert.match(specsSource, /text\.match\(\/\^\\s\*#\\s\+\(\.\+\)\$\/m\)/);
@@ -379,7 +379,7 @@ test('Specs modal local-link focus recovery keeps the original opener without re
   t.after(() => vite.close());
   const { SpecsMarkdownModal, scheduleFocusRestore } = await vite.ssrLoadModule('/src/components/SpecsMarkdownModal.tsx');
   const source = readSource('SpecsMarkdownModal.tsx');
-  const specsSource = readSource('Specs.jsx');
+  const specsSource = readSource('Specs.tsx');
   const markdownSource = fs.readFileSync(path.join(webRoot, 'src/lib/markdown.tsx'), 'utf8');
   const html = render(React.createElement(SpecsMarkdownModal, {
     title: 'First document', path: 'features/first.md',

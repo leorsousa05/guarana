@@ -1,12 +1,83 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePoll } from '../hooks/usePoll.ts';
+import { usePoll, type PollState } from '../hooks/usePoll.ts';
 import { ErrorBanner, handleTabKeyDown, Stamp } from './common.tsx';
 import { MdLink, isSpecPath } from '../lib/markdown.tsx';
 import { Documents, buildGroups } from './Documents.tsx';
 import { SpecsMarkdownModal } from './SpecsMarkdownModal.tsx';
 import { useProjectFetch } from '../lib/projectApi.ts';
 
-function excerpt(text, limit = 190) {
+type DocumentGroups = ReturnType<typeof buildGroups>;
+type OpenText = (title: string, text: string) => void;
+type RequestFn = (input: string, init?: RequestInit) => Promise<Response>;
+type DecisionOutcome = 'accepted' | 'rejected';
+type ResolveDecision = (file: string, statement: string, outcome: DecisionOutcome) => Promise<void>;
+type TabView = 'overview' | 'documents';
+
+interface DecisionRecord {
+  file: string;
+  statement: string;
+}
+
+interface PendingDecisionsResponse {
+  decisions: DecisionRecord[];
+}
+
+interface Resolution {
+  type: 'success' | 'error';
+  text: string;
+}
+
+interface TrackerRow {
+  skill?: string;
+  status?: string | null;
+  proof?: string;
+  change?: string;
+}
+
+interface SpecsTracker {
+  schema?: string;
+  message?: string;
+  rows?: TrackerRow[];
+  BLOCKED?: string[];
+  NEXT?: string[];
+  DONE?: string[];
+}
+
+interface SpecsState {
+  projectState?: string;
+  knownIssues?: string;
+}
+
+interface ReaderState {
+  title: string;
+  text?: string;
+  path?: string;
+}
+
+interface PendingDecisionQueueProps {
+  decisions: DecisionRecord[] | null | undefined;
+  error: string | null;
+  loading: boolean;
+  resolving: string | null;
+  resolution: Resolution | null;
+  onRead: (statement: string) => void;
+  onResolve: ResolveDecision;
+}
+
+interface OverviewProps {
+  tracker: SpecsTracker | null;
+  state: SpecsState | null;
+  decisions: DecisionRecord[] | null;
+  pending: PollState<PendingDecisionsResponse>;
+  resolving: string | null;
+  resolution: Resolution | null;
+  onResolve: ResolveDecision;
+  onOpen: (path: string) => void;
+  onOpenText: OpenText;
+  onReadDecision: (statement: string) => void;
+}
+
+function excerpt(text: string | null | undefined, limit = 190): string {
   const source = String(text || '');
   const paragraphs = source.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   const paragraph = paragraphs.find((part) => !/^#{1,6}\s/.test(part)) || paragraphs[0] || '';
@@ -19,7 +90,7 @@ function excerpt(text, limit = 190) {
   return plain.length > limit ? `${plain.slice(0, limit).trimEnd()}…` : plain || '(empty)';
 }
 
-export function LedgerPage({ title, text, onOpen }) {
+export function LedgerPage({ title, text, onOpen }: { title: string; text?: string; onOpen: OpenText }) {
   return (
     <section className="spec-state-page" aria-labelledby={`spec-${title}`}>
       <div className="spec-state-copy">
@@ -38,13 +109,18 @@ export function LedgerPage({ title, text, onOpen }) {
   );
 }
 
-const isDocPath = (rel) => isSpecPath(rel);
-export const flattenDocumentPaths = (groups) => groups.flatMap((group) => [
+const isDocPath = (rel: string) => isSpecPath(rel);
+export const flattenDocumentPaths = (groups: DocumentGroups): string[] => groups.flatMap((group) => [
   ...group.items,
   ...flattenDocumentPaths(group.children),
 ]);
 
-export async function postDecisionResolution(file, statement, outcome, request = fetch) {
+export async function postDecisionResolution(
+  file: string,
+  statement: string,
+  outcome: DecisionOutcome,
+  request: RequestFn = fetch,
+) {
   const response = await request('/api/decisions/resolve', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -63,7 +139,7 @@ export function PendingDecisionQueue({
   resolution,
   onRead,
   onResolve,
-}) {
+}: PendingDecisionQueueProps) {
   return (
     <section className="spec-decision-queue" aria-labelledby="spec-decisions-title">
       <header className="spec-decision-head">
@@ -71,14 +147,14 @@ export function PendingDecisionQueue({
           <p className="spec-kicker">Action queue</p>
           <h3 id="spec-decisions-title">Decisions needing you</h3>
         </div>
-        {decisions?.length > 0 && <span className="spec-decision-count">{decisions.length} open</span>}
+        {(decisions?.length ?? 0) > 0 && <span className="spec-decision-count">{decisions!.length} open</span>}
       </header>
       {error && <ErrorBanner text={`Unable to load pending decisions: ${error}`} />}
       {loading && !error && <p className="loading" role="status">loading pending decisions…</p>}
-      {decisions?.length > 0 && (
+      {(decisions?.length ?? 0) > 0 && (
         <>
           <ul className="decisions-list">
-            {decisions.map((decision) => {
+            {decisions!.map((decision) => {
               const id = JSON.stringify([decision.file, decision.statement]);
               const saving = resolving === id;
               return (
@@ -127,8 +203,8 @@ export function PendingDecisionQueue({
   );
 }
 
-export function Roadmap({ tracker, onOpenText }) {
-  const statuses = ['BLOCKED', 'NEXT', 'DONE'];
+export function Roadmap({ tracker, onOpenText }: { tracker: SpecsTracker; onOpenText: OpenText }) {
+  const statuses = ['BLOCKED', 'NEXT', 'DONE'] as const;
   const hasItems = statuses.some((status) => tracker[status]?.length);
   return (
     <section className="spec-roadmap" aria-labelledby="spec-roadmap-title">
@@ -172,7 +248,7 @@ export function Roadmap({ tracker, onOpenText }) {
 const LIFECYCLE_STAGES = ['SPECIFIED', 'TASKED', 'IMPLEMENTED', 'VALIDATED', 'SHIPPED'];
 const TRACKER_BUCKETS = [...LIFECYCLE_STAGES, 'Unspecified', 'Other'];
 
-function lifecycleBucket(status) {
+function lifecycleBucket(status: unknown): string {
   if (status == null || (typeof status === 'string' && !status.trim())) return 'Unspecified';
   if (typeof status !== 'string') return 'Other';
   let finalStage = null;
@@ -182,12 +258,12 @@ function lifecycleBucket(status) {
   return finalStage || 'Other';
 }
 
-function TrackerStatusStrip({ tracker }) {
+function TrackerStatusStrip({ tracker }: { tracker: SpecsTracker | null }) {
   if (!tracker) {
     return <p className="loading spec-tracker-loading" role="status">loading tracker…</p>;
   }
   const rows = Array.isArray(tracker.rows) ? tracker.rows : [];
-  const statusCounts = Object.fromEntries(TRACKER_BUCKETS.map((status) => [status, 0]));
+  const statusCounts: Record<string, number> = Object.fromEntries(TRACKER_BUCKETS.map((status) => [status, 0]));
   rows.forEach((row) => { statusCounts[lifecycleBucket(row?.status)] += 1; });
   return (
     <section className="spec-status-strip" aria-label="Tracker status summary" data-tracked-count={rows.length}>
@@ -207,7 +283,7 @@ function TrackerStatusStrip({ tracker }) {
   );
 }
 
-function Overview({ tracker, state, decisions, pending, resolving, resolution, onResolve, onOpen, onOpenText, onReadDecision }) {
+function Overview({ tracker, state, decisions, pending, resolving, resolution, onResolve, onOpen, onOpenText, onReadDecision }: OverviewProps) {
   return (
     <div className="spec-overview">
       <TrackerStatusStrip tracker={tracker} />
@@ -274,20 +350,20 @@ function Overview({ tracker, state, decisions, pending, resolving, resolution, o
   );
 }
 
-export function Specs({ tracker, state }) {
+export function Specs({ tracker, state }: { tracker: SpecsTracker | null; state: SpecsState | null }) {
   const projectFetch = useProjectFetch();
-  const [view, setView] = useState('overview');
-  const [tree, setTree] = useState(null);
-  const [treeError, setTreeError] = useState(null);
-  const [active, setActive] = useState(null);
-  const [titles, setTitles] = useState({});
-  const [resolving, setResolving] = useState(null);
-  const [resolution, setResolution] = useState(null);
-  const [reader, setReader] = useState(null);
+  const [view, setView] = useState<TabView>('overview');
+  const [tree, setTree] = useState<string[] | null>(null);
+  const [treeError, setTreeError] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  const [resolving, setResolving] = useState<string | null>(null);
+  const [resolution, setResolution] = useState<Resolution | null>(null);
+  const [reader, setReader] = useState<ReaderState | null>(null);
   const focusDocumentsAfterClose = useRef(false);
-  const pending = usePoll('/api/decisions/pending', 5000);
+  const pending = usePoll('/api/decisions/pending', 5000) as PollState<PendingDecisionsResponse>;
 
-  const resolveDecision = async (file, statement, outcome) => {
+  const resolveDecision: ResolveDecision = async (file, statement, outcome) => {
     const id = JSON.stringify([file, statement]);
     if (resolving) return;
     setResolving(id);
@@ -296,7 +372,7 @@ export function Specs({ tracker, state }) {
       await postDecisionResolution(file, statement, outcome, projectFetch);
       setResolution({ type: 'success', text: `Decision ${outcome}.` });
     } catch (error) {
-      setResolution({ type: 'error', text: `Unable to ${outcome} decision: ${error.message || error}` });
+      setResolution({ type: 'error', text: `Unable to ${outcome} decision: ${(error as Error).message || error}` });
     } finally {
       setResolving(null);
       pending.refetch();
@@ -326,7 +402,7 @@ export function Specs({ tracker, state }) {
     let cancelled = false;
     const need = docPaths.filter((path) => !(path in titles));
     if (need.length === 0) return undefined;
-    Promise.all(need.map(async (path) => {
+    Promise.all(need.map(async (path): Promise<[string, string]> => {
       try {
         const response = await projectFetch(`/api/specs/file?path=${encodeURIComponent(path)}`);
         const text = response.ok ? await response.text() : '';
@@ -341,8 +417,10 @@ export function Specs({ tracker, state }) {
     return () => { cancelled = true; };
   }, [docPaths, titles, projectFetch]);
 
+  // Typed by OpenText at its call sites; Specs.test.mjs pins this exact source line.
+  // @ts-expect-error implicit parameter types are required by the pinned source text
   const openText = (title, text) => setReader({ title, text });
-  const openDoc = (rel) => {
+  const openDoc = (rel: string) => {
     if (view !== 'documents') focusDocumentsAfterClose.current = true;
     setActive(rel);
     setView('documents');
@@ -365,7 +443,7 @@ export function Specs({ tracker, state }) {
         <p>Implementation evidence, priority, and working documents.</p>
       </header>
 
-      <div className="spec-tabs" role="tablist" aria-label="Specs views" onKeyDown={(event) => handleTabKeyDown(event, ['overview', 'documents'], setView)}>
+      <div className="spec-tabs" role="tablist" aria-label="Specs views" onKeyDown={(event) => handleTabKeyDown(event, ['overview', 'documents'], setView as (id: string) => void)}>
         <button
           type="button" role="tab" id="spec-tab-overview" data-tab-id="overview"
           aria-controls="spec-panel-overview" aria-selected={view === 'overview'}
@@ -418,6 +496,6 @@ export function Specs({ tracker, state }) {
   );
 }
 
-function fallbackTitle(rel) {
-  return rel.split('/').pop().replace(/\.md$/i, '');
+function fallbackTitle(rel: string) {
+  return (rel.split('/').pop() ?? '').replace(/\.md$/i, '');
 }
