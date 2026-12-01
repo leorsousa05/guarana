@@ -1,6 +1,6 @@
 # Feature spec: Dashboard Agent + Memory workbench
 
-**Status: TASKED**
+**Status: VALIDATED**
 
 ## Goal
 Give users one clear visual place to watch code-agent activity and Memory Recall work.
@@ -65,8 +65,8 @@ The user says the current vertical/sparse layout is far from the desired present
 Fresh independent `worker-verify` overall PASS for all six redesign criteria. Focused tests: 19/19; `npm test`: 1000/1000; build, CLI sync/check, specs validation, and diff-check passed. Accepted desktop (1440x900) and mobile (375x812) screenshots show a full-width bilateral neural field, 8 memory nodes and 0 active sessions, with 0 overlaps and no overflow. Recent history pagination verified 12→24. VALIDATED, not shipped. The candidate worktree was non-clean with unrelated pre-existing changes; no commit or deploy occurred.
 
 <!-- guarana:record:start -->
-Status: TASKED
-Proof: none
+Status: VALIDATED
+Proof: Fresh independent native worker-verify returned overall PASS, all 7/7 criteria.; All five widgets were internally reorganized, not merely retitled or given icons; execution/Subagents were source-backed and safe, private tool/output sentinels were absent, Recent sessions were ordered and historical with pagination exercised 12→15, memory grouping/selection and keyboard/Escape/focus behavior passed, and Recall remained independent with unlisted/private fixture data suppressed.; Desktop 1440×900 grid measured 218/866/231px without overflow; mobile 375×812 used one 306px column with 375px document width and no horizontal overflow. Both themes, Fit graph, reduced motion, 3px keyboard focus, modal, and pagination passed.; Focused tests passed 56/56; full npm test passed 1049/1049. The full suite emitted nonfatal WebSocket port-in-use lines and a Node module-type warning.; npm run build passed with canonical CLI bundle sync; npm run check-cli and git diff --check passed. Pre-closeout Specs validation passed with 288 files and 0 issues.; Source changes were limited to dashboard/web/src/components/AgentMemory.jsx, dashboard/web/src/components/AgentMemory.test.mjs, and dashboard/web/src/style.css; build refreshed hashed assets in both dashboard/web/dist and cli/dashboard/web/dist. No backend/API/server/schema paths changed.
 Change: none
 <!-- guarana:record:end -->
 
@@ -459,7 +459,71 @@ If the applicable source timestamp (`endedAt` for active-subagent `recentRuns`, 
 4. If the applicable observed completion timestamp (`endedAt` for active-subagent `recentRuns` or `end` for telemetry-summary Recent sessions) or used-tool event `ts` is missing or invalid, the item remains visible; age is not inferred and session `start` is not a fallback.
 5. Expiry changes UI visibility only: underlying API/session/event history is preserved, with no API, schema, or plugin change.
 
+### Validation proof
+
+Fresh independent native `worker-verify` returned **PASS for all seven criteria**. It confirmed visible internal hierarchy across all five widgets; observed-only execution/Subagents status, duration, safe skills, and role-only recall; ordered historical sessions and 12→15 pagination; Project/Global × Injected/Stored memory grouping with safe content, distinct observed relationships, and working modal keyboard/Escape/focus behavior; independent allowlisted recall with private and unlisted fixture data suppressed; no backend/API/schema/write-behavior changes; and usable desktop/mobile layouts, both themes, Fit graph, reduced motion, 3px focus, modal, and pagination. At 1440×900 the grid measured 218/866/231px without overflow; at 375×812 the single column measured 306px and document width remained 375px.
+
+Focused tests passed 56/56; `npm test` passed 1049/1049; `npm run build` passed with CLI bundle sync; `npm run check-cli` and `git diff --check` passed; pre-closeout Specs validation passed (288 files, 0 issues). The full test run emitted nonfatal WebSocket port-in-use lines and a Node module-type warning. Source changes were limited to the AgentMemory component, its tests, and CSS; the build refreshed hashed assets in both dashboard and CLI dist. No backend/API/server/schema paths changed.
+
+Status: VALIDATED, not shipped.
+
+## TASKED follow-up — Agent + Memory content organization
+
+### Goal
+
+Reorganize the content within the five Agent + Memory widgets so memory, session, and agent information is easier to scan. This is a content-hierarchy follow-up, not another header-icon polish.
+
+### Requirements and scope
+
+- Reorganize all five existing widgets internally while preserving the current three-column page layout, data, and behavior.
+- Organize execution and Subagents information around observed role, status/outcome, duration when available and safe skills/recall context. Keep activity safe and source-backed.
+- Present Recent sessions as ordered temporal history with reported role, status, and observed last-seen time; retain truthful active-versus-recent distinctions.
+- Group observed memory nodes by Project/Global scope and Stored/Injected source/state. Display only safe existing intent, summary, and reason; keep observed relations visually distinct from node content and preserve the selection action.
+- Keep Recall separate and organize it by allowlisted worker role/trigger, showing safe result/status metadata only. Do not imply session correlation.
+- “Outputs” means safe result/status metadata only. Keep individual tool names and entries hidden; expose no tool arguments, outputs, prompts, tasks/reasoning, raw IDs, error bodies, or fabricated metrics or relations.
+- Make no backend, API, schema, or data-behavior changes. Preserve current controls, selection modal, pagination, themes, responsiveness, keyboard/focus accessibility, and reduced-motion behavior.
+
+### Acceptance criteria
+
+1. Internal content hierarchy/grouping is visibly reorganized within all five existing widgets; changing headings or icons alone does not satisfy this criterion.
+2. Execution and Subagents show only observed role/status/outcome, duration when supplied or derivable, and allowed skill/recall context. Activity remains safe and source-backed; no individual tool names or entries appear.
+3. Recent sessions remain historical, ordered, and labeled with reported role/status/observed last-seen time; active-versus-recent distinctions remain truthful.
+4. Memory context groups observed nodes by Project/Global and Stored/Injected source/state, displays only safe existing intent/summary/reason, keeps the selection action intact, and separates observed relationships from node content.
+5. Recall remains independent, organized by allowlisted role/trigger, and shows safe result metadata only; it introduces no inferred worker/session correlation or raw output.
+6. No backend/API/schema/data-behavior changes or invented content are introduced.
+7. Both themes, desktop/mobile, keyboard/focus/accessibility, reduced motion, modal, and Recent pagination remain usable; focused tests, desktop/mobile visual review, and independent worker-verify return PASS.
+
 Status: TASKED. Implementation and independent verification remain pending.
+
+## VALIDATED follow-up — Agent + Memory widget visual polish
+
+### Goal
+
+Make the five current Agent + Memory widgets more visual and easier to scan while retaining their current composition, data, and behavior.
+
+### Requirements and scope
+
+- Scope is only the Agent + Memory page. The user selected “Polir o atual”: retain the current layout, data, and behavior while refining visual hierarchy and adding purposeful icons.
+- Use the existing `lucide-react` library for meaningful icons; do not author custom icon paths.
+- Retain Guarana's botanical visual language and both theme palettes.
+- Preserve the responsive layout, source-backed/observed-only data, truthful empty and unavailable states, privacy boundaries, keyboard/focus accessibility, and reduced-motion behavior.
+- Make no functional, API, schema, or data changes.
+
+### Acceptance criteria
+
+1. Each of the five current widgets has purposeful, meaningful iconography from `lucide-react` and clearer visual distinction and hierarchy; no custom icon paths are used.
+2. Status meaning remains understandable without relying on color alone.
+3. Displayed metrics, content, activity, and relationships remain source-backed or observed-only; no such data is invented, and empty/unavailable states remain truthful.
+4. No functional behavior, API, schema, or data changes are made.
+5. The current desktop/mobile composition remains usable responsively in both theme palettes, with privacy boundaries, keyboard/focus accessibility, and reduced-motion behavior preserved.
+
+### Validation proof
+
+Fresh independent `worker-verify` returned overall PASS for all five criteria. All five widget headings have meaningful Lucide icons and clearer visual hierarchy without custom icon paths; visible text states preserve status meaning without color alone; content remains observed-only and privacy-safe with truthful empty/unavailable states; no behavior, API, schema, or data changes were made; and responsive composition, Light/Dark themes, keyboard/focus accessibility, and reduced-motion behavior passed.
+
+`node --test src/components/AgentMemory.test.mjs` passed 55/55; `npm run build` and `git diff --check` passed. At 1440x900, primary browser review showed the updated widget headings and visual hierarchy; after using the existing Fit graph control all five role tiles were visible. At 375x812, viewport, document, and body widths were each 375px, and the accessibility snapshot included all five widgets. Light and dark screenshots were captured. The temporary local API server timed out during mobile visual review, and a later screenshot showed an unavailable/error state. Responsive checks and icons remained visible, and existing tests cover truthful unavailable states; no browser-backed live API data at mobile is claimed.
+
+The Specs validator before closeout passed 288 files with 0 issues. Candidate worktree `/home/arch/Projects/active/guarana` was at HEAD `3c267db3d4038a1b8b3c630a6fcddf3483ceac6c`; `git status --short` contained only `.specs/README.md`, `.specs/features/dashboard/agent-memory-workbench.md`, `dashboard/web/src/components/AgentMemory.jsx`, `dashboard/web/src/components/AgentMemory.test.mjs`, and `dashboard/web/src/style.css`. **Status: VALIDATED; no shipping confirmation was supplied.**
 
 ## TASKED follow-up — privacy-safe memory recall and outcome expiry
 

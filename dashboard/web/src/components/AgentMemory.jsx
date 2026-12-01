@@ -378,9 +378,178 @@ export function projectMemoryRecalls(events) {
       ? [{
         workerRole: safeRecallWorkerRole(event.workerRole),
         trigger: safeRecallTrigger(event.event),
+        ...['selected', 'injected', 'discarded'].reduce((counts, field) => (
+          Number.isSafeInteger(event[field]) && event[field] >= 0
+            ? { ...counts, [field]: event[field] }
+            : counts
+        ), {}),
       }]
       : []
   ));
+}
+
+function observedDuration(worker) {
+  const elapsed = worker.durationMs ?? (
+    ACTIVE_STATUSES.has(worker.status) && Number.isFinite(worker.startedAt)
+      ? Date.now() - worker.startedAt
+      : null
+  );
+  return formatExecutionDuration(elapsed);
+}
+
+export function SubagentGroups({ workers = [], recalls = [] }) {
+  const groups = new Map();
+  for (const worker of workers) {
+    const slotId = ROLE_SLOT_BY_AGENT.get(worker.role);
+    const role = slotId
+      ? ROLE_SLOTS.find((slot) => slot.id === slotId).label
+      : workerRoleLabel(worker.role);
+    if (!groups.has(role)) groups.set(role, { role, icon: workerRoleIcon(worker.role), workers: [], skills: new Set() });
+    const group = groups.get(role);
+    group.workers.push(worker);
+    for (const skill of worker.skills || []) group.skills.add(skill);
+  }
+
+  return <ul className="agent-subagent-list">{[...groups.values()].map((group) => {
+    const RoleIcon = ROLE_ICON_COMPONENTS[group.icon] || ROLE_ICON_COMPONENTS.generic;
+    const roleRecalls = recalls.filter((recall) => recall.workerRole === group.role);
+    return <li className="agent-subagent-group" key={group.role}>
+      <div className="agent-subagent-group-heading">
+        <RoleIcon className={`agent-role-icon agent-role-icon--${group.icon}`} aria-hidden="true" focusable="false" />
+        <h3>{group.role}</h3><small>{group.workers.length} observed</small>
+      </div>
+      <ul className="agent-subagent-observations">{group.workers.map((worker) => {
+        const duration = observedDuration(worker);
+        return <li className={`agent-subagent-observation${worker.highlighted ? ' has-new-event' : ''}`} key={worker.key}>
+          <span><small>Status / outcome</small><strong>{worker.status || 'Status not reported'}</strong></span>
+          {duration && <span className="agent-subagent-duration">
+            <small>{ACTIVE_STATUSES.has(worker.status) ? 'Elapsed' : 'Duration'}</small><strong>{duration}</strong>
+          </span>}
+        </li>;
+      })}</ul>
+      {group.skills.size > 0 && <div className="agent-subagent-context">
+        <span>Observed skills</span>
+        <ul aria-label={`${group.role} observed skills`}>{[...group.skills].map((skill) => <li key={skill}>{skill}</li>)}</ul>
+      </div>}
+      {roleRecalls.length > 0 && <div className="agent-subagent-context">
+        <span>Independent recall · role only</span>
+        <ul aria-label={`${group.role} recall context`}>{roleRecalls.map((recall, index) => (
+          <li key={`${recall.trigger || 'unknown'}:${index}`}>{recall.trigger || 'Trigger not reported'}</li>
+        ))}</ul>
+      </div>}
+    </li>;
+  })}</ul>;
+}
+
+export function RecentSessionHistory({ runs }) {
+  return <div className="agent-widget-scroll" role="region" aria-label="Recent sessions" tabIndex={0}>
+    <p className="agent-recent-guide">Outside busy/running · newest first</p>
+    <ol className="agent-recent-list">{runs.map((run) => <li key={run.sessionID}>
+      <div className="agent-recent-identity">
+        <span><small>Reported role</small><strong>{run.agent ? workerRoleLabel(run.agent) : 'Observed session'}</strong></span>
+        <span>Reported status · {sessionStatus(run.status)}</span>
+      </div>
+      <div className="agent-recent-time">
+        <small>Last observed</small>
+        <time dateTime={sessionDateTime(run)}>{sessionLastObserved(run)}</time>
+      </div>
+    </li>)}</ol>
+  </div>;
+}
+
+export function MemoryContextContent({
+  memoryItems, memoryRelations, injectionDetails, loading, unavailable,
+  injectionUnavailable, projectMemoryUnavailable, globalMemoryUnavailable,
+  selected, onSelect,
+}) {
+  const scopes = [
+    { value: 'project', label: 'Project' },
+    { value: 'global', label: 'Global' },
+  ];
+  const states = [
+    { injected: true, label: 'Injected' },
+    { injected: false, label: 'Stored' },
+  ];
+
+  return <div className="agent-memory-context-content">
+    {injectionUnavailable && <p className="agent-widget-state" role="alert">Injection history unavailable.</p>}
+    {projectMemoryUnavailable && <p className="agent-widget-state" role="alert">Project memory graph unavailable.</p>}
+    {globalMemoryUnavailable && <p className="agent-widget-state" role="alert">Global memory graph unavailable.</p>}
+    {loading ? <p className="agent-widget-state" role="status">Loading observed memory and injection context…</p> : <>
+      {!memoryItems.length && <p className="agent-widget-state">{unavailable ? 'No memory nodes in available data.' : 'No observed memory nodes.'}</p>}
+      {scopes.map((scope) => <section className="agent-memory-scope" aria-label={`${scope.label} memory`} key={scope.value}>
+        <h3>{scope.label}</h3>
+        {states.map((state) => {
+          const nodes = memoryItems.filter((item) => (item.node.scope === 'global' ? 'global' : 'project') === scope.value
+            && item.injected === state.injected);
+          const recordCount = state.injected
+            ? injectionDetails.filter((entry) => entry.scope === scope.value).length
+            : null;
+          const nodeCountLabel = `${nodes.length} ${nodes.length === 1 ? 'node' : 'nodes'}`;
+          const recordCountLabel = recordCount === null ? '' : `${recordCount} ${recordCount === 1 ? 'record' : 'records'}`;
+          return <section className="agent-memory-group" aria-label={`${scope.label} · ${state.label}`} key={state.label}>
+            <h4><span>{state.label}</span><small>{nodeCountLabel}{state.injected ? ` · ${recordCountLabel}` : ''}</small></h4>
+            {!nodes.length ? <p className="agent-memory-empty">No {state.label.toLowerCase()} nodes observed.</p>
+              : <ul className="agent-memory-list">{nodes.map((node) => {
+                const key = `memory:${node.key}`;
+                const details = injectionDetails.filter((injection) => injection.scope === scope.value && injection.id === node.node.id);
+                const intent = typeof node.node.intent === 'string' && node.node.intent
+                  ? node.node.intent
+                  : details.find((entry) => entry.intent)?.intent;
+                const summary = typeof node.node.summary === 'string' && node.node.summary
+                  ? node.node.summary
+                  : details.find((entry) => entry.summary)?.summary;
+                const reasons = [...new Set(details.map((entry) => entry.reason).filter(Boolean))];
+                return <li key={key}>
+                  <button type="button" aria-label={`${memoryDescription(node.node)} memory · ${state.label.toLowerCase()}`} aria-pressed={selected === key} className={`agent-memory-item${selected === key ? ' is-selected' : ''}`} onClick={(event) => onSelect(node, event)}>
+                    <span className="agent-memory-node-heading"><strong>{memoryDescription(node.node)}</strong><small>{state.label}</small></span>
+                    <span className="agent-memory-node-content">
+                      <span><b>Intent</b>{intent || 'Memory intent not reported'}</span>
+                      <span><b>Summary</b>{summary || 'Memory summary not reported'}</span>
+                      {node.injected && <span><b>Reason</b>{reasons.length ? reasons.join(', ') : 'Not reported'}</span>}
+                    </span>
+                  </button>
+                </li>;
+              })}</ul>}
+          </section>;
+        })}
+      </section>)}
+      <section className="agent-memory-relations" aria-label="Observed memory relationships">
+        <h3>Observed relationships <span>{memoryRelations.length}</span></h3>
+        {memoryRelations.length > 0
+          ? <ul className="agent-relation-list">{memoryRelations.map((relation, index) => <li key={`${relation.from}-${relation.to}-${index}`}><span>{relation.from} <span aria-hidden="true">→</span> {relation.to}</span></li>)}</ul>
+          : <p className="agent-memory-empty">No observed memory relationships.</p>}
+      </section>
+    </>}
+  </div>;
+}
+
+export function MemoryRecallContent({ recalls, state }) {
+  const groups = new Map();
+  for (const recall of recalls || []) {
+    const role = recall.workerRole || 'Role not reported';
+    if (!groups.has(role)) groups.set(role, []);
+    groups.get(role).push(recall);
+  }
+
+  if (state === 'unavailable') return <p className="agent-widget-state" role="alert">Recall history unavailable.</p>;
+  if (state === 'loading') return <p className="agent-widget-state" role="status">Loading recall history…</p>;
+  if (!groups.size) return <p className="agent-widget-state" role="status">No memory recall observed.</p>;
+
+  return <div className="agent-recall-groups">
+    <p className="agent-recall-note">Independent recall history · grouped by reported role, not session</p>
+    {[...groups.entries()].map(([role, entries]) => <section className="agent-recall-group" aria-label={`${role} recall history`} key={role}>
+      <h3>{role}</h3>
+      <ul>{entries.map((recall, index) => <li key={`${recall.trigger || 'unknown'}:${index}`}>
+        <strong>{recall.trigger || 'Trigger not reported'}</strong>
+        <dl className="agent-recall-result">
+          {['selected', 'injected', 'discarded'].map((field) => <div key={field}>
+            <dt>{field[0].toUpperCase() + field.slice(1)}</dt><dd>{recall[field] ?? 'Not reported'}</dd>
+          </div>)}
+        </dl>
+      </li>)}</ul>
+    </section>)}
+  </div>;
 }
 
 const memoryDescription = (node) => {
@@ -524,6 +693,8 @@ export function AgentMemory({ summary, summaryError, summaryLoading, events = []
   const memoryContextUnavailable = injectionUnavailable || projectMemoryUnavailable || globalMemoryUnavailable;
   const injectionDetails = injectionRows.flatMap((entry) => (entry.memories || []).map((memory, index) => ({
     key: `${entry.id || entry.ts || 'injection'}:${memory.scope || 'project'}:${memory.id || index}`,
+    id: memory.id,
+    scope: memory.scope === 'global' ? 'global' : 'project',
     intent: typeof memory.intent === 'string' ? memory.intent : '',
     summary: typeof memory.summary === 'string' ? memory.summary : '',
     reason: safeInjectionReason(entry.reason),
@@ -541,8 +712,11 @@ export function AgentMemory({ summary, summaryError, summaryLoading, events = []
     <div className="agent-memory-layout">
       <section className="agent-execution agent-widget" aria-labelledby="agent-execution-title">
         <header className="agent-widget-heading">
-          <div><span className="agent-memory-kicker">LIVE / OBSERVED LINKS</span><h2 id="agent-execution-title">Execution graph</h2></div>
-          <span>{graphState === 'unavailable' ? 'Unavailable' : graphState === 'loading' ? 'Loading' : `${execution.workers.length} active`}</span>
+          <div><span className="agent-memory-kicker">LIVE / OBSERVED LINKS</span><div className="agent-widget-title">
+            <Activity className="agent-widget-icon" aria-hidden="true" focusable="false" />
+            <h2 id="agent-execution-title">Execution graph</h2>
+          </div></div>
+          <span className="agent-widget-status">{graphState === 'unavailable' ? 'Unavailable' : graphState === 'loading' ? 'Loading' : `${execution.workers.length} active`}</span>
         </header>
         <div className="agent-execution-graph">
           <ExecutionGraph execution={execution} graphState={graphState} recalls={recallEvents} />
@@ -551,8 +725,11 @@ export function AgentMemory({ summary, summaryError, summaryLoading, events = []
       </section>
       <section className="agent-subagents agent-widget" aria-labelledby="agent-subagents-title">
         <header className="agent-widget-heading">
-          <div><span className="agent-memory-kicker">CURRENT WORK</span><h2 id="agent-subagents-title">Subagents</h2></div>
-          <span>{activeAgents.data?.available === false || activeAgents.error ? 'Unavailable' : !activeAgents.data ? 'Loading' : `${execution.workers.length} active`}</span>
+          <div><span className="agent-memory-kicker">CURRENT WORK</span><div className="agent-widget-title">
+            <Network className="agent-widget-icon" aria-hidden="true" focusable="false" />
+            <h2 id="agent-subagents-title">Subagents</h2>
+          </div></div>
+          <span className="agent-widget-status">{activeAgents.data?.available === false || activeAgents.error ? 'Unavailable' : !activeAgents.data ? 'Loading' : `${execution.workers.length} active`}</span>
         </header>
         {activeAgents.data?.available === false || activeAgents.error
           ? <p className="agent-widget-state" role="status">Current subagent state could not be observed.</p>
@@ -561,75 +738,58 @@ export function AgentMemory({ summary, summaryError, summaryLoading, events = []
             : !execution.workers.length
               ? <p className="agent-widget-state" role="status">No active subagents reported.</p>
               : <div className="agent-widget-scroll" role="region" aria-label="Active subagents" tabIndex={0}>
-        <ul className="agent-subagent-list">{execution.workers.map((worker) => {
-          const RoleIcon = ROLE_ICON_COMPONENTS[worker.icon] || ROLE_ICON_COMPONENTS.generic;
-          return <li className={worker.highlighted ? 'has-new-event' : ''} key={worker.key}>
-            <RoleIcon className={`agent-role-icon agent-role-icon--${worker.icon}`} aria-hidden="true" focusable="false" />
-            <span><strong>{workerRoleLabel(worker.role)}</strong><small>{worker.status || 'Status not reported'}</small></span>
-          </li>;
-        })}</ul>
+                <SubagentGroups workers={execution.workers} recalls={recallEvents} />
               </div>}
       </section>
       <section className="agent-recent agent-widget" aria-labelledby="agent-recent-title">
         <header className="agent-widget-heading">
-          <div><span className="agent-memory-kicker">SESSION HISTORY</span><h2 id="agent-recent-title">Recent sessions</h2></div>
-          <span>{summaryLoading ? 'Loading' : summaryError ? 'Unavailable' : `${map.recentRuns.length} observed`}</span>
+          <div><span className="agent-memory-kicker">SESSION HISTORY</span><div className="agent-widget-title">
+            <Clock3 className="agent-widget-icon" aria-hidden="true" focusable="false" />
+            <h2 id="agent-recent-title">Recent sessions</h2>
+          </div></div>
+          <span className="agent-widget-status">{summaryLoading ? 'Loading' : summaryError ? 'Unavailable' : `${map.recentRuns.length} observed`}</span>
         </header>
         {summaryLoading ? <p className="agent-widget-state" role="status">Loading session history…</p>
           : summaryError ? <p className="agent-widget-state" role="alert">Session history unavailable.</p>
             : !recentRuns.length ? <p className="agent-widget-state" role="status">No recent sessions observed.</p>
-              : <div className="agent-widget-scroll" role="region" aria-label="Recent sessions" tabIndex={0}>
-                <ul>{recentRuns.map((run) => <li key={run.sessionID}>
-                  <span>{run.agent ? workerRoleLabel(run.agent) : 'Observed session'} · {sessionStatus(run.status)}</span><time dateTime={sessionDateTime(run)}>{sessionLastObserved(run)}</time>
-                </li>)}</ul>
-              </div>}
+              : <RecentSessionHistory runs={recentRuns} />}
         {!summaryLoading && !summaryError && recentLimit < map.recentRuns.length && <button className="agent-widget-action" type="button" onClick={() => setRecentLimit((limit) => limit + 12)}>Show older sessions</button>}
       </section>
       <section className="agent-memory-column agent-widget" aria-label="Memory context and recall">
         <div className="agent-memory-column-scroll agent-widget-scroll" role="region" aria-label="Memory context and recall details" tabIndex={0}>
           <section className="agent-memory-context" aria-labelledby="agent-memory-context-title">
             <header className="agent-widget-heading">
-              <div><span className="agent-memory-kicker">OBSERVED GRAPH</span><h2 id="agent-memory-context-title">Memory context</h2></div>
-              <span>{memoryItems.length} nodes</span>
+              <div><span className="agent-memory-kicker">OBSERVED GRAPH</span><div className="agent-widget-title">
+                <Brain className="agent-widget-icon" aria-hidden="true" focusable="false" />
+                <h2 id="agent-memory-context-title">Memory context</h2>
+              </div></div>
+              <span className="agent-widget-status">{memoryItems.length} nodes</span>
             </header>
-            <div className="agent-memory-context-content">
-              {injectionUnavailable && <p className="agent-widget-state" role="alert">Injection history unavailable.</p>}
-              {projectMemoryUnavailable && <p className="agent-widget-state" role="alert">Project memory graph unavailable.</p>}
-              {globalMemoryUnavailable && <p className="agent-widget-state" role="alert">Global memory graph unavailable.</p>}
-              {memoryContextLoading ? <p className="agent-widget-state" role="status">Loading observed memory and injection context…</p> : <>
-                {!memoryItems.length && <p className="agent-widget-state">{memoryContextUnavailable ? 'No memory nodes in available data.' : 'No observed memory nodes.'}</p>}
-                {memoryItems.length > 0 && <ul className="agent-memory-list">{memoryItems.map((node) => {
-                  const key = `memory:${node.key}`;
-                  return <li key={key}><button type="button" aria-label={`${memoryDescription(node.node)} memory · ${node.injected ? 'injected' : 'stored'}`} aria-pressed={selected === key} className={`agent-memory-item${selected === key ? ' is-selected' : ''}`} onClick={(event) => selectMemory(node, event)}>
-                    <span>{memoryDescription(node.node)}</span><small>{node.injected ? 'Injected' : 'Stored'}</small>
-                  </button></li>;
-                })}</ul>}
-                <p className="agent-context-count">{memoryRelations.length} observed memory graph relationships</p>
-                {memoryRelations.length > 0 && <ul className="agent-relation-list">{memoryRelations.map((relation, index) => <li key={`${relation.from}-${relation.to}-${index}`}><span>{relation.from} <span aria-hidden="true">→</span> {relation.to}</span></li>)}</ul>}
-                <p className="agent-context-count">{injectionUnavailable ? 'Injected memories unavailable.' : `${injectionDetails.length} injected memory records observed`}</p>
-                {injectionDetails.length > 0 && <ul className="agent-injection-list">{injectionDetails.map((injection) => <li key={injection.key}>
-                  <strong>{injection.intent || 'Memory intent not reported'}</strong>
-                  <p>{injection.summary || 'Memory summary not reported'}</p>
-                  <small>Reason · {injection.reason || 'Not reported'}</small>
-                </li>)}</ul>}
-              </>}
-            </div>
+            <MemoryContextContent
+              memoryItems={memoryItems}
+              memoryRelations={memoryRelations}
+              injectionDetails={injectionDetails}
+              loading={memoryContextLoading}
+              unavailable={memoryContextUnavailable}
+              injectionUnavailable={injectionUnavailable}
+              projectMemoryUnavailable={projectMemoryUnavailable}
+              globalMemoryUnavailable={globalMemoryUnavailable}
+              selected={selected}
+              onSelect={selectMemory}
+            />
           </section>
           <section className="agent-recall" aria-labelledby="agent-recall-title">
             <header className="agent-widget-heading">
-              <div><span className="agent-memory-kicker">INDEPENDENT HISTORY</span><h2 id="agent-recall-title">Memory recall</h2></div>
+              <div><span className="agent-memory-kicker">INDEPENDENT HISTORY</span><div className="agent-widget-title">
+                <Search className="agent-widget-icon" aria-hidden="true" focusable="false" />
+                <h2 id="agent-recall-title">Memory recall</h2>
+              </div></div>
             </header>
             <div className="agent-recall-content">
-              {recalls.error || recalls.data?.error ? <p className="agent-widget-state" role="alert">Recall history unavailable.</p>
-                : !recalls.data ? <p className="agent-widget-state" role="status">Loading recall history…</p>
-                  : !recallEvents.length ? <p className="agent-widget-state" role="status">No memory recall observed.</p>
-                    : recallEvents.map((recall, index) => <div className="agent-recall-data" key={`${recall.workerRole || 'unattributed'}:${recall.trigger || 'unknown'}:${index}`}>
-                      <p className="agent-recall-observed">Recall observed</p>
-                      <dl className="agent-recall-fields">
-                        <div><dt>Worker role</dt><dd>{recall.workerRole || 'Not attributed'}</dd></div>
-                        <div><dt>Trigger</dt><dd>{recall.trigger || 'Not reported'}</dd></div>
-                      </dl>
-                    </div>)}
+              <MemoryRecallContent
+                recalls={recallEvents}
+                state={recalls.error || recalls.data?.error ? 'unavailable' : !recalls.data ? 'loading' : 'ready'}
+              />
             </div>
           </section>
         </div>
@@ -834,6 +994,8 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }) {
                 ? (slot.longestStartedAt === null ? null : formatExecutionDuration(now - slot.longestStartedAt))
                 : slot.latestRun ? formatExecutionDuration(slot.latestRun.durationMs) : null;
               const roleStatus = slot.active ? `${slot.activeCount} active` : resultLabel;
+              const durationLabel = slot.active ? 'Elapsed' : 'Duration';
+              const durationText = detail ? `${durationLabel} · ${detail}` : null;
               const terminalClass = !slot.active && terminalStatus ? ` is-${terminalStatus}` : '';
               const roleRecalls = recalls.filter((recall) => recall.workerRole === slot.label);
               return <section className="agent-role-slot" aria-label={`${slot.label} role slot`} key={slot.id}>
@@ -841,7 +1003,7 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }) {
                   className={`agent-role-slot-tile${slot.active ? ' is-active' : ''}${terminalClass}`}
                   role="group"
                   aria-label={`${slot.label} role · ${slot.active ? `${slot.activeCount} active` : terminalStatus || 'inactive'}`}
-                  aria-description={detail ? `${roleStatus} · ${detail}` : roleStatus}
+                  aria-description={durationText ? `Status or outcome: ${roleStatus} · ${durationText}` : `Status or outcome: ${roleStatus}`}
                   ref={(element) => {
                     if (element) roleTileRefs.current.set(slot.id, element);
                     else roleTileRefs.current.delete(slot.id);
@@ -850,13 +1012,24 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }) {
                     <RoleIcon className={`agent-role-icon agent-role-icon--${slot.icon}`} aria-hidden="true" focusable="false" />
                     <strong className="agent-role-slot-label">{slot.label}</strong>
                   </div>
-                  <small className="agent-role-slot-status">{roleStatus}</small>
-                  {detail && <small className="agent-role-slot-detail">{detail}</small>}
-                  {roleRecalls.map((recall, index) => <span className="agent-role-recall-badge" key={`${recall.trigger || 'unknown'}-${index}`}>
-                    Recall observed · {recall.trigger || 'Not reported'}
-                  </span>)}
-                  {slot.skills.length > 0 && <div className="agent-role-skill-badges" aria-label={`${slot.label} observed skills`}>
-                    {slot.skills.map((skill) => <span className="agent-role-skill-badge" key={skill}>{skill}</span>)}
+                  <div className="agent-role-observation">
+                    <span>Status / outcome</span>
+                    <strong className="agent-role-slot-status">{roleStatus}</strong>
+                  </div>
+                  {durationText && <small className="agent-role-slot-detail">{durationText}</small>}
+                  {slot.skills.length > 0 && <div className="agent-role-context">
+                    <span>Observed skills</span>
+                    <div className="agent-role-skill-badges" aria-label={`${slot.label} observed skills`}>
+                      {slot.skills.map((skill) => <span className="agent-role-skill-badge" key={skill}>{skill}</span>)}
+                    </div>
+                  </div>}
+                  {roleRecalls.length > 0 && <div className="agent-role-context">
+                    <span>Independent recall · role only</span>
+                    <div className="agent-role-recall-list">
+                      {roleRecalls.map((recall, index) => <span className="agent-role-recall-badge" key={`${recall.trigger || 'unknown'}-${index}`}>
+                        {recall.trigger || 'Trigger not reported'}
+                      </span>)}
+                    </div>
                   </div>}
                 </div>
               </section>;

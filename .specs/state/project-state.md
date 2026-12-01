@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-12-01T06:05:50.185Z
+Last updated: 2026-12-01T18:54:48.642Z
 
 ## Per-skill status
 | Skill | Status |
@@ -24,7 +24,7 @@ Last updated: 2026-12-01T06:05:50.185Z
 | Guarana optional model advisor | **VALIDATED** — UI criteria 11–14 and ADR-027 runtime proof |
 
 ## Current step
-The Agent Memory successful-outcome and used-tool expiry follow-up is TASKED. The rectangular role-tile and graph pan/zoom follow-up remains VALIDATED, not shipped; the separate active-role live-timing verification remains unverified/blocked, with no timing pass claimed.
+The Agent + Memory content-organization follow-up is VALIDATED, not shipped; fresh independent worker-verify passed all seven criteria and implementation checks passed (focused tests 56/56; npm test 1049/1049; build/CLI sync, check-cli, diff-check; pre-closeout Specs validation 288 files/0 issues). The widget visual-polish follow-up remains VALIDATED with shipping unconfirmed; successful-outcome/used-tool expiry remains TASKED; rectangular role tiles and pan/zoom remain VALIDATED, not shipped; active-role live timing remains unverified/blocked.
 
 ## Product scope update — Dashboard removal — 2026-11-05
 
