@@ -72,26 +72,26 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   assert.equal(viewFromHash('settings'), 'settings', 'the removed Models route is not navigable');
 
   const html = renderToStaticMarkup(React.createElement(Sidebar, { active: 'now', onSelect() {} }));
-  assert.match(html, /<aside class="sidebar" aria-label="Dashboard sections">/);
-  assert.match(html, /class="sidebar-brand"/);
-  assert.match(html, /class="sidebar-brand-name">guarana<\/strong>/);
-  assert.match(html, /class="sidebar-brand-edition">Fieldstation<\/span>/);
-  assert.match(html, /<nav class="sect-nav" aria-label="Dashboard workspaces">/);
+  assert.match(html, /<aside class="[^"]*" data-variant="sidebar" aria-label="Dashboard sections">/);
+  assert.match(html, /<svg class="[^"]*" viewBox="0 0 40 40"/);
+  assert.match(html, /<strong class="[^"]*">guarana<\/strong>/);
+  assert.match(html, /<span class="[^"]*">Fieldstation<\/span>/);
+  assert.match(html, /<nav class="[^"]*overflow-x-auto[^"]*" aria-label="Dashboard workspaces">/);
   for (const group of ['Operation', 'Knowledge', 'Settings']) {
-    assert.match(html, new RegExp(`sect-nav-group-title"[^>]*>${group}<\\/h2>`));
+    assert.match(html, new RegExp(`<h2 class="[^"]*"[^>]*>${group}<\\/h2>`));
   }
   for (const [route, label] of destinations) {
     assert.match(html, new RegExp(`data-route="${route}"[^>]*>${label}<\\/button>`));
-    assert.ok(html.includes(`sect-nav-btn${route === 'now' ? ' sect-nav-btn--active' : ''}`));
+    assert.equal(new RegExp(`data-route="${route}"[^>]*class="[^"]*bg-rail-active`).test(html), route === 'now', 'only the active button uses the rail-active state');
   }
   assert.doesNotMatch(html, />Models<\/button>/);
   assert.equal((html.match(/aria-current="page"/g) || []).length, 1);
-  assert.match(html, /data-route="now" aria-current="page" class="sect-nav-btn sect-nav-btn--active">Activity/);
+  assert.match(html, /data-route="now" aria-current="page" class="[^"]*bg-rail-active[^"]*">Activity/);
   const topbarHtml = renderToStaticMarkup(React.createElement(Sidebar, { active: 'agent-memory', variant: 'topbar', onSelect() {} }));
-  assert.match(topbarHtml, /class="sidebar sidebar--topbar"/);
+  assert.match(topbarHtml, /<aside[^>]*data-variant="topbar"/);
   assert.match(topbarHtml, /data-route="agent-memory" aria-current="page"/);
   for (const group of ['Operation', 'Knowledge', 'Settings']) {
-    assert.match(topbarHtml, new RegExp(`sect-nav-group-title"[^>]*>${group}<\\/h2>`));
+    assert.match(topbarHtml, new RegExp(`<h2 class="[^"]*"[^>]*>${group}<\\/h2>`));
   }
   for (const [route, label] of destinations) {
     assert.match(topbarHtml, new RegExp(`data-route="${route}"[^>]*>${label}<\\/button>`));
@@ -100,7 +100,7 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   assert.match(appSource, /active === 'agent-memory' && <Sidebar[^>]+variant="topbar"/);
   assert.match(appSource, /active !== 'agent-memory' && <Sidebar/);
   const sidebarSource = fs.readFileSync(path.join(webRoot, 'src/components/Sidebar.tsx'), 'utf8');
-  assert.match(sidebarSource, /useEffect\(\(\) => \{[\s\S]*?variant !== 'topbar'[\s\S]*?querySelector\('\.sect-nav-btn--active'\)/);
+  assert.match(sidebarSource, /useEffect\(\(\) => \{[\s\S]*?variant !== 'topbar'[\s\S]*?querySelector\('\[aria-current="page"\]'\)/);
   assert.match(sidebarSource, /nav\.scrollLeft \+= buttonBounds\.left - navBounds\.left/);
   assert.doesNotMatch(sidebarSource, /buttonBounds\.right > navBounds\.right/);
   assert.match(sidebarSource, /\}, \[active, variant\]\);/);
@@ -132,21 +132,21 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   assert.match(css, /:root\[data-theme='dark'\][\s\S]*?--paper:\s*#18221E/i);
   assert.match(css, /--mono:\s*'IBM Plex Mono'/);
   assert.match(css, /--display:\s*'Space Grotesk'/);
-  assert.match(css, /\.sidebar\s*\{[^}]*background:\s*var\(--rail\)/s);
+  assert.match(html, /<aside class="[^"]*\bbg-rail\b/, 'the sidebar uses the rail background');
   assert.match(css, /\.app-content\s*\{[^}]*background:\s*var\(--paper\)/s);
   assert.match(css, /\.app-shell\s*\{[^}]*grid-template-columns:\s*minmax\(12rem, 14rem\) minmax\(0, 1fr\)/s);
   assert.match(css, /\.app-shell--topbar\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
   assert.match(css, /@media \(max-width: 840px\)\s*\{[\s\S]*?\.app-shell\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
-  assert.match(css, /\.sect-nav\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(css, /\.sect-nav-group-title\s*\{/);
-  assert.match(css, /\.sect-nav-btn::before\s*\{[^}]*content:\s*counter\(fieldstation-destination/s, 'default sidebar numbering remains available');
-  assert.match(css, /\.sidebar--topbar \.sect-nav-btn::before\s*\{[^}]*display:\s*none/s, 'decorative numbering is removed only in the topbar');
-  assert.doesNotMatch(css, /\.sidebar--topbar \.sidebar-label, \.sidebar--topbar \.sect-nav-group-title\s*\{[^}]*display:\s*none/s);
-  assert.match(css, /\.sidebar--topbar \.sect-nav-btn\s*\{[^}]*font-size:\s*\.78rem/s);
-  assert.match(css, /\.sidebar--topbar \.sect-nav-btn\s*\{[^}]*text-transform:\s*none/s);
-  assert.match(css, /\.sidebar--topbar \.sect-nav-btn--active\s*\{[^}]*background:\s*var\(--rail-active\)/s);
-  assert.match(css, /\.sidebar--topbar \.sect-nav-btn--active\s*\{[^}]*border-bottom-color:\s*var\(--guarana\)/s);
-  assert.match(css, /@media \(max-width: 840px\)\s*\{[\s\S]*?\.sidebar--topbar \.sect-nav\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(html, /<nav class="[^"]*\[@media\(max-width:840px\)\]:overflow-x-auto/);
+  assert.match(html, /<h2 class="[^"]*"[^>]*>Operation<\/h2>/);
+  assert.match(html, /class="[^"]*before:content-\[counter\(fieldstation-destination,decimal-leading-zero\)\]/, 'default sidebar numbering remains available');
+  assert.match(topbarHtml, /data-route="now"[^>]*class="[^"]*before:hidden/, 'decorative numbering is removed only in the topbar');
+  assert.doesNotMatch(topbarHtml, /<h2 class="[^"]*\bhidden\b/, 'group titles stay visible in the topbar');
+  assert.match(topbarHtml, /data-route="now"[^>]*class="[^"]*text-\[0\.78rem\]/);
+  assert.match(topbarHtml, /data-route="now"[^>]*class="[^"]*\bnormal-case\b/);
+  assert.match(topbarHtml, /data-route="agent-memory" aria-current="page" class="[^"]*\bbg-rail-active\b/);
+  assert.match(topbarHtml, /data-route="agent-memory" aria-current="page" class="[^"]*border-b-\[var\(--guarana\)\]/);
+  assert.match(topbarHtml, /<nav class="[^"]*\[@media\(max-width:840px\)\]:overflow-x-auto/);
   assert.match(css, /\.operation-shortcuts\s*\{/);
   assert.match(css, /\.knowledge-ledger\s*\{/);
   assert.match(css, /:focus-visible\s*\{[^}]*outline:/s);
