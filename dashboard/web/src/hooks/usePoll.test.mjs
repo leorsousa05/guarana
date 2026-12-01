@@ -48,7 +48,7 @@ test('configured refresh intervals remain bounded and SSE ticks are not poll inp
 
   const app = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
   assert.doesNotMatch(app, /useLiveTick|liveTick/);
-  for (const file of ['hooks/usePoll.ts', 'components/Activity.jsx', 'components/Overview.jsx',
+  for (const file of ['hooks/usePoll.ts', 'components/Activity.jsx', 'components/Overview.tsx',
     'components/MemoryInjections.tsx', 'components/Specs.jsx']) {
     assert.doesNotMatch(fs.readFileSync(path.join(webRoot, 'src', file), 'utf8'), /\btick\b/);
   }

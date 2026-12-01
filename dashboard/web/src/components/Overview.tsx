@@ -1,56 +1,77 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePoll } from '../hooks/usePoll.ts';
 import { parseGoal } from './NowPanel.tsx';
-import { handleMemoryBubbleKeyDown, layoutMemoryBubbles, qualifyMemoryGraph } from '../lib/memoryBubbleLayout.ts';
+import { handleMemoryBubbleKeyDown, layoutMemoryBubbles, qualifyMemoryGraph, type QualifiedMemoryEdge, type QualifiedMemoryNode } from '../lib/memoryBubbleLayout.ts';
 
-const ACTIVE_STATUSES = new Set(['busy', 'running']);
-const WORKFLOW_PHASES = new Set(['idle', 'planning', 'building', 'coding', 'verifying', 'debugging', 'completed']);
+type Poll<T> = { data?: T | null; error?: string | null } | null | undefined;
+interface TelemetryRun { sessionID?: string; parentSessionID?: string; status?: string; start?: number; end?: number }
+interface TelemetrySummary { runs?: TelemetryRun[] }
+interface AdvisorEntry { parentSessionID?: string; status: string }
+interface AdvisorHistoryData { history?: AdvisorEntry[]; error?: string }
+interface LearningReviewRow { ts: number; status: string; providerID?: string; modelID?: string; tokens: number; cost: number }
+interface LearningReviewData { history?: LearningReviewRow[]; error?: string }
+interface InjectedMemory { id?: string; scope: string; type: string; intent?: string }
+interface InjectionEntry { sessionID?: string; ts?: number; reason?: string; memories?: InjectedMemory[] }
+interface InjectionsData { injections?: InjectionEntry[]; error?: string }
+interface GraphNode { id: string; scope: string; type: string; status?: string; intent?: string; memoryId?: string; summary?: string }
+interface GraphEdge { from: string; to: string; rel: string; scope: string }
+interface GraphData { nodes?: GraphNode[]; edges?: GraphEdge[]; error?: string }
+interface Worker { key: string; agent: string; status: string }
+interface WorkersData { available?: boolean; runningCount?: number; workers?: Worker[]; error?: string }
+interface Workflow { state?: string; activeTask?: string | null; goal?: string | null }
+interface ProjectState { projectState?: string | null }
+type GraphModel = ReturnType<typeof overviewGraphModel>;
+type MemoryView = QualifiedMemoryNode<GraphNode>;
+type MemoryEdgeView = QualifiedMemoryEdge<GraphEdge>;
+
+const ACTIVE_STATUSES = new Set<string | undefined>(['busy', 'running']);
+const WORKFLOW_PHASES = new Set<string | undefined>(['idle', 'planning', 'building', 'coding', 'verifying', 'debugging', 'completed']);
 const SAFE_WORKER_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SAFE_AGENT = /^[A-Za-z0-9_-]{1,48}$/;
 const SECRET_LIKE = /sk-[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]+|api[_-]?key|token|password|secret|bearer/i;
 const MEMORY_TYPES = new Set(['decision', 'bug', 'solution', 'refactor', 'preference', 'supernode', 'atom']);
-const EMPTY_MEMORIES = [];
+const EMPTY_MEMORIES: InjectedMemory[] = [];
 export const OVERVIEW_GRAPH_ENDPOINTS = {
   project: '/api/memory/graph?scope=project',
   global: '/api/memory/graph?scope=global',
 };
 const MEMORY_SCOPES = ['project', 'global'];
-const INJECTION_REASON_LABELS = {
+const INJECTION_REASON_LABELS: Record<string, string> = {
   'session-start': 'session start',
   compacted: 'after context compacted',
   'new-memories': 'new memories became relevant',
 };
 
-function latestActivity(run) {
+function latestActivity(run: TelemetryRun | null | undefined): number {
   return run?.end ?? run?.start ?? 0;
 }
 
-export function activeRootFromTelemetry(summary) {
+export function activeRootFromTelemetry(summary: TelemetrySummary | null | undefined): TelemetryRun | null {
   return (summary?.runs || [])
-    .filter((run) => !run.parentSessionID && ACTIVE_STATUSES.has(run.status))
-    .reduce((latest, run) => !latest || latestActivity(latest) < latestActivity(run) ? run : latest, null);
+    .filter((run) => !run.parentSessionID && ACTIVE_STATUSES.has(run.status ?? ''))
+    .reduce<TelemetryRun | null>((latest, run) => !latest || latestActivity(latest) < latestActivity(run) ? run : latest, null);
 }
 
-function mostRecentRootFromTelemetry(summary) {
+function mostRecentRootFromTelemetry(summary: TelemetrySummary | null | undefined): TelemetryRun | null {
   return (summary?.runs || [])
     .filter((run) => !run.parentSessionID)
-    .reduce((latest, run) => !latest || latestActivity(latest) < latestActivity(run) ? run : latest, null);
+    .reduce<TelemetryRun | null>((latest, run) => !latest || latestActivity(latest) < latestActivity(run) ? run : latest, null);
 }
 
-export function latestInjectionForRoot(injections, root) {
+export function latestInjectionForRoot(injections: InjectionEntry[] | null | undefined, root: TelemetryRun | null | undefined): InjectionEntry | null {
   if (!root?.sessionID) return null;
   return (Array.isArray(injections) ? injections : [])
     .filter((entry) => entry?.sessionID === root.sessionID)
-    .reduce((latest, entry) => !latest || (entry.ts ?? 0) > (latest.ts ?? 0) ? entry : latest, null);
+    .reduce<InjectionEntry | null>((latest, entry) => !latest || (entry.ts ?? 0) > (latest.ts ?? 0) ? entry : latest, null);
 }
 
-export function latestAdvisorForRoot(history, root) {
+export function latestAdvisorForRoot(history: AdvisorEntry[] | null | undefined, root: TelemetryRun | null | undefined): AdvisorEntry | null {
   return root && Array.isArray(history)
     ? history.find((entry) => entry?.parentSessionID === root.sessionID) || null
     : null;
 }
 
-export function projectOverviewWorkers(state) {
+export function projectOverviewWorkers(state: Poll<WorkersData>): Worker[] {
   const data = state?.data;
   if (state?.error || data?.available !== true || !Array.isArray(data.workers)) return [];
   return data.workers.flatMap((worker) => {
@@ -60,7 +81,7 @@ export function projectOverviewWorkers(state) {
   });
 }
 
-export function overviewGraphModel(graphData, scope, injectedMemories = []) {
+export function overviewGraphModel(graphData: GraphData | null | undefined, scope: string, injectedMemories: InjectedMemory[] = []) {
   const safeNodes = (Array.isArray(graphData?.nodes) ? graphData.nodes : [])
     .filter((node) => node?.status === 'confirmed'
       && node.scope === scope
@@ -84,7 +105,9 @@ export function overviewGraphModel(graphData, scope, injectedMemories = []) {
   };
 }
 
-export function overviewSelectionEpoch(root, injection, scope) {
+export interface OverviewSelection { epoch: string; id: string | null }
+
+export function overviewSelectionEpoch(root: TelemetryRun | null | undefined, injection: InjectionEntry | null | undefined, scope: string): string {
   const references = (Array.isArray(injection?.memories) ? injection.memories : [])
     .map((memory) => memory?.scope === scope && typeof memory.id === 'string'
       ? `${memory.scope}:${memory.id}`
@@ -94,23 +117,25 @@ export function overviewSelectionEpoch(root, injection, scope) {
   return JSON.stringify([root?.sessionID || null, scopedReferences]);
 }
 
-export function defaultOverviewSelection(model) {
+export function defaultOverviewSelection(model: GraphModel): string | null {
   const available = new Set(model.nodes.map((node) => node.id));
   return [...model.injected].find((id) => available.has(id)) || model.nodes[0]?.id || null;
 }
 
-export function resolveOverviewSelection(model, selection, epoch) {
+export function resolveOverviewSelection(model: GraphModel, selection: OverviewSelection | null | undefined, epoch: string): string | null {
   return selection?.epoch === epoch && model.nodes.some((node) => node.id === selection.id)
     ? selection.id
     : defaultOverviewSelection(model);
 }
 
-export function selectOverviewMemory(epoch, id) {
+export function selectOverviewMemory(epoch: string, id: string | null): OverviewSelection {
   return { epoch, id };
 }
 
-function ContextStrip({ workflow, workflowLoading, workflowError, state }) {
-  const phase = WORKFLOW_PHASES.has(workflow?.state) ? workflow.state : null;
+interface ContextStripProps { workflow?: Workflow | null; workflowLoading?: boolean; workflowError?: unknown; state?: ProjectState | null }
+
+function ContextStrip({ workflow, workflowLoading, workflowError, state }: ContextStripProps) {
+  const phase = WORKFLOW_PHASES.has(workflow?.state) ? workflow?.state : null;
   const task = workflow?.activeTask || null;
   const goal = workflow?.goal || parseGoal(state?.projectState);
   const unavailable = Boolean(workflowError);
@@ -149,9 +174,9 @@ function InnerLoop() {
   );
 }
 
-function WorkersPanel({ state }) {
+function WorkersPanel({ state }: { state?: Poll<WorkersData> }) {
   const workers = projectOverviewWorkers(state);
-  const count = state?.data?.runningCount;
+  const count = state?.data?.runningCount as number;
   const available = !state?.error && state?.data?.available === true
     && Number.isSafeInteger(count) && count >= 0 && Array.isArray(state?.data?.workers);
   return (
@@ -181,7 +206,9 @@ function WorkersPanel({ state }) {
   );
 }
 
-function AdvisorPanel({ summary, summaryError, summaryLoading, history }) {
+interface AdvisorPanelProps { summary?: TelemetrySummary | null; summaryError?: unknown; summaryLoading?: boolean; history?: Poll<AdvisorHistoryData> }
+
+function AdvisorPanel({ summary, summaryError, summaryLoading, history }: AdvisorPanelProps) {
   const root = activeRootFromTelemetry(summary) || mostRecentRootFromTelemetry(summary);
   const latest = latestAdvisorForRoot(history?.data?.history, root);
   const unavailable = Boolean(summaryError || history?.error || history?.data?.error);
@@ -208,7 +235,7 @@ function AdvisorPanel({ summary, summaryError, summaryLoading, history }) {
   );
 }
 
-function LearningReviewHistory({ state }) {
+function LearningReviewHistory({ state }: { state?: Poll<LearningReviewData> }) {
   const rows = Array.isArray(state?.data?.history) ? state.data.history.slice(0, 25) : [];
   return (
     <section className="ov-panel ov-learning-review" aria-labelledby="ov-learning-review-title">
@@ -235,7 +262,13 @@ function LearningReviewHistory({ state }) {
   );
 }
 
-function InjectionPanel({ state, summary, summaryError, injection, graphStates, models, selectedIds, onSelect }) {
+interface InjectionPanelProps {
+  state?: Poll<InjectionsData>; summary?: TelemetrySummary | null; summaryError?: unknown; injection?: InjectionEntry | null;
+  graphStates: Record<string, Poll<GraphData>>; models: Record<string, GraphModel>; selectedIds: Record<string, string | null>;
+  onSelect: (scope: string, id: string) => void;
+}
+
+function InjectionPanel({ state, summary, summaryError, injection, graphStates, models, selectedIds, onSelect }: InjectionPanelProps) {
   const root = activeRootFromTelemetry(summary);
   const memories = Array.isArray(injection?.memories) ? injection.memories : [];
 
@@ -253,8 +286,8 @@ function InjectionPanel({ state, summary, summaryError, injection, graphStates, 
         <>
           <p className="ov-state" role="status">
             {memories.length} {memories.length === 1 ? 'memory' : 'memories'} observed
-            {injection.reason ? ` · ${INJECTION_REASON_LABELS[injection.reason] || 'memory context'}` : ''}
-            {Number.isFinite(injection.ts) ? ` · ${new Date(injection.ts).toLocaleString()}` : ''}
+            {injection?.reason ? ` · ${INJECTION_REASON_LABELS[injection.reason] || 'memory context'}` : ''}
+            {Number.isFinite(injection?.ts) ? ` · ${new Date(injection?.ts ?? 0).toLocaleString()}` : ''}
           </p>
           {memories.length ? <ul className="ov-injection-list" aria-label="Memories in the active-root injection">
             {memories.map((memory, index) => {
@@ -282,7 +315,7 @@ function InjectionPanel({ state, summary, summaryError, injection, graphStates, 
                 <button type="button" className="ov-injection-record" disabled={!graphNode}
                   aria-label={`Select injected ${accessibleName}${graphUnavailable ? `; ${graphUnavailable}` : ''}`}
                   aria-pressed={Boolean(graphNode && selectedId === graphNode.id)}
-                  onClick={() => graphNode && onSelect(scope, graphNode.id)}>
+                  onClick={() => graphNode && scope && onSelect(scope, graphNode.id)}>
                   <span className={`ov-injection-record-scope${scope ? ` memory-scope memory-scope--${scope}` : ''}`}>{recordScope}</span>
                   <span className="ov-injection-record-type">{recordType}</span>
                   <strong className="ov-injection-record-intent">{recordName}</strong>
@@ -297,11 +330,11 @@ function InjectionPanel({ state, summary, summaryError, injection, graphStates, 
   );
 }
 
-function SelectedMemory({ node, edges, nodesById, onSelect }) {
+function SelectedMemory({ node, edges, nodesById, onSelect }: { node: (MemoryView & { injected: boolean }) | null; edges: MemoryEdgeView[]; nodesById: Map<string, MemoryView>; onSelect: (id: string) => void }) {
   if (!node) return <p className="ov-state" role="status">No confirmed memories available in this graph.</p>;
   const relations = edges.flatMap((edge) => {
-    if (edge.from === node.id) return [{ edge, other: nodesById.get(edge.to), direction: 'Outgoing' }];
-    if (edge.to === node.id) return [{ edge, other: nodesById.get(edge.from), direction: 'Incoming' }];
+    if (edge.from === node.id) return [{ edge, other: nodesById.get(edge.to) as MemoryView, direction: 'Outgoing' }];
+    if (edge.to === node.id) return [{ edge, other: nodesById.get(edge.from) as MemoryView, direction: 'Incoming' }];
     return [];
   }).filter(({ other }) => Boolean(other));
   return (
@@ -325,23 +358,25 @@ function SelectedMemory({ node, edges, nodesById, onSelect }) {
   );
 }
 
-function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedId, onSelect }) {
-  const [focusedId, setFocusedId] = useState(null);
-  const [viewMode, setViewMode] = useState('network');
+interface ReadOnlyMemoryGraphProps { scope: string; title: string; graphState?: Poll<GraphData>; model: GraphModel; selectedId: string | null; onSelect: (id: string) => void }
+
+function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedId, onSelect }: ReadOnlyMemoryGraphProps) {
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'network' | 'neighborhood'>('network');
   const viewportRef = useRef(null);
   const canvasRef = useRef(null);
   const initialCenterApplied = useRef(false);
   const layout = useMemo(() => layoutMemoryBubbles(model.nodes, model.edges, selectedId, viewMode), [model, selectedId, viewMode]);
   const nodesById = useMemo(() => new Map(model.nodes.map((node) => [node.id, node])), [model.nodes]);
-  const selectedNode = nodesById.get(selectedId);
+  const selectedNode = nodesById.get(selectedId as string);
   const positioned = new Map(layout.nodes.map((node) => [node.id, { ...node, injected: model.injected.has(node.id) }]));
   const graphError = Boolean(graphState?.error || graphState?.data?.error);
   const focusId = layout.nodes.some((node) => node.id === focusedId) ? focusedId : layout.selected;
 
   useEffect(() => {
     if (initialCenterApplied.current || graphError || !graphState?.data || !layout.nodes.length) return;
-    const viewport = viewportRef.current;
-    const canvas = canvasRef.current;
+    const viewport = viewportRef.current as HTMLDivElement | null;
+    const canvas = canvasRef.current as HTMLDivElement | null;
     if (!viewport || !canvas || !viewport.clientWidth || !viewport.clientHeight) return;
 
     viewport.scrollLeft = Math.max(0, (canvas.clientWidth - viewport.clientWidth) / 2);
@@ -355,7 +390,7 @@ function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedId, onSe
     const focusWasInMap = activeElement?.closest?.('.ov-map-viewport') === viewportRef.current;
     setFocusedId(layout.selected);
     if (focusWasInMap && layout.selected) {
-      [...(viewportRef.current?.querySelectorAll('.ov-map-node') || [])]
+      [...((viewportRef.current as HTMLDivElement | null)?.querySelectorAll<HTMLButtonElement>('.ov-map-node') || [])]
         .find((candidate) => candidate.dataset.memoryId === layout.selected)?.focus();
     }
   }, [focusedId, layout.nodes, layout.selected]);
@@ -372,7 +407,7 @@ function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedId, onSe
             <>
               <p className="ov-map-help">Select a node to inspect its summary and direct relationships. Injected nodes are marked in amber.</p>
               <div className="ov-map-modes" role="group" aria-label={`${title} graph view mode`}>
-                {['network', 'neighborhood'].map((mode) => <button key={mode} type="button"
+                {(['network', 'neighborhood'] as const).map((mode) => <button key={mode} type="button"
                   aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>
                   {mode === 'network' ? 'Network' : 'Neighborhood'}
                 </button>)}
@@ -427,7 +462,7 @@ function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedId, onSe
                        onFocus={() => setFocusedId(node.id)} onClick={() => onSelect(node.id)}
                        onKeyDown={(event) => handleMemoryBubbleKeyDown(event, layout.nodes, node.id, onSelect, (id) => {
                         setFocusedId(id);
-                        [...(event.currentTarget.parentElement?.querySelectorAll('.ov-map-node') || [])]
+                        [...(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.ov-map-node') || [])]
                           .find((candidate) => candidate.dataset.memoryId === id)?.focus();
                       })}>
                       <span className={`ov-map-node-core mem-type--${node.type}`} aria-hidden="true" />
@@ -445,25 +480,31 @@ function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedId, onSe
   );
 }
 
-export function OverviewContent({ summary, summaryError, summaryLoading, workflow, workflowLoading, workflowError, state, workers, advisorHistory, learningReviewHistory, injections, projectGraph, globalGraph }) {
+export interface OverviewContentProps {
+  summary?: TelemetrySummary | null; summaryError?: unknown; summaryLoading?: boolean; workflow?: Workflow | null; workflowLoading?: boolean;
+  workflowError?: unknown; state?: ProjectState | null; workers?: Poll<WorkersData>; advisorHistory?: Poll<AdvisorHistoryData>;
+  learningReviewHistory?: Poll<LearningReviewData>; injections?: Poll<InjectionsData>; projectGraph?: Poll<GraphData>; globalGraph?: Poll<GraphData>;
+}
+
+export function OverviewContent({ summary, summaryError, summaryLoading, workflow, workflowLoading, workflowError, state, workers, advisorHistory, learningReviewHistory, injections, projectGraph, globalGraph }: OverviewContentProps) {
   const root = activeRootFromTelemetry(summary);
   const injection = !injections?.error && !injections?.data?.error
     ? latestInjectionForRoot(injections?.data?.injections, root)
     : null;
   const injectedMemories = injection?.memories || EMPTY_MEMORIES;
-  const graphStates = { project: projectGraph, global: globalGraph };
-  const models = {
+  const graphStates: Record<string, Poll<GraphData>> = { project: projectGraph, global: globalGraph };
+  const models: Record<string, GraphModel> = {
     project: useMemo(() => overviewGraphModel(projectGraph?.data || {}, 'project', injectedMemories), [projectGraph?.data, injectedMemories]),
     global: useMemo(() => overviewGraphModel(globalGraph?.data || {}, 'global', injectedMemories), [globalGraph?.data, injectedMemories]),
   };
-  const epochs = {
+  const epochs: Record<string, string> = {
     project: overviewSelectionEpoch(root, injection, 'project'),
     global: overviewSelectionEpoch(root, injection, 'global'),
   };
-  const [selections, setSelections] = useState({ project: null, global: null });
+  const [selections, setSelections] = useState<Record<string, OverviewSelection | null>>({ project: null, global: null });
   const selectedIds = Object.fromEntries(MEMORY_SCOPES.map((scope) => [scope,
     resolveOverviewSelection(models[scope], selections[scope], epochs[scope])]));
-  const onSelect = (scope, id) => {
+  const onSelect = (scope: string, id: string) => {
     if (!MEMORY_SCOPES.includes(scope) || !models[scope].nodes.some((node) => node.id === id)) return;
     setSelections((current) => ({ ...current, [scope]: selectOverviewMemory(epochs[scope], id) }));
   };
@@ -505,12 +546,12 @@ export function OverviewContent({ summary, summaryError, summaryLoading, workflo
   );
 }
 
-export function Overview({ summary, summaryError, summaryLoading, state, workflow, workflowError, workflowLoading }) {
-  const workers = usePoll('/api/opencode/active-subagents', 5000);
-  const advisorHistory = usePoll('/api/telemetry/advisor-history?limit=40', 5000);
-  const learningReviewHistory = usePoll('/api/telemetry/learning-review-history?limit=25', 5000);
-  const injections = usePoll('/api/memory/injections?limit=40', 5000);
-  const projectGraph = usePoll(OVERVIEW_GRAPH_ENDPOINTS.project, 15000);
-  const globalGraph = usePoll(OVERVIEW_GRAPH_ENDPOINTS.global, 15000);
+export function Overview({ summary, summaryError, summaryLoading, state, workflow, workflowError, workflowLoading }: Omit<OverviewContentProps, 'workers' | 'advisorHistory' | 'learningReviewHistory' | 'injections' | 'projectGraph' | 'globalGraph'>) {
+  const workers = usePoll<WorkersData>('/api/opencode/active-subagents', 5000);
+  const advisorHistory = usePoll<AdvisorHistoryData>('/api/telemetry/advisor-history?limit=40', 5000);
+  const learningReviewHistory = usePoll<LearningReviewData>('/api/telemetry/learning-review-history?limit=25', 5000);
+  const injections = usePoll<InjectionsData>('/api/memory/injections?limit=40', 5000);
+  const projectGraph = usePoll<GraphData>(OVERVIEW_GRAPH_ENDPOINTS.project, 15000);
+  const globalGraph = usePoll<GraphData>(OVERVIEW_GRAPH_ENDPOINTS.global, 15000);
   return <OverviewContent {...{ summary, summaryError, summaryLoading, state, workflow, workflowError, workflowLoading, workers, advisorHistory, learningReviewHistory, injections, projectGraph, globalGraph }} />;
 }

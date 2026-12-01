@@ -26,7 +26,7 @@ before(async () => {
   vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
 ({ OverviewContent, activeRootFromTelemetry, latestInjectionForRoot, latestAdvisorForRoot, overviewGraphModel, projectOverviewWorkers,
     defaultOverviewSelection, overviewSelectionEpoch, resolveOverviewSelection, selectOverviewMemory,
-    OVERVIEW_GRAPH_ENDPOINTS: overviewGraphEndpoints } = await vite.ssrLoadModule('/src/components/Overview.jsx'));
+    OVERVIEW_GRAPH_ENDPOINTS: overviewGraphEndpoints } = await vite.ssrLoadModule('/src/components/Overview.tsx'));
 });
 after(async () => vite?.close());
 
@@ -431,7 +431,7 @@ test('read-only graph selection reports real direct neighbors and keeps layout c
 });
 
 test('initial graph viewport centers once after graph data, independently of selection', () => {
-  const source = fs.readFileSync(path.join(webRoot, 'src/components/Overview.jsx'), 'utf8');
+  const source = fs.readFileSync(path.join(webRoot, 'src/components/Overview.tsx'), 'utf8');
   const graphStart = source.indexOf('function ReadOnlyMemoryGraph');
   const effectStart = source.indexOf('useEffect(() => {', graphStart);
   const effectEnd = source.indexOf('\n\n  return (', effectStart);

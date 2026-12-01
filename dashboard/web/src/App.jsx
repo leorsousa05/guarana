@@ -10,7 +10,7 @@ import { Runs } from './components/Runs.tsx';
 import { Specs } from './components/Specs.jsx';
 import { Memory } from './components/Memory.jsx';
 import { Workflow } from './components/Workflow.tsx';
-import { Overview } from './components/Overview.jsx';
+import { Overview } from './components/Overview.tsx';
 import { OperationPulse } from './components/OperationPulse.tsx';
 import { Skills } from './components/Skills.tsx';
 import { Settings } from './components/Settings.tsx';
