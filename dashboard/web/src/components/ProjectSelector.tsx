@@ -1,7 +1,28 @@
+interface ProjectOption {
+  id: string;
+  name: string;
+  registered?: boolean;
+}
+
+interface ProjectNotice {
+  type: 'error' | 'status';
+  text: string;
+}
+
+interface ProjectSelectorProps {
+  projects?: ProjectOption[];
+  selectedProjectId?: string | null;
+  notice?: ProjectNotice | null;
+  busy?: boolean;
+  onSelect: (projectId: string) => void;
+  onAdd: () => void;
+  onRemove: () => void;
+}
+
 export function ProjectSelector({
   projects = [], selectedProjectId, notice, busy = false,
   onSelect, onAdd, onRemove,
-}) {
+}: ProjectSelectorProps) {
   const selected = projects.find((project) => project.id === selectedProjectId);
   return (
     <div className="project-picker" aria-label="Project selection">
