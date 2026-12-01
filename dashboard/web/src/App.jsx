@@ -3,7 +3,7 @@ import { PollIntervalContext, usePoll } from './hooks/usePoll.ts';
 import { addCurrentProject, ProjectIdContext, readSavedProjectId, removeRegisteredProject, resolveProjectSelection, saveProjectId } from './lib/projectApi.ts';
 import { Header } from './components/Header.tsx';
 import { ProjectSelector } from './components/ProjectSelector.jsx';
-import { Sidebar } from './components/Sidebar.jsx';
+import { Sidebar } from './components/Sidebar.tsx';
 import { ErrorBanner } from './components/common.tsx';
 import { Activity, activitySessionIDs } from './components/Activity.jsx';
 import { Runs } from './components/Runs.jsx';

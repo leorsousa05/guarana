@@ -19,7 +19,7 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   t.after(() => vite.close());
 
   const { viewFromHash } = await vite.ssrLoadModule('/src/App.jsx');
-  const { Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.jsx');
+  const { Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.tsx');
   const { KnowledgeHome } = await vite.ssrLoadModule('/src/components/KnowledgeHome.jsx');
   const legacyRoutes = [
     ['overview', 'Overview'],
@@ -99,7 +99,7 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   const appSource = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
   assert.match(appSource, /active === 'agent-memory' && <Sidebar[^>]+variant="topbar"/);
   assert.match(appSource, /active !== 'agent-memory' && <Sidebar/);
-  const sidebarSource = fs.readFileSync(path.join(webRoot, 'src/components/Sidebar.jsx'), 'utf8');
+  const sidebarSource = fs.readFileSync(path.join(webRoot, 'src/components/Sidebar.tsx'), 'utf8');
   assert.match(sidebarSource, /useEffect\(\(\) => \{[\s\S]*?variant !== 'topbar'[\s\S]*?querySelector\('\.sect-nav-btn--active'\)/);
   assert.match(sidebarSource, /nav\.scrollLeft \+= buttonBounds\.left - navBounds\.left/);
   assert.doesNotMatch(sidebarSource, /buttonBounds\.right > navBounds\.right/);

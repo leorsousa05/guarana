@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react';
 
-const WORKSPACES = [
+type Workspace = {
+  id: string;
+  label: string;
+  destinations: [route: string, destination: string][];
+};
+
+type Variant = 'sidebar' | 'topbar';
+
+const WORKSPACES: Workspace[] = [
   {
     id: 'operation',
     label: 'Operation',
@@ -29,15 +37,24 @@ const WORKSPACES = [
   },
 ];
 
-export function Sidebar({ active, onSelect, variant = 'sidebar' }) {
+export function Sidebar({
+  active,
+  onSelect,
+  variant = 'sidebar',
+}: {
+  active: string;
+  onSelect: (route: string) => void;
+  variant?: Variant;
+}) {
   const className = variant === 'topbar' ? 'sidebar sidebar--topbar' : 'sidebar';
-  const navRef = useRef(null);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (variant !== 'topbar') return;
     const nav = navRef.current;
-    const button = nav?.querySelector('.sect-nav-btn--active');
-    if (!nav || !button) return;
+    if (!nav) return;
+    const button = nav.querySelector('.sect-nav-btn--active');
+    if (!(button instanceof HTMLElement)) return;
     const navBounds = nav.getBoundingClientRect();
     const buttonBounds = button.getBoundingClientRect();
     nav.scrollLeft += buttonBounds.left - navBounds.left;
