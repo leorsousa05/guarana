@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useProjectFetch } from '../lib/projectApi.js';
+import { useProjectFetch } from '../lib/projectApi.ts';
 
 const ROLES = [
   ['primary', 'Primary'],

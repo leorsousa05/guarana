@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fmtTs } from '../lib/format.js';
-import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.jsx';
+import { fmtTs } from '../lib/format.ts';
+import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.jsx';
 import { MemoryInjections } from './MemoryInjections.jsx';
 

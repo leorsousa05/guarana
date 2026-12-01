@@ -1,0 +1,244 @@
+WebSocket server error: Port 24678 is already in use
+✔ Activity presents a live execution workbench with compact supporting signals (1344.286429ms)
+WebSocket server error: Port 24678 is already in use
+✔ Activity keeps completed children out of the default page and exposes a count-labelled history trigger (255.459479ms)
+WebSocket server error: Port 24678 is already in use
+✔ completed-subagent history is an accessible, bounded modal with selection and focus handling (124.904183ms)
+WebSocket server error: Port 24678 is already in use
+✔ OpenCode count is authoritative while Activity preserves telemetry details and completed history (500.569839ms)
+WebSocket server error: Port 24678 is already in use
+✔ selected terminal session detail remains renderable while stale active detail stays suppressed (684.302212ms)
+WebSocket server error: Port 24678 is already in use
+✔ OpenCode active workers are selectable, privacy-safe, and distinct from telemetry sessions (547.942707ms)
+WebSocket server error: Port 24678 is already in use
+✔ terminal timestamps use statusTs only for terminal states; nonterminal states stay last-observed (469.31399ms)
+WebSocket server error: Port 24678 is already in use
+✔ selected-session timeline and memory history stay scoped and history is opt-in (611.445172ms)
+WebSocket server error: Port 24678 is already in use
+✔ global events expose safe categories, newest-first order, and older-event disclosure (470.138196ms)
+✔ all emitted event categories render safe labels without private payload values (645.223077ms)
+✔ Advisor area keeps parent-scoped reason, configured/observed comparison, and safe status states (493.005005ms)
+✔ Activity omits workflow task payload while retaining Advisor reason metadata (1758.151986ms)
+WebSocket server error: Port 24678 is already in use
+✔ Advisor history modal exposes safe metadata and retains Escape/focus behavior (605.611091ms)
+WebSocket server error: Port 24678 is already in use
+✔ map projection contains observed parent and injection links, distinguishes stored nodes, and keeps supplied graph edges (2278.349072ms)
+✔ recall provider label truthfully reflects the projected event identity (0.612947ms)
+✔ recall projection keeps only allowlisted role and trigger, leaving historical events unattributed (4.021934ms)
+✔ interaction projection requires exact session match and allowlists display fields (26.078639ms)
+✔ tool execution projections preserve running and error status with exact-session matching and observed timestamps (1.068797ms)
+✔ skill activity projection validates only the named skill and excludes private payload fields (0.653986ms)
+✔ execution graph keeps safe skill metadata and omits individual tool data (5.029809ms)
+✔ execution graph retains only safe observed skills and tool timestamps (0.618138ms)
+✔ worker activation highlights only the exact newly observed worker after hydration (43.260001ms)
+✔ observed memory relationships require both actual endpoints and do not expose IDs (1.006393ms)
+✔ initial event hydration never pulses historical entries regardless of summary/event ordering (0.749839ms)
+✔ App marks events ready only after the latest summary query has a matching event result (13.041234ms)
+✔ event readiness defers baseline until the current fetch, and worker pulses remain exact (0.727971ms)
+✔ query changes rebaseline historical session events, then pulse only exact new-session events when ready (0.364545ms)
+✔ query changes preserve pulses for genuinely changed worker signatures (0.197817ms)
+✔ recent created telemetry interactions remain explicitly last observed, never active (0.277318ms)
+✔ recent session rows expose compact last-observed time and an unavailable label when missing (1585.109481ms)
+✔ session nodes are not exposed through the current memory selection UI (14.6347ms)
+✔ mobile source order prioritizes execution graph, subagents, recent sessions, and memory column (1.757819ms)
+✔ selected sessions without parent metadata are not labeled as roots (22.595949ms)
+✔ Lucide mappings distinguish known worker roles and keep a generic fallback (16.231843ms)
+✔ one Manager root shares the graph world and reports role-level calls (245.64849ms)
+✔ Manager grid item centers horizontally in the 960px graph scaffold (23.419879ms)
+✔ Lucide activity mappings distinguish safe telemetry and fall back for unknown types (3.820159ms)
+✔ execution graph preserves exact Manager relationships and renders one aggregate root (5.324375ms)
+✔ available zero-worker response preserves its observed Manager without inventing calls or worker activity (3.242388ms)
+✔ persistent visual manager and five role slots render truthfully in loading, idle/zero, and unavailable states (26.496636ms)
+✔ one actually busy worker activates only its fixed role/session tile (3.19341ms)
+✔ all five fixed role/session tiles persist without per-session cards in the graph (1.824441ms)
+✔ fixed role tiles activate only on observed busy/running sessions and fit mobile row (4.283736ms)
+✔ graph controls zoom, reset, pan with pointers, and expose keyboard camera controls (531.070139ms)
+✔ same-role sessions aggregate into one tile, expose skills as badges, and omit tools (36.499114ms)
+✔ role tiles have no per-tool connectors at desktop or mobile widths (17.2097ms)
+✔ desktop dashboard combines memory context and recall in one column (13.359035ms)
+✔ five Agent + Memory widgets pair decorative Lucide icons with visible headings and textual state (53.375375ms)
+✔ all five widgets organize safe content by role, time, memory scope/state, and independent recall (94.3625ms)
+✔ Agent + Memory palette follows Guarana light tokens and preserves the dark dashboard palette (7.741465ms)
+✔ map projection keeps only active sessions and sorts every other observed status into recent runs (7.708372ms)
+✔ recent sessions paginate in batches of twelve and retain status and safe timestamp metadata (0.552873ms)
+✔ active session projection retains every active node and observed parent link (0.429358ms)
+✔ same-session status transition moves active node to recent without changing its observed time (0.232654ms)
+✔ expiry projections use only explicit succeeded/used status and valid observed timestamps (1.032828ms)
+✔ recent session list uses an observed status and semantic time without exposing session IDs (5.907395ms)
+✔ recent list has responsive, readable styles (9.988221ms)
+✔ execution role tiles show safe skill badges without rendering individual tool entries (6.903133ms)
+✔ execution graph retains manager links without per-tool activity branches (5.880594ms)
+✔ five fixed role tiles and one Manager root share the graph while Subagents stay outside (8.578495ms)
+✔ individual tool and recent-interaction details are absent from the Agent + Memory UI (3.898709ms)
+✔ same-role overlap shows one active count and longest live timer, then retains explicit terminal results (27.335995ms)
+✔ successful outcome expiry uses terminal timestamps or absent-timestamp updatedAt only (1.67711ms)
+✔ Manager context uses only safe mapped project name and the observed session model (2.639869ms)
+✔ live flow projects only role-level metadata and preserves empty states (5.345305ms)
+✔ current worker state distinguishes loading, successful zero, and unavailable responses (5.544033ms)
+✔ successful outcomes and used tools expire across the open page at 60 seconds only (194.283622ms)
+✔ memory context shows only observed graph relationships and preserves safe modal selection (4.984397ms)
+✔ desktop internal scroll regions and mobile natural flow are explicitly reachable (11.642533ms)
+✔ selection details are an accessible, privacy-bounded dialog with keyboard dismissal and focus restoration (985.850558ms)
+✔ builds a compact hierarchy with complete unique coverage, local labels, counts, and ordering (35.021159ms)
+✔ shows a top-level Archive only when real archived artifacts exist (1.245844ms)
+✔ search matches titles and paths, preserves hierarchy, and counts unique matching documents (2.365758ms)
+WebSocket server error: Port 24678 is already in use
+✔ Knowledge Home keeps submitted cross-source search without a redundant source directory (1420.968632ms)
+WebSocket server error: Port 24678 is already in use
+✔ Knowledge at a glance renders actual project ledger, memory, skills, and separate global preference snapshots (1453.487062ms)
+✔ Knowledge sources keep loading, error, empty, and sibling success states independent and safe (870.00584ms)
+✔ project snapshot requests stay selected-project scoped while active global preferences remain unscoped (1111.597902ms)
+WebSocket server error: Port 24678 is already in use
+✔ one failed project source does not erase successful snapshots or expose response bodies (856.24986ms)
+✔ Knowledge search lazily queries read-only project and global sources with separate scopes (1596.389207ms)
+✔ Knowledge source errors and empty states stay independent from successful groups (910.664941ms)
+✔ approval styles use defined tokens and sentence-case labels (3.482195ms)
+WebSocket server error: Port 24678 is already in use
+✔ Memory SSR exposes separate workspaces, Project knowledge default, and independent project tabs (1969.962187ms)
+WebSocket server error: Port 24678 is already in use
+✔ recall observability renders aggregate safe summary only (692.524454ms)
+WebSocket server error: Port 24678 is already in use
+✔ recall observability hides unrecognized trigger and discard reasons while retaining scores above one (1929.359348ms)
+✔ Workspace and local tablists retain ArrowLeft, ArrowRight, Home, and End roving focus (865.055379ms)
+✔ Drafts display only approved metadata and accessible review actions (656.085604ms)
+WebSocket server error: Port 24678 is already in use
+✔ Draft review requires an allowed conversion, confirms discard, and posts through the project fetch boundary (517.567105ms)
+✔ Draft loads and review requests stay on the current project fetch boundary (5.451567ms)
+✔ Project overview renders only project counts (560.478758ms)
+✔ Preference library and graph are read-only, scoped, and keyboard accessible (670.639123ms)
+✔ Memory search remains project-only and renders readable confirmed-result entries (601.336827ms)
+✔ Memory graph SSR selects the first scoped record and shows readable directed neighbors and lineage (486.075292ms)
+✔ Graph selection starts at the first visible record, follows filter fallback, and clears for no matches (361.202844ms)
+WebSocket server error: Port 24678 is already in use
+✔ Graph filters scope, type, relation, and searchable memory text without losing scope identity (394.30235ms)
+✔ Project-only graph presentation drops global nodes and controls without changing project editing (538.032559ms)
+✔ Global preference graph defensively filters scope, type, and edge endpoints without mutation controls (719.598709ms)
+✔ Graph global selection and global links remain read-only (834.439559ms)
+✔ Graph relationship writes use project-only typed payloads and exact edge timestamps (630.408424ms)
+WebSocket server error: Port 24678 is already in use
+✔ Graph exposes separate save and removal confirmation steps with accessible controls (829.541973ms)
+WebSocket server error: Port 24678 is already in use
+✔ Text suggestions exclude self and linked nodes, expose rationale, and never choose a relation (782.07802ms)
+✔ Graph uses native focused controls and contains the index without drag, reset, or storage behavior (45.631445ms)
+WebSocket server error: Port 24678 is already in use
+✔ Memory injection history remains session-filterable and responsive scrolling is contained (708.422225ms)
+WebSocket server error: Port 24678 is already in use
+7:09:31 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+✔ Injection workspaces request and render only their own scope, with legacy project history labelled (767.452674ms)
+WebSocket server error: Port 24678 is already in use
+✔ Injected renders readable scoped records, typed links, unavailable state, and event history (168.033612ms)
+✔ Models provides searchable role comboboxes, model variants, manual fallback, and ledger hierarchy (1532.779507ms)
+WebSocket server error: Port 24678 is already in use
+✔ retrying model discovery clears the error and increments its request generation (296.001813ms)
+WebSocket server error: Port 24678 is already in use
+✔ pulse aggregates observed and active sessions with recorded error counts (670.734906ms)
+✔ recent signal projection uses fixed labels and excludes private telemetry fields (80.574188ms)
+✔ pulse distinguishes loading, unavailable, and empty telemetry states (16.272355ms)
+✔ active-vs-total visual exposes an accessible meter without a fabricated percentage (12.52795ms)
+WebSocket server error: Port 24678 is already in use
+✔ active root selection requires an observed busy/running root and ignores idle historical roots (1184.965955ms)
+✔ latest injection is selected only from the active root and by newest observed timestamp (1.491672ms)
+✔ worker projection consumption drops unsafe fields and requires an allowlisted observed row (80.164853ms)
+✔ Overview renders observed Advisor states, never configuration-derived running (21.18241ms)
+✔ learning review history is bounded, accessible, allowlisted, and distinguishes unknown metadata from zero (8.909831ms)
+✔ Overview separates no-active-root, no matching injection, loading, and injection errors (3.276192ms)
+✔ Overview state and workflow strip render truthful loading, unavailable, and empty states (1.989601ms)
+✔ Overview presents the ordered inner loop as a model and keeps live operational states separate (1.586949ms)
+✔ each graph qualifies only its scope and injection highlighting follows scope-qualified references (1.934396ms)
+✔ Overview uses exact scope-filtered graph endpoints and keeps graph states independent (2.156109ms)
+✔ scope modes expose independent Network defaults, Neighborhood controls, arrows, and typed relationships (3.475266ms)
+✔ graph marks every memory in the active root latest injection and ignores other-root history (4.182824ms)
+✔ active-root injection lists every readable memory and marks graph-missing references unavailable (2.328658ms)
+✔ selection defaults to first available injected qualified node and injected choices stay highlighted (1.835147ms)
+✔ read-only graph selection reports real direct neighbors and keeps layout centers/camera stable (2.452473ms)
+✔ initial graph viewport centers once after graph data, independently of selection (1.834465ms)
+✔ Overview removes former summaries and roadmap while retaining compact workflow context (3.461015ms)
+✔ Overview CSS bounds the page, worker overflow, and graph navigation at desktop and mobile sizes (2.44875ms)
+WebSocket server error: Port 24678 is already in use
+✔ Runs renders the full session ledger fields, matching status, counts, and legacy project (988.933341ms)
+WebSocket server error: Port 24678 is already in use
+✔ Runs starts at 25 rows, expands/collapses against the filtered set, and resets expansion on filter changes (301.341756ms)
+✔ Run event dialog retains close, Escape, focus containment, restoration, and contained scroll semantics (175.652518ms)
+✔ Runs has a labelled, contained horizontal ledger with visible focus and a narrow-screen cue (1.6873ms)
+✔ inherited Global recall mode renders locally and saves unchanged Project settings (2085.973771ms)
+WebSocket server error: Port 24678 is already in use
+✔ recall mode controls interact without disclosure side effects and save only scoped mode changes (735.049329ms)
+WebSocket server error: Port 24678 is already in use
+✔ Settings SSR combines Models with scoped workflow and web preferences, effective sources, and clear actions (1441.896533ms)
+WebSocket server error: Port 24678 is already in use
+✔ Settings renders the workflow loading state without advanced settings when workflow data is unavailable (560.546517ms)
+WebSocket server error: Port 24678 is already in use
+✔ Memory Recall presents simple modes and keeps advanced scoped settings and triggers collapsed (580.579347ms)
+✔ recall mode choices preserve unrelated configuration, triggers, remote values, and project inheritance (596.89273ms)
+✔ recall mode selection reflects inherited values, pending scope overrides, and custom configurations (466.635121ms)
+✔ Recall field updates preserve other memory settings, clear only one override, and save through workflow API (419.552742ms)
+✔ preference budget selector renders Automatic fallback and preserves custom inherited values (747.618042ms)
+7:09:31 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+✔ combined injection estimate renders the byte-based value and count without exposing record content (1116.940947ms)
+WebSocket server error: Port 24678 is already in use
+7:09:32 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+✔ updated combined injection estimate appears beside the budget selector (617.243636ms)
+WebSocket server error: Port 24678 is already in use
+7:09:32 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+✔ combined injection estimate shows loading and safe unavailable states (653.187287ms)
+WebSocket server error: Port 24678 is already in use
+✔ live refresh changes 5-second data polls while fixed configuration polls remain at 15 seconds (104.499796ms)
+WebSocket server error: Port 24678 is already in use
+✔ scoped Settings requests send only the selected scope and clear helpers preserve other fields (304.082478ms)
+WebSocket server error: Port 24678 is already in use
+✔ workflow checkbox updates capture checked before the deferred state updater runs (308.266681ms)
+✔ learning-review and Advisor controls capture values before deferred state updaters run (384.339899ms)
+WebSocket server error: Port 24678 is already in use
+✔ memory auto-injection checkbox captures checked before the deferred state updater runs (499.974344ms)
+WebSocket server error: Port 24678 is already in use
+✔ workflow budget updates capture value before the deferred state updater runs (419.691567ms)
+WebSocket server error: Port 24678 is already in use
+✔ Project Automatic budget save removes the override and restores the Global effective value and source (342.410207ms)
+✔ Global Automatic budget save removes the setting and restores Default model-context behavior (366.113335ms)
+WebSocket server error: Port 24678 is already in use
+✔ shared shell keeps all hash routes and accessible section navigation (3844.000161ms)
+7:09:32 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+✔ Skills registry keeps accessible scopes, generated counts, findability, and Markdown reading (3556.305483ms)
+✔ Specs Overview preserves tracker links, priority roadmap, and project-state reading actions (1418.358664ms)
+✔ Specs state readers forward their title and supplied text to the inline reader (322.833155ms)
+✔ Roadmap Read sends the exact item to the inline reader without requesting a fake file path (214.408467ms)
+WebSocket server error: Port 24678 is already in use
+✔ Specs rollup groups tracker rows by their final recognized stage and prioritizes actions (260.66853ms)
+WebSocket server error: Port 24678 is already in use
+✔ Specs keeps Unknown-schema, loading, empty-roadmap, and state-only Overview content (293.319761ms)
+✔ Specs decision queue presents pending actions, states, and documents file-wide resolution limits (202.464128ms)
+✔ Specs tabs keep reciprocal tab-panel IDs and support arrow, Home, and End navigation (156.579501ms)
+✔ Documents excludes state, retains unknown directories, searches titles/paths, and opens the selected file (247.185179ms)
+✔ Specs modal local-link focus recovery keeps the original opener without remounting (91.958174ms)
+✔ Specs layout keeps narrow content contained, scrolls dense tables locally, and respects reduced motion (3.671065ms)
+WebSocket server error: Port 24678 is already in use
+✔ Workflow SSR preserves phase semantics, selected transition evidence, task metadata, and responsive folio layout (1096.83583ms)
+WebSocket server error: Port 24678 is already in use
+✔ Workflow is a state monitor and does not expose preference editing controls (228.424057ms)
+WebSocket server error: Port 24678 is already in use
+✔ Workflow renders the current parallel DAG read-only with accessible null and unavailable states (189.174477ms)
+WebSocket server error: Port 24678 is already in use
+✔ long task metadata and transition notes are compact by default with full values in keyboard disclosures (170.922771ms)
+✔ poll runner skips interval overlap and coalesces manual refetches (4.307638ms)
+✔ configured refresh intervals remain bounded and SSE ticks are not poll inputs (11.659696ms)
+✔ Markdown renders safe links but neutralizes executable URL schemes (836.029308ms)
+✔ Network layout deterministically contains every visible scoped node and only actual matching edges (32.125591ms)
+✔ Neighborhood includes selected node and direct incoming/outgoing neighbors but excludes unrelated nodes and edges (0.502507ms)
+✔ Selection and view mode preserve shared bubble centers and canvas dimensions (0.804292ms)
+✔ raw IDs shared by project and global remain scope-qualified before lookup and layout (0.415712ms)
+✔ bubble keyboard arrows move roving focus and Enter/Space select without dropping focus (0.39339ms)
+✔ Fit map bounds every node and zoom keeps its chosen map point fixed (0.497839ms)
+✔ Focus selected recenters without changing zoom and pan remains clamped to reachable map bounds (0.61939ms)
+✔ project selection defaults to current, restores valid storage, and visibly identifies stale storage (2.894775ms)
+✔ project-scoped requests and streaming URLs bind the opaque selected ID; registry API stays unscoped (2.562222ms)
+✔ Add this project sends no browser path or body; remove addresses only the selected opaque ID (3.531368ms)
+✔ project selector exposes accessible names, safe project names, and remove confirmation copy (334.340341ms)
+✔ dashboard binds every polling/live stream and remounts project state on selection changes (16.856818ms)
+ℹ tests 183
+ℹ suites 0
+ℹ pass 183
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26898.640987

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { usePoll } from '../hooks/usePoll.js';
-import { useProjectFetch } from '../lib/projectApi.js';
-import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.jsx';
+import { usePoll } from '../hooks/usePoll.ts';
+import { useProjectFetch } from '../lib/projectApi.ts';
+import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { SpecsMarkdownModal } from './SpecsMarkdownModal.jsx';
 
 const TABS = [

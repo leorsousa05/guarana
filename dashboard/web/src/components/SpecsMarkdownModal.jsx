@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ErrorBanner } from './common.jsx';
-import { Markdown } from '../lib/markdown.jsx';
-import { useProjectFetch } from '../lib/projectApi.js';
+import { ErrorBanner } from './common.tsx';
+import { Markdown } from '../lib/markdown.tsx';
+import { useProjectFetch } from '../lib/projectApi.ts';
 
 const focusables = (root) =>
   root

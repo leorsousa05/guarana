@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { fmtTs, fmtDur } from '../lib/format.js';
-import { Stamp } from './common.jsx';
+import { fmtTs, fmtDur } from '../lib/format.ts';
+import { Stamp } from './common.tsx';
 import { RunModal } from './RunModal.jsx';
 import { lastSessionStatus } from './NowPanel.jsx';
 

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PollIntervalContext, usePoll } from './hooks/usePoll.js';
-import { addCurrentProject, ProjectIdContext, readSavedProjectId, removeRegisteredProject, resolveProjectSelection, saveProjectId } from './lib/projectApi.js';
+import { PollIntervalContext, usePoll } from './hooks/usePoll.ts';
+import { addCurrentProject, ProjectIdContext, readSavedProjectId, removeRegisteredProject, resolveProjectSelection, saveProjectId } from './lib/projectApi.ts';
 import { Header } from './components/Header.jsx';
 import { ProjectSelector } from './components/ProjectSelector.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
-import { ErrorBanner } from './components/common.jsx';
+import { ErrorBanner } from './components/common.tsx';
 import { Activity, activitySessionIDs } from './components/Activity.jsx';
 import { Runs } from './components/Runs.jsx';
 import { Specs } from './components/Specs.jsx';

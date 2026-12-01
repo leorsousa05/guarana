@@ -1,4 +1,6 @@
-export function EmptyState({ copy, hint }) {
+import type { KeyboardEvent, ReactNode } from 'react';
+
+export function EmptyState({ copy, hint }: { copy: ReactNode; hint?: ReactNode }) {
   return (
     <p className="empty-copy">
       {copy}
@@ -7,15 +9,20 @@ export function EmptyState({ copy, hint }) {
   );
 }
 
-export function ErrorBanner({ text }) {
+export function ErrorBanner({ text }: { text: ReactNode }) {
   return <p className="error-banner" role="alert">{text}</p>;
 }
 
-export function handleTabKeyDown(event, tabIds, onSelect) {
+export function handleTabKeyDown(
+  event: KeyboardEvent<HTMLElement>,
+  tabIds: string[],
+  onSelect: (id: string) => void,
+): void {
   const key = event.key;
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
-  const current = event.target.closest('[data-tab-id]')?.dataset.tabId;
-  const index = tabIds.indexOf(current);
+  const target = event.target as HTMLElement;
+  const current = target.closest<HTMLElement>('[data-tab-id]')?.dataset.tabId;
+  const index = current === undefined ? -1 : tabIds.indexOf(current);
   if (index < 0) return;
 
   event.preventDefault();
@@ -26,13 +33,13 @@ export function handleTabKeyDown(event, tabIds, onSelect) {
       : (index + (key === 'ArrowRight' ? 1 : -1) + tabIds.length) % tabIds.length;
   const next = tabIds[nextIndex];
   onSelect(next);
-  event.currentTarget.querySelector(`[data-tab-id="${next}"]`)?.focus();
+  event.currentTarget.querySelector<HTMLElement>(`[data-tab-id="${next}"]`)?.focus();
 }
 
 const GOOD = new Set(['pass', 'shipped', 'ok', 'live', 'done']);
 const BAD = new Set(['fail', 'error', 'failed', 'blocked']);
 
-export function Stamp({ word }) {
+export function Stamp({ word }: { word?: unknown }) {
   const w = String(word || '')
     .replace(/\*\*/g, '')
     .trim();

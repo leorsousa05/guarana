@@ -349,7 +349,7 @@ test('terminal timestamps use statusTs only for terminal states; nonterminal sta
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
   const { terminalTimeLabel } = await vite.ssrLoadModule('/src/components/Activity.jsx');
-  const { fmtTs } = await vite.ssrLoadModule('/src/lib/format.js');
+  const { fmtTs } = await vite.ssrLoadModule('/src/lib/format.ts');
   assert.equal(terminalTimeLabel({ status: 'completed', statusTs: 200, end: 175 }), `Completed · ${fmtTs(200)}`);
   assert.equal(terminalTimeLabel({ status: 'running', statusTs: 200, end: 175 }), `Last observed · ${fmtTs(175)}`);
   assert.equal(terminalTimeLabel({ status: 'completed', statusTs: null, end: 175 }), `Last observed · ${fmtTs(175)}`);

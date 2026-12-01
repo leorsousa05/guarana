@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePoll } from '../hooks/usePoll.js';
+import { usePoll } from '../hooks/usePoll.ts';
 import { parseGoal } from './NowPanel.jsx';
 import { handleMemoryBubbleKeyDown, layoutMemoryBubbles, qualifyMemoryGraph } from '../lib/memoryBubbleLayout.js';
 

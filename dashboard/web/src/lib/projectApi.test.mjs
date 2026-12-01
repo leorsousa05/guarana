@@ -15,7 +15,7 @@ import {
   removeRegisteredProject,
   resolveProjectSelection,
   saveProjectId,
-} from './projectApi.js';
+} from './projectApi.ts';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const projectA = 'prj_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -99,8 +99,8 @@ test('project selector exposes accessible names, safe project names, and remove 
 
 test('dashboard binds every polling/live stream and remounts project state on selection changes', () => {
   const read = (file) => fs.readFileSync(path.join(webRoot, file), 'utf8');
-  const polling = read('src/hooks/usePoll.js');
-  const streaming = read('src/hooks/useLiveTick.js');
+  const polling = read('src/hooks/usePoll.ts');
+  const streaming = read('src/hooks/useLiveTick.ts');
   const app = read('src/App.jsx');
   assert.match(polling, /projectApiUrl\(url, projectId\)/);
   assert.match(streaming, /new EventSource\(projectApiUrl\(url, projectId\)\)/);

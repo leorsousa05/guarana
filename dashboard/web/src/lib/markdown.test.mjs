@@ -16,7 +16,7 @@ test('Markdown renders safe links but neutralizes executable URL schemes', async
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());
-  const { Markdown } = await vite.ssrLoadModule('/src/lib/markdown.jsx');
+  const { Markdown } = await vite.ssrLoadModule('/src/lib/markdown.tsx');
 
   const render = (text) => renderToStaticMarkup(React.createElement(Markdown, { text }));
   for (const markdown of [

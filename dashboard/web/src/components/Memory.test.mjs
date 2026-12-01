@@ -6,7 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import test from 'node:test';
-import { fmtTs } from '../lib/format.js';
+import { fmtTs } from '../lib/format.ts';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const render = (element) => renderToStaticMarkup(element);
@@ -25,7 +25,7 @@ async function loadMemory(t) {
   const graph = await vite.ssrLoadModule('/src/components/MemoryGraph.jsx');
   const injections = await vite.ssrLoadModule('/src/components/MemoryInjections.jsx');
   const preferences = await vite.ssrLoadModule('/src/components/MemoryPreferences.jsx');
-  const common = await vite.ssrLoadModule('/src/components/common.jsx');
+  const common = await vite.ssrLoadModule('/src/components/common.tsx');
   return { ...memory, ...graph, ...injections, ...preferences, ...common };
 }
 
@@ -36,7 +36,7 @@ async function loadMemoryInjectionsWithData(t, data) {
       name: 'memory-injection-test-data',
       enforce: 'pre',
       resolveId(source, importer) {
-        if (source === '../hooks/usePoll.js' && importer?.endsWith('/MemoryInjections.jsx')) return '\0memory-test-use-poll';
+        if (source === '../hooks/usePoll.ts' && importer?.endsWith('/MemoryInjections.jsx')) return '\0memory-test-use-poll';
       },
       load(id) {
         if (id === '\0memory-test-use-poll') {

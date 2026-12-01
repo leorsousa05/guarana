@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { usePoll } from '../hooks/usePoll.js';
-import { fmtDur, fmtTs } from '../lib/format.js';
-import { EmptyState, Stamp } from './common.jsx';
+import { usePoll } from '../hooks/usePoll.ts';
+import { fmtDur, fmtTs } from '../lib/format.ts';
+import { EmptyState, Stamp } from './common.tsx';
 import { MemoryInjections } from './MemoryInjections.jsx';
 import { AdvisorHistoryModal } from './AdvisorHistoryModal.jsx';
 import { CompletedSubagentsModal } from './CompletedSubagentsModal.jsx';

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createSingleFlightRunner, pollIntervalFor } from './usePoll.js';
+import { createSingleFlightRunner, pollIntervalFor } from './usePoll.ts';
 
 const hookDir = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(hookDir, '../..');
@@ -48,7 +48,7 @@ test('configured refresh intervals remain bounded and SSE ticks are not poll inp
 
   const app = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
   assert.doesNotMatch(app, /useLiveTick|liveTick/);
-  for (const file of ['hooks/usePoll.js', 'components/Activity.jsx', 'components/Overview.jsx',
+  for (const file of ['hooks/usePoll.ts', 'components/Activity.jsx', 'components/Overview.jsx',
     'components/MemoryInjections.jsx', 'components/Specs.jsx']) {
     assert.doesNotMatch(fs.readFileSync(path.join(webRoot, 'src', file), 'utf8'), /\btick\b/);
   }

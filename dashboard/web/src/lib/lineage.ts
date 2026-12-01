@@ -7,13 +7,28 @@
 // Walked transitively along `supersedes` edges: an edge A->B with rel
 // "supersedes" means A replaced B, so A is newer than B.
 
-export function buildLineage(selected, edges, nodesById) {
+export interface LineageEdge {
+  rel: string;
+  from: string;
+  to: string;
+}
+
+export interface Lineage<T> {
+  older: (T | undefined)[];
+  newer: (T | undefined)[];
+}
+
+export function buildLineage<T>(
+  selected: string | null | undefined,
+  edges: LineageEdge[],
+  nodesById: Map<string, T>,
+): Lineage<T> {
   if (!selected) return { older: [], newer: [] };
-  const older = [];
-  const seenOlder = new Set([selected]);
-  let cur = selected;
+  const older: (T | undefined)[] = [];
+  const seenOlder = new Set<string>([selected]);
+  let cur: string | undefined = selected;
   while (cur) {
-    const next = edges
+    const next: string[] = edges
       .filter((e) => e.rel === 'supersedes' && e.from === cur)
       .map((e) => e.to)
       .filter((id) => !seenOlder.has(id));
@@ -26,11 +41,11 @@ export function buildLineage(selected, edges, nodesById) {
   // The walk starts at `selected` and descends toward the oldest ancestor, so
   // it collects newest-first; reverse so the oldest ancestor comes first.
   older.reverse();
-  const newer = [];
-  const seenNewer = new Set([selected]);
+  const newer: (T | undefined)[] = [];
+  const seenNewer = new Set<string>([selected]);
   cur = selected;
   while (cur) {
-    const prev = edges
+    const prev: string[] = edges
       .filter((e) => e.rel === 'supersedes' && e.to === cur)
       .map((e) => e.from)
       .filter((id) => !seenNewer.has(id));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { EmptyState } from './common.jsx';
-import { fmtTs } from '../lib/format.js';
+import { EmptyState } from './common.tsx';
+import { fmtTs } from '../lib/format.ts';
 
 const STATE_ORDER = ['idle', 'planning', 'building', 'coding', 'verifying', 'debugging', 'completed'];
 

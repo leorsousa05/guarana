@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useProjectFetch } from '../lib/projectApi.js';
+import { useProjectFetch } from '../lib/projectApi.ts';
 import { loadMemoryPreferences } from './MemoryPreferences.jsx';
 import { KnowledgeSearch } from './KnowledgeSearch.jsx';
 

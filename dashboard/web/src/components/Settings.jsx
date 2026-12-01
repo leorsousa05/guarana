@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Models } from './Models.jsx';
-import { handleTabKeyDown } from './common.jsx';
-import { useProjectFetch } from '../lib/projectApi.js';
-import { usePoll } from '../hooks/usePoll.js';
+import { handleTabKeyDown } from './common.tsx';
+import { useProjectFetch } from '../lib/projectApi.ts';
+import { usePoll } from '../hooks/usePoll.ts';
 
 const SETTINGS_TABS = [
   ['models', 'Models'],

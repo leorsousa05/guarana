@@ -22,7 +22,7 @@ async function loadSettingsWithEstimate(t, result) {
       name: 'settings-estimate-test-poll',
       enforce: 'pre',
       resolveId(source, importer) {
-        if (source === '../hooks/usePoll.js' && importer?.endsWith('/Settings.jsx')) return '\0settings-estimate-test-poll';
+        if (source === '../hooks/usePoll.ts' && importer?.endsWith('/Settings.jsx')) return '\0settings-estimate-test-poll';
       },
       load(id) {
         if (id === '\0settings-estimate-test-poll') {
@@ -367,7 +367,7 @@ test('combined injection estimate shows loading and safe unavailable states', as
 test('live refresh changes 5-second data polls while fixed configuration polls remain at 15 seconds', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { pollIntervalFor } = await vite.ssrLoadModule('/src/hooks/usePoll.js');
+  const { pollIntervalFor } = await vite.ssrLoadModule('/src/hooks/usePoll.ts');
   assert.equal(pollIntervalFor(5000, 15000), 15000);
   assert.equal(pollIntervalFor(5000, 30000), 30000);
   assert.equal(pollIntervalFor(15000, 30000), 15000);

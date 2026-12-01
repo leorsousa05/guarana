@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePoll } from '../hooks/usePoll.js';
-import { ErrorBanner, handleTabKeyDown, Stamp } from './common.jsx';
-import { MdLink, isSpecPath } from '../lib/markdown.jsx';
+import { usePoll } from '../hooks/usePoll.ts';
+import { ErrorBanner, handleTabKeyDown, Stamp } from './common.tsx';
+import { MdLink, isSpecPath } from '../lib/markdown.tsx';
 import { Documents, buildGroups } from './Documents.jsx';
 import { SpecsMarkdownModal } from './SpecsMarkdownModal.jsx';
-import { useProjectFetch } from '../lib/projectApi.js';
+import { useProjectFetch } from '../lib/projectApi.ts';
 
 function excerpt(text, limit = 190) {
   const source = String(text || '');

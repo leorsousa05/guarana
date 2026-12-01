@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useProjectFetch } from '../lib/projectApi.js';
-import { fmtTs } from '../lib/format.js';
-import { buildLineage } from '../lib/lineage.js';
+import { useProjectFetch } from '../lib/projectApi.ts';
+import { fmtTs } from '../lib/format.ts';
+import { buildLineage } from '../lib/lineage.ts';
 import {
   clampMemoryCamera,
   fitMemoryCamera,

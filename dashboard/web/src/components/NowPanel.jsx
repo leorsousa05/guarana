@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { EmptyState, Stamp } from './common.jsx';
-import { fmtTs, fmtDur } from '../lib/format.js';
-import { Markdown } from '../lib/markdown.jsx';
+import { EmptyState, Stamp } from './common.tsx';
+import { fmtTs, fmtDur } from '../lib/format.ts';
+import { Markdown } from '../lib/markdown.tsx';
 
 const SESSION_STATUS = { created: 'running', idle: 'idle', error: 'error', compacted: 'compacted' };
 

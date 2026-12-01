@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { memorySearchUrl } from './Memory.jsx';
 import { loadMemoryPreferences } from './MemoryPreferences.jsx';
 import { filterSkills } from './Skills.jsx';
-import { useProjectFetch } from '../lib/projectApi.js';
+import { useProjectFetch } from '../lib/projectApi.ts';
 
 const SOURCE_GROUPS = [
   { id: 'tracker', label: 'Specs · Project tracker', scope: 'Project', route: 'specs', action: 'Open Specs' },

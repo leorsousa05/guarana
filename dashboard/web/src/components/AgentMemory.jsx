@@ -17,7 +17,7 @@ import {
   Sprout,
   Wrench,
 } from 'lucide-react';
-import { usePoll } from '../hooks/usePoll.js';
+import { usePoll } from '../hooks/usePoll.ts';
 import { AgentMemoryDetailsModal } from './AgentMemoryDetailsModal.jsx';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;

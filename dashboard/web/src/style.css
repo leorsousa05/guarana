@@ -1541,50 +1541,9 @@ h1, h2, h3, h4, h5 {
   padding: 0.9rem 1rem;
 }
 
-/* ---------- ticker ---------- */
-
-.ticker {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
-  overflow: hidden;
-  white-space: nowrap;
-  z-index: 30;
-}
-
-.ticker-tape {
-  display: inline-block;
-  padding: 0.3rem 0;
-  animation: ticker-scroll 40s linear infinite;
-}
-
-.tick {
-  padding: 0 1rem;
-  border-right: 1px solid var(--hairline);
-  font-size: 0.8rem;
-}
-
-.tick--session b { color: var(--ink); }
-.tick--tool b { color: var(--leaf); }
-.tick--tokens b { color: var(--amber); }
-.tick--todo b { color: var(--ink); opacity: 0.7; }
-.tick--err { color: var(--guarana); }
-.tick--err b { color: var(--guarana); }
-
-@keyframes ticker-scroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-  .ticker-tape {
-    animation: none;
   }
 }
 

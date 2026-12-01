@@ -261,7 +261,7 @@ test('Specs tabs keep reciprocal tab-panel IDs and support arrow, Home, and End 
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
   const { Specs } = await vite.ssrLoadModule('/src/components/Specs.jsx');
-  const { handleTabKeyDown } = await vite.ssrLoadModule('/src/components/common.jsx');
+  const { handleTabKeyDown } = await vite.ssrLoadModule('/src/components/common.tsx');
   const html = render(React.createElement(Specs, { tracker: { schema: 'guarana', rows: [], BLOCKED: [], NEXT: [], DONE: [] }, state: {} }));
 
   for (const [tab, panel] of [['overview', 'overview'], ['documents', 'documents']]) {
@@ -355,7 +355,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   assert.match(specsSource, /getElementById\('spec-tab-documents'\)\?\.focus\(\)/);
   assert.match(readSource('Documents.jsx'), /onClick=\{\(\) => onOpen\(path\)\}/);
 
-  const { Markdown, MdLink, isSpecPath } = await vite.ssrLoadModule('/src/lib/markdown.jsx');
+  const { Markdown, MdLink, isSpecPath } = await vite.ssrLoadModule('/src/lib/markdown.tsx');
   assert.match(render(React.createElement(MdLink, {
     text: '[Read the ADR](decisions/ADR-003-first.md)', onOpenFile() {}, canOpen: isSpecPath,
   })), /class="md-link">Read the ADR<\/button>/);
@@ -380,7 +380,7 @@ test('Specs modal local-link focus recovery keeps the original opener without re
   const { SpecsMarkdownModal, scheduleFocusRestore } = await vite.ssrLoadModule('/src/components/SpecsMarkdownModal.jsx');
   const source = readSource('SpecsMarkdownModal.jsx');
   const specsSource = readSource('Specs.jsx');
-  const markdownSource = fs.readFileSync(path.join(webRoot, 'src/lib/markdown.jsx'), 'utf8');
+  const markdownSource = fs.readFileSync(path.join(webRoot, 'src/lib/markdown.tsx'), 'utf8');
   const html = render(React.createElement(SpecsMarkdownModal, {
     title: 'First document', path: 'features/first.md',
     text: '[Related document](features/related.md)', onClose() {}, onOpenFile() {}, canOpen: () => true,
@@ -392,8 +392,8 @@ test('Specs modal local-link focus recovery keeps the original opener without re
   const modalUsage = specsSource.match(/<SpecsMarkdownModal[\s\S]*?\/>/)?.[0] || '';
   assert.ok(modalUsage, 'the modal remains rendered at its stable reader position');
   assert.doesNotMatch(modalUsage, /\bkey=/);
-  assert.match(markdownSource, /el && canOpen\(el\.dataset\.specfile\)/);
-  assert.match(markdownSource, /onOpenFile\(el\.dataset\.specfile\)/);
+  assert.match(markdownSource, /const path = el\?\.dataset\.specfile;\s*if \(path && canOpen\(path\)\)/);
+  assert.match(markdownSource, /onOpenFile\(path\)/);
   assert.match(source, /if \(!originalTriggerCapturedRef\.current\) \{\s*originalTriggerRef\.current = document\.activeElement/);
   assert.match(source, /if \(previous\.title !== title \|\| previous\.text !== text \|\| previous\.path !== path\)[\s\S]*?querySelector\('\.modal-close'\)[\s\S]*?\.focus\(\)/);
   assert.equal((source.match(/originalTriggerRef\.current = document\.activeElement/g) || []).length, 1);

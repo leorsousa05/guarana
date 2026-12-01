@@ -1,4 +1,4 @@
-import { fmtAge } from '../lib/format.js';
+import { fmtAge } from '../lib/format.ts';
 
 export function Header({ lastEventTs, tickerTick, projectSelector }) {
   // tickerTick forces re-render so the "age" text stays fresh

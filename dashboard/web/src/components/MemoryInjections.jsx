@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { fmtTs } from '../lib/format.js';
-import { usePoll } from '../hooks/usePoll.js';
-import { EmptyState, ErrorBanner } from './common.jsx';
+import { fmtTs } from '../lib/format.ts';
+import { usePoll } from '../hooks/usePoll.ts';
+import { EmptyState, ErrorBanner } from './common.tsx';
 
 const nodeKey = (node) => `${node.scope}:${node.id}`;
 const reasonLabel = (reason) => ({

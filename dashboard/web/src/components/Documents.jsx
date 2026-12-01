@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { EmptyState } from './common.jsx';
+import { EmptyState } from './common.tsx';
 import { buildGroups, filterDocumentGroups } from './documentsTaxonomy.js';
 
 export { buildGroups, filterDocumentGroups };

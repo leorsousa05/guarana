@@ -1,7 +1,7 @@
-import { usePoll } from '../hooks/usePoll.js';
-import { fmtTime } from '../lib/format.js';
-import { Stamp } from './common.jsx';
-import { TICKER_KIND } from './Ticker.jsx';
+import { usePoll } from '../hooks/usePoll.ts';
+import { fmtTime } from '../lib/format.ts';
+import { Stamp } from './common.tsx';
+import { TICKER_KIND } from './Ticker.tsx';
 
 export function EventStream({ sessionID }) {
   const { data } = usePoll(`/api/telemetry/events?session=${encodeURIComponent(sessionID)}`);

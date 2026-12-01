@@ -1,4 +1,4 @@
-import { fmtTs } from '../lib/format.js';
+import { fmtTs } from '../lib/format.ts';
 
 const ACTIVE_STATUSES = new Set(['busy', 'running']);
 const EVENT_LABELS = Object.freeze({

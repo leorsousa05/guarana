@@ -1,0 +1,46 @@
+/*
+ * Tailwind v4 entry. Preflight is intentionally NOT imported: the legacy
+ * style.css relies on the browser defaults it would reset. Tailwind utilities
+ * live in the `utilities` layer, so unlayered rules in style.css still win
+ * while components are being migrated. Remove the legacy import when done.
+ */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Do not scan build output or dependencies for class candidates. */
+@source not "../dist";
+@source not "../node_modules";
+
+/*
+ * Design tokens. Each utility points at the existing CSS variable from
+ * style.css, so light/dark switching via :root[data-theme='dark'] keeps
+ * working without touching any component. Remove the legacy variables only
+ * after style.css is deleted.
+ */
+@theme {
+  --color-paper: var(--paper);
+  --color-canvas: var(--canvas);
+  --color-ink: var(--ink);
+  --color-critical: var(--critical);
+  --color-healthy: var(--healthy);
+  --color-warning: var(--warning);
+  --color-rule: var(--rule);
+  --color-hover: var(--hover);
+  --color-global-accent: var(--global-accent);
+  --color-rail: var(--rail);
+  --color-rail-ink: var(--rail-ink);
+  --color-rail-muted: var(--rail-muted);
+  --color-rail-rule: var(--rail-rule);
+  --color-rail-hover: var(--rail-hover);
+  --color-rail-active: var(--rail-active);
+
+  --font-mono: var(--mono);
+  --font-display: var(--display);
+
+  --animate-ticker-scroll: ticker-scroll 40s linear infinite;
+}
+
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}

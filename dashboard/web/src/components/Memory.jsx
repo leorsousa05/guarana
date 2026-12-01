@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { fmtTs } from '../lib/format.js';
-import { usePoll } from '../hooks/usePoll.js';
-import { useProjectFetch } from '../lib/projectApi.js';
-import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.jsx';
+import { fmtTs } from '../lib/format.ts';
+import { usePoll } from '../hooks/usePoll.ts';
+import { useProjectFetch } from '../lib/projectApi.ts';
+import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.jsx';
 import { MemoryInjections } from './MemoryInjections.jsx';
 import { MemoryPreferences } from './MemoryPreferences.jsx';

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { fmtTs } from '../lib/format.js';
+import { fmtTs } from '../lib/format.ts';
 
 const focusables = (root) => root
   ? [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled)
