@@ -123,11 +123,12 @@ test('Run event dialog retains close, Escape, focus containment, restoration, an
 
 test('Runs has a labelled, contained horizontal ledger with visible focus and a narrow-screen cue', () => {
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  assert.match(css, /\.runs-table-scroll\s*\{[^}]*overflow-x:\s*auto[^}]*overscroll-behavior-inline:\s*contain/s);
-  assert.match(css, /\.runs-table-scroll:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
-  assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.runs-scroll-hint\s*\{[^}]*display:\s*block/s);
-  assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.runs-filter select\s*\{[^}]*\bmin-width:\s*0\s*;/s);
-  assert.match(css, /@media \(max-width: 520px\)[\s\S]*?\.runs-table tbody tr\[tabindex="0"\]\s*\{[^}]*display:\s*grid/s);
-  assert.match(css, /@media \(max-width: 520px\)[\s\S]*?\.runs-table tbody tr\[tabindex="0"\] > td::before\s*\{[^}]*content:\s*attr\(data-label\)/s);
+  const runsSource = readSource('Runs.tsx');
+  assert.match(runsSource, /overflow-x-auto[^"]*\[overscroll-behavior-inline:contain\]/);
+  assert.match(runsSource, /focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-\[color:var\(--guarana\)\]/);
+  assert.match(runsSource, /\[@media\(520px<width<=700px\)\]:block/);
+  assert.match(runsSource, /\[@media\(max-width:700px\)\]:min-w-0/);
+  assert.match(runsSource, /\[@media\(max-width:520px\)\]:\[&_tr\[tabindex\]\]:grid /);
+  assert.match(runsSource, /\[@media\(max-width:520px\)\]:\[&_tr\[tabindex\]>td\]:before:content-\[attr\(data-label\)\]/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });

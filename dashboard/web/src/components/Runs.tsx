@@ -58,19 +58,20 @@ export function Runs({ summary, mergedEvents }: RunsProps) {
   };
 
   return (
-    <section id="runs" className="runs-page" aria-label="Runs">
-      <header className="runs-head">
+    <section id="runs" className="min-w-0" aria-label="Runs">
+      <header className="mt-6 mb-3 flex items-end justify-between gap-[0.75rem_1.5rem] border-b border-ink pb-[0.55rem] [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:items-start [@media(max-width:700px)]:gap-[0.2rem]">
         <div>
-          <p className="runs-kicker">Session register</p>
-          <h2 className="section-title">Runs <span className="runs-count" aria-label={`${summary.runs.length} runs`}>{summary.runs.length}</span></h2>
+          <p className="m-0 mb-[0.15rem] font-display text-[0.66rem] font-medium leading-[normal] tracking-[0.1em] uppercase text-ink opacity-[0.68]">Session register</p>
+          <h2 className="section-title flex! items-baseline! gap-[0.65rem]! m-0! border-0! p-0! text-[1.35rem]! tracking-[0.025em]!">Runs <span className="border-l border-[color:var(--hairline)] pl-[0.65rem] font-mono font-medium text-[0.86rem] leading-[normal] tracking-normal tabular-nums" aria-label={`${summary.runs.length} runs`}>{summary.runs.length}</span></h2>
         </div>
-        <p className="runs-intro" id="runs-row-instructions">Select a session to inspect its event stream.</p>
+        <p className="m-0 max-w-[38ch] text-right text-[0.78rem] opacity-[0.72] [@media(max-width:700px)]:text-left" id="runs-row-instructions">Select a session to inspect its event stream.</p>
       </header>
-      <div className="runs-toolbar">
+      <div className="mb-[0.45rem] flex items-center justify-between gap-[0.6rem_1rem] [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:items-start [@media(max-width:700px)]:gap-[0.35rem]">
         {summary.runs.length > 0 && (
-          <div className="runs-filter">
+          <div className="flex items-center gap-[0.6rem] min-w-0 font-display font-medium text-[0.68rem] leading-[normal] uppercase tracking-[0.08em] [@media(max-width:700px)]:w-full [@media(max-width:700px)]:justify-between">
             <label htmlFor="runs-project-filter">project</label>
             <select
+              className="max-w-[min(24rem,68vw)] min-h-8 border border-ink bg-transparent px-2 py-[0.15rem] font-mono font-normal text-[0.78rem] leading-[normal] normal-case tracking-normal text-ink [@media(max-width:700px)]:flex-[0_1_75%] [@media(max-width:700px)]:max-w-[calc(100vw_-_6rem)] [@media(max-width:700px)]:min-w-0"
               id="runs-project-filter"
               value={project}
               onChange={(e) => {
@@ -87,13 +88,13 @@ export function Runs({ summary, mergedEvents }: RunsProps) {
             </select>
           </div>
         )}
-        <p className="runs-range">showing {visible.length} of {filtered.length}</p>
+        <p className="m-0 flex-none text-ink text-[0.72rem] tabular-nums opacity-[0.68]">showing {visible.length} of {filtered.length}</p>
       </div>
-      <p className="runs-scroll-hint" id="runs-scroll-hint">Each session keeps its complete field record.</p>
-      <div className="runs-table-scroll" role="region" aria-label="Run register rows" aria-describedby="runs-scroll-hint" tabIndex={0}>
-        <table className="ledger runs-table">
-          <caption className="runs-caption">Run sessions with project, status, start, duration, tool-call, token, and error totals.</caption>
-          <thead>
+      <p className="m-0 hidden [@media(520px<width<=700px)]:block [@media(520px<width<=700px)]:mb-[0.3rem] [@media(520px<width<=700px)]:text-ink [@media(520px<width<=700px)]:text-[0.68rem] [@media(520px<width<=700px)]:opacity-[0.68]" id="runs-scroll-hint">Each session keeps its complete field record.</p>
+      <div className="max-w-full overflow-x-auto [overscroll-behavior-inline:contain] [scrollbar-width:thin] border-y border-[color:var(--hairline)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--guarana)] [@media(max-width:520px)]:overflow-x-hidden" role="region" aria-label="Run register rows" aria-describedby="runs-scroll-hint" tabIndex={0}>
+        <table className="ledger min-w-[875px]! m-0! [@media(max-width:520px)]:block [@media(max-width:520px)]:min-w-0!">
+          <caption className="absolute -m-px h-px w-px overflow-hidden whitespace-nowrap border-0 p-0 [clip:rect(0,0,0,0)]">Run sessions with project, status, start, duration, tool-call, token, and error totals.</caption>
+          <thead className="[@media(max-width:520px)]:absolute [@media(max-width:520px)]:-m-px [@media(max-width:520px)]:h-px [@media(max-width:520px)]:w-px [@media(max-width:520px)]:overflow-hidden [@media(max-width:520px)]:whitespace-nowrap [@media(max-width:520px)]:border-0 [@media(max-width:520px)]:p-0 [@media(max-width:520px)]:[clip:rect(0,0,0,0)] [&_th]:pt-[0.55rem]! [&_th]:pb-[0.5rem]! [&_th]:whitespace-nowrap [&_th:nth-child(n+6)]:text-right!">
             <tr>
               <th>session</th>
               <th>project</th>
@@ -105,7 +106,7 @@ export function Runs({ summary, mergedEvents }: RunsProps) {
               <th>errors</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="[&_td:not([colspan])]:pt-[0.58rem]! [&_td:not([colspan])]:pb-[0.58rem]! [&_tr:hover>td]:bg-hover [&_tr:focus-visible>td]:bg-hover [&_tr.selected>td]:bg-hover [&_tr:focus-visible]:outline-none [&_tr:focus-visible>td:first-child]:shadow-[inset_3px_0_0_var(--guarana)] [&_.runs-number]:whitespace-nowrap [&_.runs-number]:min-w-[5.5rem] [&_.runs-number]:font-medium [@media(max-width:520px)]:block [@media(max-width:520px)]:[&_tr[tabindex]]:grid [@media(max-width:520px)]:[&_tr[tabindex]]:grid-cols-[repeat(2,minmax(0,1fr))] [@media(max-width:520px)]:[&_tr[tabindex]]:min-w-0 [@media(max-width:520px)]:[&_tr[tabindex]]:border-b [@media(max-width:520px)]:[&_tr[tabindex]]:border-ink [@media(max-width:520px)]:[&_tr[tabindex]]:py-[0.35rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:grid [@media(max-width:520px)]:[&_tr[tabindex]>td]:grid-cols-[minmax(3.7rem,0.55fr)_minmax(0,1fr)] [@media(max-width:520px)]:[&_tr[tabindex]>td]:items-baseline [@media(max-width:520px)]:[&_tr[tabindex]>td]:gap-[0.15rem_0.35rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:min-w-0 [@media(max-width:520px)]:[&_tr[tabindex]>td]:border-0! [@media(max-width:520px)]:[&_tr[tabindex]>td]:p-[0.22rem_0.3rem]! [@media(max-width:520px)]:[&_tr[tabindex]>td]:text-left [@media(max-width:520px)]:[&_tr[tabindex]>td]:whitespace-normal [@media(max-width:520px)]:[&_tr[tabindex]>td]:[overflow-wrap:anywhere] [@media(max-width:520px)]:[&_tr[tabindex]>td]:text-[0.66rem]! [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:content-[attr(data-label)] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:text-ink [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:font-mono [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:text-[0.55rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:leading-[normal] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:uppercase [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:opacity-[0.62]">
             {visible.map((r) => (
               <tr
                 key={r.sessionID}
@@ -125,37 +126,37 @@ export function Runs({ summary, mergedEvents }: RunsProps) {
                   }
                 }}
               >
-                <td className="runs-session-cell" data-label="session"><code className="runs-session-id">{r.sessionID}</code></td>
-                <td className="runs-project-cell" data-label="project">{projectForRun(r)}</td>
-                <td className="runs-status-cell" data-label="status">
-                  <span className={`runs-status runs-status--${statusOf(r.sessionID).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`}>
+                <td className="min-w-[13rem] [@media(max-width:520px)]:min-w-0 [@media(max-width:520px)]:col-span-full" data-label="session"><code className="inline-block max-w-full text-[0.82rem] font-semibold [overflow-wrap:anywhere] [@media(max-width:520px)]:text-[0.67rem]">{r.sessionID}</code></td>
+                <td className="min-w-[9rem] [overflow-wrap:anywhere] [@media(max-width:520px)]:col-span-full" data-label="project">{projectForRun(r)}</td>
+                <td className="min-w-[7rem]" data-label="status">
+                  <span className={`runs-status--${statusOf(r.sessionID).toLowerCase().replace(/[^a-z0-9-]/g, '-')} [&.runs-status--running_.stamp]:border-[color:var(--leaf)]! [&.runs-status--running_.stamp]:text-[color:var(--leaf)]! [&.runs-status--busy_.stamp]:border-[color:var(--leaf)]! [&.runs-status--busy_.stamp]:text-[color:var(--leaf)]! [&.runs-status--idle_.stamp]:border-[color:var(--leaf)]! [&.runs-status--idle_.stamp]:text-[color:var(--leaf)]!`}>
                     <Stamp word={statusOf(r.sessionID)} />
                   </span>
                 </td>
-                <td className="runs-started" data-label="started">{fmtTs(r.start)}</td>
-                <td data-label="duration">{fmtDur(r.durationMs)}</td>
+                <td className="whitespace-nowrap" data-label="started">{fmtTs(r.start)}</td>
+                <td className="whitespace-nowrap" data-label="duration">{fmtDur(r.durationMs)}</td>
                 <td className="runs-number" data-label="tool calls">{r.toolCalls.toLocaleString()}</td>
                 <td className="runs-number" data-label="tokens">{r.tokens.toLocaleString()}</td>
                 <td className={`runs-number${r.errors > 0 ? ' num--err' : ''}`} data-label="errors">{r.errors.toLocaleString()}</td>
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr>
-                <td className="runs-empty" colSpan={8}>no runs recorded</td>
+              <tr className="[@media(max-width:520px)]:block">
+                <td className="py-4! px-[0.6rem]! text-ink opacity-70 [@media(max-width:520px)]:block" colSpan={8}>no runs recorded</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
       {(hiddenCount > 0 || (expanded && filtered.length > RUNS_PAGE_SIZE)) && (
-        <div className="runs-actions">
+        <div className="mt-[0.55rem] flex flex-wrap gap-2">
           {hiddenCount > 0 && (
-            <button type="button" className="runs-more" onClick={() => setExpanded(true)}>
+            <button type="button" className="border border-ink bg-transparent px-[0.65rem] py-[0.25rem] font-display font-medium text-[0.68rem] leading-[normal] text-ink uppercase tracking-[0.07em] cursor-pointer hover:bg-hover" onClick={() => setExpanded(true)}>
               show all {filtered.length} runs ({hiddenCount} more)
             </button>
           )}
           {expanded && filtered.length > RUNS_PAGE_SIZE && (
-            <button type="button" className="runs-more" onClick={() => setExpanded(false)}>
+            <button type="button" className="border border-ink bg-transparent px-[0.65rem] py-[0.25rem] font-display font-medium text-[0.68rem] leading-[normal] text-ink uppercase tracking-[0.07em] cursor-pointer hover:bg-hover" onClick={() => setExpanded(false)}>
               collapse to latest {RUNS_PAGE_SIZE}
             </button>
           )}
