@@ -68,7 +68,7 @@ test('Add this project sends no browser path or body; remove addresses only the 
 test('project selector exposes accessible names, safe project names, and remove confirmation copy', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { ProjectSelector } = await vite.ssrLoadModule('/src/components/ProjectSelector.jsx');
+  const { ProjectSelector } = await vite.ssrLoadModule('/src/components/ProjectSelector.tsx');
   const html = renderToStaticMarkup(React.createElement(ProjectSelector, {
     projects: projects.projects,
     selectedProjectId: projectB,

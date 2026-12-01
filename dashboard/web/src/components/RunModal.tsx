@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { EventStream } from './EventStream.jsx';
+import { EventStream } from './EventStream.tsx';
 
 const modalFocusables = (root) =>
   root

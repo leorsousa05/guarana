@@ -6,7 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { after, before, test } from 'node:test';
-import { handleMemoryBubbleKeyDown, layoutMemoryBubbles } from '../lib/memoryBubbleLayout.js';
+import { handleMemoryBubbleKeyDown, layoutMemoryBubbles } from '../lib/memoryBubbleLayout.ts';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let vite;

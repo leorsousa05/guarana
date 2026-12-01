@@ -1,16 +1,50 @@
 import { useState } from 'react';
 import { fmtTs } from '../lib/format.ts';
-import { usePoll } from '../hooks/usePoll.ts';
+import { usePoll, type PollState } from '../hooks/usePoll.ts';
 import { EmptyState, ErrorBanner } from './common.tsx';
 
-const nodeKey = (node) => `${node.scope}:${node.id}`;
-const reasonLabel = (reason) => ({
+interface InjectedMemory {
+  scope: string;
+  id: string;
+  type: string;
+  intent?: string;
+  summary?: string;
+  available?: boolean;
+}
+
+interface InjectedEdge {
+  scope?: string;
+  from: string;
+  to: string;
+  rel: string;
+}
+
+interface Injection {
+  id: string;
+  sessionID?: string;
+  ts?: string | number | null;
+  reason?: string;
+  memories: InjectedMemory[];
+  edges?: InjectedEdge[];
+}
+
+interface InjectionHistoryResponse {
+  injections?: Injection[];
+  error?: string;
+}
+
+type NodeRef = Pick<InjectedMemory, 'scope' | 'id'>;
+
+const REASON_LABELS: Record<string, string> = {
   'session-start': 'session start',
   compacted: 'after context compacted',
   'new-memories': 'new memories became relevant',
-}[reason] || 'memory context');
+};
 
-const RELATION_PHRASES = {
+const nodeKey = (node: Partial<NodeRef>) => `${node.scope}:${node.id}`;
+const reasonLabel = (reason: string) => REASON_LABELS[reason] || 'memory context';
+
+const RELATION_PHRASES: Record<string, string> = {
   'caused-by': 'was caused by',
   'depends-on': 'depends on',
   supersedes: 'supersedes',
@@ -19,12 +53,12 @@ const RELATION_PHRASES = {
   'relates-to': 'is related to',
 };
 
-export function filterInjectionsForSession(injections, sessionID) {
+export function filterInjectionsForSession(injections: Injection[] | undefined, sessionID?: string): Injection[] {
   return (injections || []).filter((entry) => !sessionID || entry.sessionID === sessionID);
 }
 
-export function filterInjectionsForScope(injections, scope) {
-  if (!['project', 'global'].includes(scope)) return injections || [];
+export function filterInjectionsForScope(injections: Injection[] | undefined, scope?: string): Injection[] {
+  if (!scope || !['project', 'global'].includes(scope)) return injections || [];
   return (injections || []).flatMap((entry) => {
     const memories = (entry.memories || []).filter((node) =>
       node.scope === scope && (scope !== 'global' || node.type === 'preference')
@@ -36,7 +70,7 @@ export function filterInjectionsForScope(injections, scope) {
   });
 }
 
-export function injectedRelationshipText(edge, memories) {
+export function injectedRelationshipText(edge: InjectedEdge, memories: InjectedMemory[] | undefined) {
   const byKey = new Map((memories || []).map((node) => [nodeKey(node), node]));
   const scope = edge.scope || 'project';
   const from = byKey.get(`${scope}:${edge.from}`);
@@ -47,19 +81,23 @@ export function injectedRelationshipText(edge, memories) {
   return { fromText, phrase, toText };
 }
 
-export function MemoryInjections({ sessionID, scope, historical = false } = {}) {
+export function MemoryInjections({ sessionID, scope, historical = false }: {
+  sessionID?: string;
+  scope?: string;
+  historical?: boolean;
+} = {}) {
   const params = new URLSearchParams({ limit: String(sessionID ? 100 : 40) });
   if (scope) params.set('scope', scope);
-  const history = usePoll(`/api/memory/injections?${params.toString()}`, 5000);
-  const [selectedEventId, setSelectedEventId] = useState(null);
-  const [selectedNodeKey, setSelectedNodeKey] = useState(null);
+  const history: PollState<InjectionHistoryResponse> = usePoll(`/api/memory/injections?${params.toString()}`, 5000);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedNodeKey, setSelectedNodeKey] = useState<string | null>(null);
   const injections = filterInjectionsForScope(filterInjectionsForSession(history.data?.injections, sessionID), scope);
   const injection = injections.find((entry) => entry.id === selectedEventId) || injections[0] || null;
   const selectedNode = injection?.memories.find((node) => nodeKey(node) === selectedNodeKey)
     || injection?.memories[0]
     || null;
 
-  const selectInjection = (entry) => {
+  const selectInjection = (entry: Injection) => {
     setSelectedEventId(entry.id);
     setSelectedNodeKey(entry.memories[0] ? nodeKey(entry.memories[0]) : null);
   };
@@ -141,11 +179,11 @@ export function MemoryInjections({ sessionID, scope, historical = false } = {}) 
             })}
           </ol>
 
-          {injection.edges?.length > 0 && (
+          {(injection.edges?.length ?? 0) > 0 && (
             <section className="memory-injected-links" aria-label="Typed relationships between injected memories">
               <h4>Related records</h4>
               <ul>
-                {injection.edges.map((edge, index) => {
+                {injection.edges?.map((edge, index) => {
                     const { fromText, phrase, toText } = injectedRelationshipText(edge, memories);
                     return (
                       <li key={`${edge.scope}:${edge.from}:${edge.to}:${edge.rel}:${index}`} aria-label={`${fromText} ${phrase} ${toText}; relation type ${edge.rel}`}>

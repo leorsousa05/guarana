@@ -18,7 +18,7 @@ test('inherited Global recall mode renders locally and saves unchanged Project s
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());
-  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
     url: 'http://localhost/',
   });
@@ -116,7 +116,7 @@ test('recall mode controls interact without disclosure side effects and save onl
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());
-  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
     url: 'http://localhost/',
   });

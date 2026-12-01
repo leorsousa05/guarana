@@ -292,7 +292,7 @@ test('Specs tabs keep reciprocal tab-panel IDs and support arrow, Home, and End 
 test('Documents excludes state, retains unknown directories, searches titles/paths, and opens the selected file', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Documents, buildGroups, filterDocumentGroups } = await vite.ssrLoadModule('/src/components/Documents.jsx');
+  const { Documents, buildGroups, filterDocumentGroups } = await vite.ssrLoadModule('/src/components/Documents.tsx');
   const { flattenDocumentPaths } = await vite.ssrLoadModule('/src/components/Specs.jsx');
   const tree = [
     'state/project-state.md', 'state/known-issues.md',
@@ -353,7 +353,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   assert.match(specsSource, /onOpenFile=\{openDoc\}/);
   assert.match(specsSource, /focusDocumentsAfterClose\.current = true/);
   assert.match(specsSource, /getElementById\('spec-tab-documents'\)\?\.focus\(\)/);
-  assert.match(readSource('Documents.jsx'), /onClick=\{\(\) => onOpen\(path\)\}/);
+  assert.match(readSource('Documents.tsx'), /onClick=\{\(\) => onOpen\(path\)\}/);
 
   const { Markdown, MdLink, isSpecPath } = await vite.ssrLoadModule('/src/lib/markdown.tsx');
   assert.match(render(React.createElement(MdLink, {
@@ -363,7 +363,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
     text: '[Related record](decisions/ADR-003-first.md)', onOpenFile() {}, canOpen: isSpecPath,
   })), /data-specfile="decisions\/ADR-003-first\.md"/);
 
-  const modalSource = readSource('SpecsMarkdownModal.jsx');
+  const modalSource = readSource('SpecsMarkdownModal.tsx');
   assert.match(modalSource, /event\.key === 'Escape'/);
   assert.match(modalSource, /onClick=\{handleClose\}/);
   assert.match(modalSource, /event\.stopPropagation\(\)/);
@@ -377,8 +377,8 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
 test('Specs modal local-link focus recovery keeps the original opener without remounting', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { SpecsMarkdownModal, scheduleFocusRestore } = await vite.ssrLoadModule('/src/components/SpecsMarkdownModal.jsx');
-  const source = readSource('SpecsMarkdownModal.jsx');
+  const { SpecsMarkdownModal, scheduleFocusRestore } = await vite.ssrLoadModule('/src/components/SpecsMarkdownModal.tsx');
+  const source = readSource('SpecsMarkdownModal.tsx');
   const specsSource = readSource('Specs.jsx');
   const markdownSource = fs.readFileSync(path.join(webRoot, 'src/lib/markdown.tsx'), 'utf8');
   const html = render(React.createElement(SpecsMarkdownModal, {

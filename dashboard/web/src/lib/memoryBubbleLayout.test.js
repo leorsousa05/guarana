@@ -9,7 +9,7 @@ import {
   panMemoryCamera,
   qualifyMemoryGraph,
   zoomMemoryCamera,
-} from './memoryBubbleLayout.js';
+} from './memoryBubbleLayout.ts';
 
 function graphFixture() {
   const nodes = [

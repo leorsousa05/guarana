@@ -1,16 +1,33 @@
-const fallbackTitle = (rel) => rel.split('/').pop().replace(/\.md$/i, '');
+export interface DocumentGroup {
+  key: string;
+  label: string;
+  items: string[];
+  children: DocumentGroup[];
+}
 
-const adrNum = (rel) => {
+export interface CountedDocumentGroup extends DocumentGroup {
+  children: CountedDocumentGroup[];
+  count: number;
+}
+
+interface DatedFilename {
+  month: string;
+  date: string;
+}
+
+const fallbackTitle = (rel: string): string => (rel.split('/').pop() ?? '').replace(/\.md$/i, '');
+
+const adrNum = (rel: string): number => {
   const match = String(rel).match(/ADR-(\d+)/i);
   return match ? parseInt(match[1], 10) : Infinity;
 };
 
-const folderLabel = (folder) => folder
+const folderLabel = (folder: string): string => folder
   .replace(/[-_]+/g, ' ')
   .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const datedFilename = (rel) => {
-  const filename = rel.split('/').pop();
+const datedFilename = (rel: string): DatedFilename | null => {
+  const filename = rel.split('/').pop() ?? '';
   const match = filename.match(/^(\d{4})-(\d{2})-(\d{2})(?=-|\.md$)/i);
   if (!match) return null;
   const [, year, month, day] = match;
@@ -20,23 +37,23 @@ const datedFilename = (rel) => {
   return { month: `${year}-${month}`, date: `${year}-${month}-${day}` };
 };
 
-const monthLabel = (month) => {
+const monthLabel = (month: string): string => {
   const [year, monthNumber] = month.split('-').map(Number);
   return `${new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, monthNumber - 1, 1)))} ${year}`;
 };
 
-const createGroup = (key, label, items = [], children = []) => ({ key, label, items, children });
+const createGroup = (key: string, label: string, items: string[] = [], children: DocumentGroup[] = []): DocumentGroup => ({ key, label, items, children });
 
-const countDocuments = (groups) => groups.reduce((count, group) => (
+const countDocuments = (groups: readonly DocumentGroup[]): number => groups.reduce((count, group) => (
   count + group.items.length + countDocuments(group.children)
 ), 0);
 
-const countGroup = (group) => {
+const countGroup = (group: DocumentGroup): CountedDocumentGroup => {
   const children = group.children.map(countGroup);
   return { ...group, children, count: group.items.length + countDocuments(children) };
 };
 
-const addToFolderTree = (root, segments, path) => {
+const addToFolderTree = (root: DocumentGroup, segments: string[], path: string): void => {
   let current = root;
   for (const segment of segments) {
     let child = current.children.find((group) => group.key === `${current.key}/${segment}`);
@@ -49,9 +66,10 @@ const addToFolderTree = (root, segments, path) => {
   current.items.push(path);
 };
 
-export function buildGroups(tree) {
-  const candidates = [...new Set((tree || []).filter((path) => (
-    typeof path === 'string' && /\.md$/i.test(path) && !/^state\//.test(path)
+export function buildGroups(tree: readonly unknown[] | null | undefined): CountedDocumentGroup[] {
+  const strings = (tree || []).filter((path): path is string => typeof path === 'string');
+  const candidates = [...new Set(strings.filter((path) => (
+    /\.md$/i.test(path) && !/^state\//.test(path)
   )))];
   const hasArchivedArtifacts = candidates.some((path) => (
     /^archive\//i.test(path) && path.toLowerCase() !== 'archive/readme.md'
@@ -59,7 +77,7 @@ export function buildGroups(tree) {
   const list = candidates.filter((path) => (
     hasArchivedArtifacts || path.toLowerCase() !== 'archive/readme.md'
   ));
-  const groups = [];
+  const groups: DocumentGroup[] = [];
 
   const decisionPaths = list.filter((path) => /^decisions\//.test(path));
   decisionPaths.sort((a, b) => {
@@ -72,8 +90,8 @@ export function buildGroups(tree) {
   if (decisionPaths.length) groups.push(createGroup('decisions', 'Decisions', decisionPaths));
 
   const changePaths = list.filter((path) => /^changes\//.test(path));
-  const changesByMonth = new Map();
-  const otherChanges = [];
+  const changesByMonth = new Map<string, { path: string; date: string }[]>();
+  const otherChanges: string[] = [];
   for (const path of changePaths) {
     const dated = datedFilename(path);
     if (!dated) {
@@ -101,7 +119,7 @@ export function buildGroups(tree) {
       const folders = path.slice('features/'.length).split('/').slice(0, -1);
       addToFolderTree(features, folders.length ? folders : ['General / Overview'], path);
     }
-    const sortTree = (node) => {
+    const sortTree = (node: DocumentGroup): void => {
       node.items.sort();
       node.children.sort((a, b) => a.label.localeCompare(b.label));
       node.children.forEach(sortTree);
@@ -125,7 +143,7 @@ export function buildGroups(tree) {
     for (const path of otherPaths) {
       addToFolderTree(other, path.split('/').slice(0, -1), path);
     }
-    const sortTree = (node) => {
+    const sortTree = (node: DocumentGroup): void => {
       node.items.sort();
       node.children.sort((a, b) => a.label.localeCompare(b.label));
       node.children.forEach(sortTree);
@@ -137,17 +155,21 @@ export function buildGroups(tree) {
   return groups.map(countGroup);
 }
 
-function flattenGroups(groups) {
+function flattenGroups(groups: readonly DocumentGroup[]): string[] {
   return groups.flatMap((group) => [
     ...group.items,
     ...flattenGroups(group.children || []),
   ]);
 }
 
-export function filterDocumentGroups(groups, titles, query) {
+export function filterDocumentGroups(
+  groups: CountedDocumentGroup[],
+  titles: Readonly<Record<string, string | undefined>>,
+  query?: string | null,
+): CountedDocumentGroup[] {
   const needle = String(query || '').trim().toLocaleLowerCase();
   if (!needle) return groups;
-  const filter = (group) => {
+  const filter = (group: CountedDocumentGroup): CountedDocumentGroup => {
     const items = group.items.filter((path) => (
       `${titles[path] || fallbackTitle(path)} ${path}`.toLocaleLowerCase().includes(needle)
     ));

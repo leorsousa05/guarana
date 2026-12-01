@@ -19,7 +19,7 @@ before(async () => {
     appType: 'custom',
     optimizeDeps: { noDiscovery: true, include: [] },
   });
-  ({ OperationPulse, projectOperationPulse } = await vite.ssrLoadModule('/src/components/OperationPulse.jsx'));
+  ({ OperationPulse, projectOperationPulse } = await vite.ssrLoadModule('/src/components/OperationPulse.tsx'));
 });
 
 after(async () => vite?.close());

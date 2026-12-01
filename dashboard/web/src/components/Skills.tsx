@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { usePoll } from '../hooks/usePoll.ts';
 import { useProjectFetch } from '../lib/projectApi.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
-import { SpecsMarkdownModal } from './SpecsMarkdownModal.jsx';
+import { SpecsMarkdownModal } from './SpecsMarkdownModal.tsx';
 
 type SkillScope = 'global' | 'project';
 

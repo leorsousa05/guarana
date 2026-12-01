@@ -4,8 +4,8 @@ import { usePoll } from '../hooks/usePoll.ts';
 import { useProjectFetch } from '../lib/projectApi.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.jsx';
-import { MemoryInjections } from './MemoryInjections.jsx';
-import { MemoryPreferences } from './MemoryPreferences.jsx';
+import { MemoryInjections } from './MemoryInjections.tsx';
+import { MemoryPreferences } from './MemoryPreferences.tsx';
 
 const TYPE_LABEL = { decision: 'decision', bug: 'bug', solution: 'solution', refactor: 'refactor', preference: 'preference', supernode: 'supernode', atom: 'atom' };
 const RECALL_TRIGGERS = new Set(['taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition', 'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction']);

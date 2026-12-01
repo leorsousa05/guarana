@@ -2,10 +2,45 @@ import { useEffect, useState } from 'react';
 import { EmptyState } from './common.tsx';
 import { fmtTs } from '../lib/format.ts';
 
-const STATE_ORDER = ['idle', 'planning', 'building', 'coding', 'verifying', 'debugging', 'completed'];
+type WorkflowState = 'idle' | 'planning' | 'building' | 'coding' | 'verifying' | 'debugging' | 'completed';
+
+type WorkflowHistoryEntry = {
+  ts?: number | string;
+  event: string;
+  from: string;
+  to: string;
+  note?: string;
+};
+
+type ParallelTask = {
+  id: string;
+  mode: string;
+  status: string;
+  dependsOn: string[];
+};
+
+type ParallelRun = {
+  status: string;
+  updatedAt?: number;
+  tasks: ParallelTask[];
+};
+
+type WorkflowData = {
+  state?: WorkflowState;
+  engine?: string;
+  activeTask?: string;
+  skill?: string;
+  goal?: string;
+  condition?: string;
+  updatedAt?: number | string;
+  history?: WorkflowHistoryEntry[];
+  parallelRun?: ParallelRun | null;
+};
+
+const STATE_ORDER: WorkflowState[] = ['idle', 'planning', 'building', 'coding', 'verifying', 'debugging', 'completed'];
 
 // State machine for the workflow visualizer (mirrors orchestrator/state.js).
-const TRANSITIONS = {
+const TRANSITIONS: Partial<Record<WorkflowState, string>> = {
   planning: 'plan_complete',
   building: 'run_start',
   coding: 'code_complete',
@@ -13,7 +48,7 @@ const TRANSITIONS = {
   debugging: 'debug_complete',
 };
 
-const STATE_LABEL = {
+const STATE_LABEL: Record<WorkflowState, string> = {
   idle: 'Idle',
   planning: 'Planning',
   building: 'Building',
@@ -23,18 +58,18 @@ const STATE_LABEL = {
   completed: 'Completed',
 };
 
-function activeIndex(state) {
+function activeIndex(state: WorkflowState) {
   const i = STATE_ORDER.indexOf(state);
   return i === -1 ? 0 : i;
 }
 
-function EdgeArrow({ state }) {
+function EdgeArrow({ state }: { state: WorkflowState }) {
   const ev = TRANSITIONS[state];
   if (!ev) return null;
   return <span className="wf-edge"><span aria-hidden="true">→</span> {ev}</span>;
 }
 
-function WorkflowText({ text, className }) {
+function WorkflowText({ text, className }: { text?: string; className?: string }) {
   if (!text) return '—';
   return <details className="wf-text-disclosure">
     <summary className={className}>{text}</summary>
@@ -42,12 +77,13 @@ function WorkflowText({ text, className }) {
   </details>;
 }
 
-function ParallelSubtasks({ parallelRun }) {
+function ParallelSubtasks({ parallelRun }: { parallelRun: ParallelRun | null }) {
   const unavailable = parallelRun?.status === 'unavailable'
     || (parallelRun !== null && parallelRun !== undefined
       && (!Array.isArray(parallelRun.tasks) || typeof parallelRun.status !== 'string'));
-  const updated = Number.isSafeInteger(parallelRun?.updatedAt)
-    ? new Date(parallelRun.updatedAt)
+  const updatedAt = parallelRun?.updatedAt;
+  const updated = typeof updatedAt === 'number' && Number.isSafeInteger(updatedAt)
+    ? new Date(updatedAt)
     : null;
   const updatedDateTime = updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null;
 
@@ -109,7 +145,7 @@ function ParallelSubtasks({ parallelRun }) {
   );
 }
 
-export function Workflow({ data }) {
+export function Workflow({ data }: { data?: WorkflowData }) {
   const state = data?.state || 'idle';
   const idx = activeIndex(state);
   const [selectedPhase, setSelectedPhase] = useState(state);

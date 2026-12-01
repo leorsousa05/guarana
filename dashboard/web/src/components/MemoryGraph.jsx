@@ -11,7 +11,7 @@ import {
   panMemoryCamera,
   qualifyMemoryGraph,
   zoomMemoryCamera,
-} from '../lib/memoryBubbleLayout.js';
+} from '../lib/memoryBubbleLayout.ts';
 
 const TYPE_CLASS = (t) => `mem-type mem-type--${t}`;
 const NODE_TYPES = ['decision', 'bug', 'solution', 'refactor', 'preference', 'supernode', 'atom'];

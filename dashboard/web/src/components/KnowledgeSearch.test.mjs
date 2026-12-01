@@ -19,7 +19,7 @@ async function loadKnowledge(t) {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());
-  return vite.ssrLoadModule('/src/components/KnowledgeSearch.jsx');
+  return vite.ssrLoadModule('/src/components/KnowledgeSearch.tsx');
 }
 
 function jsonResponse(data, status = 200) {
@@ -138,7 +138,7 @@ test('Knowledge source errors and empty states stay independent from successful 
   assert.match(html, /useful project record/);
   assert.match(html, /No Specs · Documents results match “useful”/);
 
-  const source = fs.readFileSync(path.join(webRoot, 'src/components/KnowledgeSearch.jsx'), 'utf8');
+  const source = fs.readFileSync(path.join(webRoot, 'src/components/KnowledgeSearch.tsx'), 'utf8');
   assert.match(source, /const projectFetch = useProjectFetch\(\)/);
   assert.doesNotMatch(source, /usePoll|setInterval/);
   assert.doesNotMatch(source, /method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i);

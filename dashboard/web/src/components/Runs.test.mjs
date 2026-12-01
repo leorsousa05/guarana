@@ -94,9 +94,9 @@ test('Runs starts at 25 rows, expands/collapses against the filtered set, and re
 test('Run event dialog retains close, Escape, focus containment, restoration, and contained scroll semantics', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { RunModal } = await vite.ssrLoadModule('/src/components/RunModal.jsx');
+  const { RunModal } = await vite.ssrLoadModule('/src/components/RunModal.tsx');
   const html = render(React.createElement(RunModal, { sessionID: 'run-alpha', onClose() {}, trigger: null }));
-  const modalSource = readSource('RunModal.jsx');
+  const modalSource = readSource('RunModal.tsx');
   const runsSource = readSource('Runs.tsx');
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
 

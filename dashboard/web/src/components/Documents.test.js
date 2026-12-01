@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGroups, filterDocumentGroups } from './documentsTaxonomy.js';
+import { buildGroups, filterDocumentGroups } from './documentsTaxonomy.ts';
 
 const placeholderArchiveTree = [
   'README.md',

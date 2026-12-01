@@ -18,7 +18,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { usePoll } from '../hooks/usePoll.ts';
-import { AgentMemoryDetailsModal } from './AgentMemoryDetailsModal.jsx';
+import { AgentMemoryDetailsModal } from './AgentMemoryDetailsModal.tsx';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const timestamp = (value) => Number.isFinite(value) ? new Date(value).toLocaleString() : 'Unavailable';

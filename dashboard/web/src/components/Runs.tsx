@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { fmtTs, fmtDur, type Timestamp } from '../lib/format.ts';
 import { Stamp } from './common.tsx';
-import { RunModal } from './RunModal.jsx';
+import { RunModal } from './RunModal.tsx';
 import { lastSessionStatus, type SessionEvent } from './NowPanel.tsx';
 
 interface RunRecord {

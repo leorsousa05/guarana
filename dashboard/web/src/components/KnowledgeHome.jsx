@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useProjectFetch } from '../lib/projectApi.ts';
-import { loadMemoryPreferences } from './MemoryPreferences.jsx';
-import { KnowledgeSearch } from './KnowledgeSearch.jsx';
+import { loadMemoryPreferences } from './MemoryPreferences.tsx';
+import { KnowledgeSearch } from './KnowledgeSearch.tsx';
 
 const PROJECT_SOURCE_LOADERS = {
   tracker: (projectFetch) => projectJson(projectFetch, '/api/specs/tracker', (data) => Array.isArray(data?.rows)),

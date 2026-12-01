@@ -14,7 +14,7 @@ test('Activity presents a live execution workbench with compact supporting signa
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
   const { Activity, activitySessionIDs, buildSessionTree, latestAdvisorForRoot, rootSessionFrom } = await vite.ssrLoadModule('/src/components/Activity.jsx');
-  const { filterInjectionsForSession } = await vite.ssrLoadModule('/src/components/MemoryInjections.jsx');
+  const { filterInjectionsForSession } = await vite.ssrLoadModule('/src/components/MemoryInjections.tsx');
   const summary = { runs: [
     { sessionID: 'advisor-child', parentSessionID: 'root-1', start: 200, status: 'busy', toolCalls: 1, tokens: 2, errors: 0 },
     { sessionID: 'old-child', parentSessionID: 'root-1', start: 150, end: 175, status: 'completed', statusTs: 175, toolCalls: 1, tokens: 2, errors: 0 },
@@ -146,8 +146,8 @@ test('Activity keeps completed children out of the default page and exposes a co
 test('completed-subagent history is an accessible, bounded modal with selection and focus handling', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { CompletedSubagentsModal } = await vite.ssrLoadModule('/src/components/CompletedSubagentsModal.jsx');
-  const modalSource = fs.readFileSync(path.join(webRoot, 'src/components/CompletedSubagentsModal.jsx'), 'utf8');
+  const { CompletedSubagentsModal } = await vite.ssrLoadModule('/src/components/CompletedSubagentsModal.tsx');
+  const modalSource = fs.readFileSync(path.join(webRoot, 'src/components/CompletedSubagentsModal.tsx'), 'utf8');
   const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.jsx'), 'utf8');
   const rows = Array.from({ length: 22 }, (_, index) => ({
     sessionID: `completed-sub-${index}`,
@@ -183,7 +183,7 @@ test('completed-subagent history is an accessible, bounded modal with selection 
   assert.match(activitySource, /onSelectSession=\{setSelectedSessionID\}/);
   assert.match(modalSource, /onSelectSession\(row\.sessionID\);\s*close\(\);/);
   assert.match(modalSource, /\.slice\(0, 20\)/);
-  assert.match(modalSource, /useFocusLayoutEffect\(\(\) => \{\s*\(boxRef\.current\?\.querySelector\('\.modal-close'\) \|\| boxRef\.current\)\?\.focus\(\);/);
+  assert.match(modalSource, /useFocusLayoutEffect\(\(\) => \{\s*\(boxRef\.current\?\.querySelector(?:<HTMLElement>)?\('\.modal-close'\) \|\| boxRef\.current\)\?\.focus\(\);/);
   assert.match(modalSource, /event\.key === 'Escape'/);
   assert.match(modalSource, /event\.key !== 'Tab'/);
   assert.match(modalSource, /event\.shiftKey/);
@@ -507,7 +507,7 @@ test('Activity omits workflow task payload while retaining Advisor reason metada
 test('Advisor history modal exposes safe metadata and retains Escape/focus behavior', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { AdvisorHistoryModal } = await vite.ssrLoadModule('/src/components/AdvisorHistoryModal.jsx');
+  const { AdvisorHistoryModal } = await vite.ssrLoadModule('/src/components/AdvisorHistoryModal.tsx');
   const html = render(React.createElement(AdvisorHistoryModal, {
     state: { data: { history: [
       { ts: 100, status: 'completed', callID: 'call-1', parentSessionID: 'root', childSessionID: 'child', providerID: 'openai', modelID: 'gpt', variant: 'high', reason: 'Compare failed retry options', prompt: 'PRIVATE_PROMPT', output: 'PRIVATE_OUTPUT', error: 'PRIVATE_TOOL_ERROR', credential: 'PRIVATE_CREDENTIAL' },
@@ -531,7 +531,7 @@ test('Advisor history modal exposes safe metadata and retains Escape/focus behav
   assert.match(failed, /role="alert">Unable to load Advisor history/);
   assert.doesNotMatch(failed, /PRIVATE_MODAL_ERROR/);
 
-  const source = fs.readFileSync(path.join(webRoot, 'src/components/AdvisorHistoryModal.jsx'), 'utf8');
+  const source = fs.readFileSync(path.join(webRoot, 'src/components/AdvisorHistoryModal.tsx'), 'utf8');
   assert.match(source, /event\.key === 'Escape'/);
   assert.match(source, /event\.shiftKey/);
   assert.match(source, /previous\?\.focus\?\./);

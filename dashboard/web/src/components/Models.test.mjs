@@ -12,7 +12,7 @@ const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.
 test('Models provides searchable role comboboxes, model variants, manual fallback, and ledger hierarchy', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { ModelsForm, applyCatalogSelection, applyProviderSelection, filterCatalogModels, filterCatalogProviders, comboboxKeyAction, settingsPayload, effectiveFieldValue, fieldSource, providerModelMismatch, hasProviderModelMismatch, handleModelsSubmit, updateCatalogSearch, commitProviderSearchSelection, commitCatalogModelSelection, commitManualModelId, advisorCanEnable, loadConfiguredProjectVariants, fetchVariantSuggestions, createVariantLoader, catalogStateFromResponse } = await vite.ssrLoadModule('/src/components/Models.jsx');
+  const { ModelsForm, applyCatalogSelection, applyProviderSelection, filterCatalogModels, filterCatalogProviders, comboboxKeyAction, settingsPayload, effectiveFieldValue, fieldSource, providerModelMismatch, hasProviderModelMismatch, handleModelsSubmit, updateCatalogSearch, commitProviderSearchSelection, commitCatalogModelSelection, commitManualModelId, advisorCanEnable, loadConfiguredProjectVariants, fetchVariantSuggestions, createVariantLoader, catalogStateFromResponse } = await vite.ssrLoadModule('/src/components/Models.tsx');
   const catalog = { status: 'ready', models: [
     { provider: { id: 'anthropic', name: 'Anthropic' }, model: { id: 'claude-opus-4', name: 'Claude Opus 4' } },
     { provider: { id: 'openrouter', name: 'OpenRouter' }, model: { id: '~anthropic/claude-fable-latest', name: 'Claude Fable' } },
@@ -38,7 +38,7 @@ test('Models provides searchable role comboboxes, model variants, manual fallbac
   assert.match(html, /A read-only second opinion/);
   assert.match(html, /class="models-source models-source--project"><code>anthropic<\/code><span class="models-source-label">Project<\/span>/);
   assert.doesNotMatch(html, /runtime proof|Last observed completed execution|Runtime:/i);
-  const modelSource = fs.readFileSync(path.join(webRoot, 'src/components/Models.jsx'), 'utf8');
+  const modelSource = fs.readFileSync(path.join(webRoot, 'src/components/Models.tsx'), 'utf8');
   assert.doesNotMatch(modelSource, /\/api\/models\/runtime|runtimeState|RuntimeDetails/);
   for (const role of ['primary', 'advisor']) {
     assert.match(html, new RegExp(`id="model-${role}-provider-search"[^>]*role="combobox"`));
@@ -107,7 +107,7 @@ test('Models provides searchable role comboboxes, model variants, manual fallbac
   assert.deepEqual(comboboxKeyAction('ArrowUp', -1, 3), { activeIndex: 2 });
   assert.deepEqual(comboboxKeyAction('Enter', 1, 3), { select: 1 });
   assert.deepEqual(comboboxKeyAction('Escape', 1, 3), { close: true });
-  const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/Models.jsx'), 'utf8');
+  const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/Models.tsx'), 'utf8');
   assert.match(html, /Use this ID/);
   assert.match(html, /<code>anthropic<\/code><span class="models-source-label">Project<\/span>/);
   assert.match(html, /<code>claude-opus-4<\/code><span class="models-source-label">Project<\/span>/);
@@ -351,7 +351,7 @@ test('Models provides searchable role comboboxes, model variants, manual fallbac
 test('retrying model discovery clears the error and increments its request generation', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { retryModelCatalog } = await vite.ssrLoadModule('/src/components/Models.jsx');
+  const { retryModelCatalog } = await vite.ssrLoadModule('/src/components/Models.tsx');
   let catalog;
   let generation;
 

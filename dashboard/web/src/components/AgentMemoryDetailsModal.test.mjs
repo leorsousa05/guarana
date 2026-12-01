@@ -9,7 +9,7 @@ let vite;
 let AgentMemoryDetailsModal;
 before(async () => {
   vite = await createServer({ root: new URL('../..', import.meta.url).pathname, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
-  ({ AgentMemoryDetailsModal } = await vite.ssrLoadModule('/src/components/AgentMemoryDetailsModal.jsx'));
+  ({ AgentMemoryDetailsModal } = await vite.ssrLoadModule('/src/components/AgentMemoryDetailsModal.tsx'));
 });
 after(async () => vite?.close());
 
@@ -22,7 +22,7 @@ test('selection details are an accessible, privacy-bounded dialog with keyboard 
   assert.match(html, /aria-label="Close details"/);
   assert.match(html, /Observed status/);
   assert.doesNotMatch(html, /private-id/);
-  const source = await readFile(new URL('./AgentMemoryDetailsModal.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemoryDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(source, /event\.key === 'Escape'/);
   assert.match(source, /event\.shiftKey/);
   assert.match(source, /openerRef\.current\?\.focus\(\)/);

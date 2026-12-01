@@ -1,24 +1,44 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 
-const focusables = (root) => root
-  ? [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled)
+export interface CompletedSubagentRow {
+  sessionID: string;
+  agent: string;
+  status: string;
+  activity: string;
+  started: string;
+  elapsed: string;
+  terminalTime: string;
+  selected?: boolean;
+}
+
+export interface CompletedSubagentsModalProps {
+  rows: CompletedSubagentRow[] | null | undefined;
+  totalCount: number;
+  triggerRef?: RefObject<HTMLElement | null>;
+  onSelectSession: (sessionID: string) => void;
+  onClose: () => void;
+}
+
+const focusables = (root: HTMLElement | null): HTMLElement[] => root
+  ? [...root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !('disabled' in el && el.disabled))
   : [];
 
 const useFocusLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-function restoreFocus(trigger) {
+function restoreFocus(trigger: HTMLElement | null | undefined) {
   if (!trigger) return;
   requestAnimationFrame(() => {
     if (trigger.isConnected) trigger.focus();
   });
 }
 
-export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelectSession, onClose }) {
-  const boxRef = useRef(null);
+export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelectSession, onClose }: CompletedSubagentsModalProps) {
+  const boxRef = useRef<HTMLElement>(null);
   const recentRows = (Array.isArray(rows) ? rows : []).slice(0, 20);
 
   useFocusLayoutEffect(() => {
-    (boxRef.current?.querySelector('.modal-close') || boxRef.current)?.focus();
+    (boxRef.current?.querySelector<HTMLElement>('.modal-close') || boxRef.current)?.focus();
   }, []);
 
   const close = () => {
@@ -27,7 +47,7 @@ export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelect
     restoreFocus(trigger);
   };
 
-  const onKeyDown = (event) => {
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       close();

@@ -1,21 +1,38 @@
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from './common.tsx';
-import { buildGroups, filterDocumentGroups } from './documentsTaxonomy.js';
+import { buildGroups, filterDocumentGroups } from './documentsTaxonomy.ts';
 
 export { buildGroups, filterDocumentGroups };
 
-const fallbackTitle = (rel) => rel.split('/').pop().replace(/\.md$/i, '');
-const countDocuments = (groups) => groups.reduce((count, group) => count + group.count, 0);
+interface DocumentGroup {
+  key: string;
+  label: string;
+  count: number;
+  items: string[];
+  children: DocumentGroup[];
+}
 
-const containsPath = (group, path) => group.items.includes(path)
+type DocumentTitles = Record<string, string>;
+
+interface DocumentsProps {
+  tree: string[];
+  titles: DocumentTitles;
+  active?: string | null;
+  onOpen: (path: string) => void;
+}
+
+const fallbackTitle = (rel: string) => (rel.split('/').pop() ?? '').replace(/\.md$/i, '');
+const countDocuments = (groups: DocumentGroup[]) => groups.reduce((count, group) => count + group.count, 0);
+
+const containsPath = (group: DocumentGroup, path: string): boolean => group.items.includes(path)
   || group.children.some((child) => containsPath(child, path));
 
-const groupEntries = (groups) => groups.flatMap((group) => [
+const groupEntries = (groups: DocumentGroup[]): [string, DocumentGroup][] => groups.flatMap((group): [string, DocumentGroup][] => [
   [group.key, group],
   ...groupEntries(group.children),
 ]);
 
-export function Documents({ tree, titles, active, onOpen }) {
+export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
   const groups = useMemo(() => buildGroups(tree), [tree]);
   const [query, setQuery] = useState('');
   const filteredGroups = useMemo(() => filterDocumentGroups(groups, titles, query), [groups, titles, query]);
@@ -47,7 +64,7 @@ export function Documents({ tree, titles, active, onOpen }) {
   const selectedTitle = active ? titles[active] || fallbackTitle(active) : null;
   const selectedFolder = active ? active.split('/').slice(0, -1).join('/') || 'Project root' : null;
   const hasSearch = Boolean(query.trim());
-  const renderGroup = (current) => {
+  const renderGroup = (current: DocumentGroup) => {
     const open = !collapsed[current.key];
     const listId = `spec-doc-list-${encodeURIComponent(current.key)}`;
     const count = hasSearch ? `${current.count} match${current.count === 1 ? '' : 'es'}` : `${current.count}`;

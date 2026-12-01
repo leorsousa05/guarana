@@ -1,20 +1,68 @@
-import { useEffect, useState } from 'react';
-import { Models } from './Models.jsx';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import { Models } from './Models.tsx';
 import { handleTabKeyDown } from './common.tsx';
 import { useProjectFetch } from '../lib/projectApi.ts';
 import { usePoll } from '../hooks/usePoll.ts';
+
+// Settings JSON from the API. Nested shape varies by section, so it stays loosely typed.
+type SettingsDocument = Record<string, any>;
+type SettingsScope = 'project' | 'global';
+type Updater = (current: SettingsDocument) => SettingsDocument;
+type CheckboxChangeEvent = ChangeEvent<HTMLInputElement>;
+type FieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLSelectElement>;
+type SelectOption = [string | number, string];
+type RecallKind = 'checkbox' | 'number' | 'decimal' | 'select' | 'text';
+type RecallFieldSpec = [string, string, RecallKind, string | number | boolean, SelectOption[]?];
+interface WebField {
+  section: string;
+  field: string;
+  label: string;
+  kind: 'select' | 'number' | 'checkbox';
+  options?: SelectOption[];
+}
+interface SettingsScopeResponse {
+  global: SettingsDocument;
+  project?: SettingsDocument;
+  effective?: SettingsDocument;
+  sources?: SettingsDocument;
+}
+interface SettingsProps {
+  webSettings?: SettingsScopeResponse | null;
+  webSettingsError?: string | null;
+  onWebSettingsUpdated?: (settings: SettingsScopeResponse) => void;
+  workflowSettings?: SettingsScopeResponse | null;
+  workflowSettingsError?: string | null;
+  refreshWorkflowSettings?: () => void;
+}
+interface Feedback {
+  type: 'success' | 'error';
+  text: string;
+}
+interface PreferenceEstimate {
+  candidateCount: number;
+  serializedBytes: number;
+}
+interface PreferenceStatus {
+  text: string;
+  role: 'alert' | 'status';
+}
+interface RecallModeState {
+  lexical: boolean;
+  local: boolean;
+  custom: boolean;
+}
 
 const SETTINGS_TABS = [
   ['models', 'Models'],
   ['automation', 'Automation'],
   ['dashboard', 'Dashboard'],
 ];
-const WEB_DEFAULTS = {
+const WEB_DEFAULTS: SettingsDocument = {
   appearance: { theme: 'light', startPage: 'overview' },
   refresh: { intervalSeconds: 5 },
   server: { port: 4200, open: true },
 };
-const WEB_FIELDS = [
+const WEB_FIELDS: WebField[] = [
   { section: 'appearance', field: 'theme', label: 'Theme', kind: 'select', options: [['light', 'Light'], ['dark', 'Dark']] },
   { section: 'appearance', field: 'startPage', label: 'Start page', kind: 'select', options: [['overview', 'Overview'], ['now', 'Activity'], ['runs', 'Runs'], ['knowledge', 'Knowledge'], ['specs', 'Specs'], ['workflow', 'Workflow'], ['agent-memory', 'Agent + Memory'], ['memory', 'Memory'], ['skills', 'Skills'], ['settings', 'Settings']] },
   { section: 'refresh', field: 'intervalSeconds', label: 'Live refresh interval', kind: 'select', options: [[5, '5 seconds'], [15, '15 seconds'], [30, '30 seconds']] },
@@ -27,7 +75,7 @@ const WORKFLOW_FIELDS = [
 ];
 const PREFERENCE_BUDGET_FIELD = 'preferenceInjectionBudgetTokens';
 const MEMORY_AUTO_INJECT_FIELD = 'autoInject';
-const MEMORY_RECALL_FIELDS = [
+const MEMORY_RECALL_FIELDS: RecallFieldSpec[] = [
   ['enabled', 'Automatically find saved information', 'checkbox', true],
   ['maxMemoriesPerEvent', 'Results per event', 'number', 5],
   ['maxTokensPerInjection', 'Content limit per event', 'number', 1500],
@@ -47,7 +95,7 @@ const MEMORY_RECALL_TRIGGERS = [
   'taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition',
   'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction',
 ];
-const MEMORY_RECALL_TRIGGER_LABELS = {
+const MEMORY_RECALL_TRIGGER_LABELS: Record<string, string> = {
   taskStart: 'At task start',
   taskResume: 'When a task resumes',
   fileAccess: 'When a file is read',
@@ -59,28 +107,28 @@ const MEMORY_RECALL_TRIGGER_LABELS = {
   contextCompaction: 'When conversation history is shortened',
 };
 const LEARNING_REVIEW_AUTO_ACCEPT_FIELD = 'autoAccept';
-const PREFERENCE_BUDGET_PRESETS = [
+const PREFERENCE_BUDGET_PRESETS: Array<[number | '', string]> = [
   ['', 'Automatic (unset)'],
   [8192, 'Less (8192)'],
   [32768, 'Medium (32768)'],
   [65536, 'More (65536)'],
 ];
 
-function copySettings(settings) {
+function copySettings(settings: SettingsDocument | undefined): SettingsDocument {
   return Object.fromEntries(Object.entries(settings || {}).map(([key, value]) => [key, { ...value }]));
 }
 
-function useLatestSettings(current, incoming, setCurrent) {
+function useLatestSettings<T>(current: T, incoming: T | null | undefined, setCurrent: (next: T) => void) {
   useEffect(() => {
     if (incoming && JSON.stringify(current) !== JSON.stringify(incoming)) setCurrent(incoming);
   }, [current, incoming, setCurrent]);
 }
 
-export function setWebField(settings, section, field, value) {
+export function setWebField(settings: SettingsDocument, section: string, field: string, value: unknown): SettingsDocument {
   return { ...settings, [section]: { ...(settings?.[section] || {}), [field]: value } };
 }
 
-export function clearWebField(settings, section, field) {
+export function clearWebField(settings: SettingsDocument, section: string, field: string): SettingsDocument {
   const next = copySettings(settings);
   if (next[section]) {
     delete next[section][field];
@@ -89,22 +137,22 @@ export function clearWebField(settings, section, field) {
   return next;
 }
 
-export function setWorkflowField(settings, name, enabled) {
+export function setWorkflowField(settings: SettingsDocument, name: string, enabled: boolean): SettingsDocument {
   return { ...settings, [name]: { ...(settings?.[name] || {}), enabled } };
 }
 
-export function workflowFieldUpdate(name, event) {
+export function workflowFieldUpdate(name: string, event: CheckboxChangeEvent): Updater {
   const enabled = event.currentTarget.checked;
   return (current) => setWorkflowField(current, name, enabled);
 }
 
-export function clearWorkflowField(settings, name) {
+export function clearWorkflowField(settings: SettingsDocument, name: string): SettingsDocument {
   const next = copySettings(settings);
   delete next[name];
   return next;
 }
 
-export function setWorkflowBudgetField(settings, value) {
+export function setWorkflowBudgetField(settings: SettingsDocument, value: number | ''): SettingsDocument {
   const next = copySettings(settings);
   if (value === '') {
     if (next.memory) {
@@ -117,25 +165,25 @@ export function setWorkflowBudgetField(settings, value) {
   return next;
 }
 
-export function workflowBudgetUpdate(event) {
+export function workflowBudgetUpdate(event: ChangeEvent<HTMLSelectElement>): Updater {
   const value = event.currentTarget.value === '' ? '' : Number(event.currentTarget.value);
   return (current) => setWorkflowBudgetField(current, value);
 }
 
-export function clearWorkflowBudgetField(settings) {
+export function clearWorkflowBudgetField(settings: SettingsDocument): SettingsDocument {
   return setWorkflowBudgetField(settings, '');
 }
 
-export function setWorkflowMemoryAutoInject(settings, enabled) {
+export function setWorkflowMemoryAutoInject(settings: SettingsDocument, enabled: boolean): SettingsDocument {
   return { ...settings, memory: { ...(settings?.memory || {}), [MEMORY_AUTO_INJECT_FIELD]: enabled } };
 }
 
-export function workflowMemoryAutoInjectUpdate(event) {
+export function workflowMemoryAutoInjectUpdate(event: CheckboxChangeEvent): Updater {
   const enabled = event.currentTarget.checked;
   return (current) => setWorkflowMemoryAutoInject(current, enabled);
 }
 
-export function clearWorkflowMemoryAutoInject(settings) {
+export function clearWorkflowMemoryAutoInject(settings: SettingsDocument): SettingsDocument {
   const next = copySettings(settings);
   if (next.memory) {
     delete next.memory[MEMORY_AUTO_INJECT_FIELD];
@@ -144,17 +192,17 @@ export function clearWorkflowMemoryAutoInject(settings) {
   return next;
 }
 
-function workflowMemoryAutoInjectValue(scope, draft, global) {
+function workflowMemoryAutoInjectValue(scope: SettingsScope, draft: SettingsDocument, global: SettingsDocument): boolean {
   if (Object.hasOwn(draft?.memory || {}, MEMORY_AUTO_INJECT_FIELD)) return draft.memory[MEMORY_AUTO_INJECT_FIELD];
   if (scope === 'project' && Object.hasOwn(global?.memory || {}, MEMORY_AUTO_INJECT_FIELD)) return global.memory[MEMORY_AUTO_INJECT_FIELD];
   return true;
 }
 
-export function setWorkflowLearningReviewAutoAccept(settings, enabled) {
+export function setWorkflowLearningReviewAutoAccept(settings: SettingsDocument, enabled: boolean): SettingsDocument {
   return { ...settings, learningReview: { ...(settings?.learningReview || {}), [LEARNING_REVIEW_AUTO_ACCEPT_FIELD]: enabled } };
 }
 
-export function clearWorkflowLearningReviewAutoAccept(settings) {
+export function clearWorkflowLearningReviewAutoAccept(settings: SettingsDocument): SettingsDocument {
   const next = copySettings(settings);
   if (next.learningReview) {
     delete next.learningReview[LEARNING_REVIEW_AUTO_ACCEPT_FIELD];
@@ -163,24 +211,25 @@ export function clearWorkflowLearningReviewAutoAccept(settings) {
   return next;
 }
 
-function workflowLearningReviewValue(scope, draft, global) {
+function workflowLearningReviewValue(scope: SettingsScope, draft: SettingsDocument, global: SettingsDocument): boolean {
   if (Object.hasOwn(draft?.learningReview || {}, LEARNING_REVIEW_AUTO_ACCEPT_FIELD)) return draft.learningReview.autoAccept;
   if (scope === 'project' && Object.hasOwn(global?.learningReview || {}, LEARNING_REVIEW_AUTO_ACCEPT_FIELD)) return global.learningReview.autoAccept;
   return false;
 }
 
-function setScopedField(settings, section, field, value) {
+function setScopedField(settings: SettingsDocument, section: string, field: string, value: unknown): SettingsDocument {
   return { ...settings, [section]: { ...(settings?.[section] || {}), [field]: value } };
 }
 
-export function scopedFieldUpdate(section, field, event) {
-  const value = event.currentTarget.type === 'checkbox'
-    ? event.currentTarget.checked
-    : event.currentTarget.value;
+export function scopedFieldUpdate(section: string, field: string, event: FieldChangeEvent): Updater {
+  const { currentTarget } = event;
+  const value = currentTarget.type === 'checkbox'
+    ? (currentTarget as HTMLInputElement).checked
+    : currentTarget.value;
   return (current) => setScopedField(current, section, field, value);
 }
 
-function clearScopedField(settings, section, field) {
+function clearScopedField(settings: SettingsDocument, section: string, field: string): SettingsDocument {
   const next = copySettings(settings);
   if (next[section]) {
     delete next[section][field];
@@ -189,7 +238,7 @@ function clearScopedField(settings, section, field) {
   return next;
 }
 
-export function setRecallField(settings, field, value) {
+export function setRecallField(settings: SettingsDocument, field: string, value: unknown): SettingsDocument {
   const memory = { ...(settings?.memory || {}) };
   const recall = { ...(memory.recall || {}) };
   if (field.startsWith('triggers.')) {
@@ -201,13 +250,18 @@ export function setRecallField(settings, field, value) {
   return { ...settings, memory };
 }
 
-export function setRecallMode(settings, mode) {
+export function setRecallMode(settings: SettingsDocument, mode: string): SettingsDocument {
   const next = setRecallField(settings, 'strategy', mode === 'lexical' ? 'lexical' : 'hybrid');
   return mode === 'lexical' ? next : setRecallField(next, 'embeddingProvider', 'ollama');
 }
 
-export function recallModeState(scope, draft, global, effective) {
-  const configured = (field, fallback) => {
+export function recallModeState(
+  scope: SettingsScope,
+  draft: SettingsDocument,
+  global: SettingsDocument,
+  effective: SettingsDocument | undefined,
+): RecallModeState {
+  const configured = (field: string, fallback: string) => {
     if (Object.hasOwn(draft?.memory?.recall || {}, field)) return draft.memory.recall[field];
     if (scope === 'project' && Object.hasOwn(global?.memory?.recall || {}, field)) return global.memory.recall[field];
     return effective?.memory?.recall?.[field] ?? fallback;
@@ -219,7 +273,7 @@ export function recallModeState(scope, draft, global, effective) {
   return { lexical, local, custom: !lexical && !local };
 }
 
-export function clearRecallField(settings, field) {
+export function clearRecallField(settings: SettingsDocument, field: string): SettingsDocument {
   const next = copySettings(settings);
   if (next.memory?.recall) {
     next.memory.recall = { ...next.memory.recall };
@@ -238,12 +292,17 @@ export function clearRecallField(settings, field) {
   return next;
 }
 
-export function recallCheckboxUpdate(field, event) {
+export function recallCheckboxUpdate(field: string, event: CheckboxChangeEvent): Updater {
   const checked = event.currentTarget.checked;
   return (current) => setRecallField(current, field, checked);
 }
 
-export async function putScopedSettings(endpoint, scope, settings, request = fetch) {
+export async function putScopedSettings(
+  endpoint: string,
+  scope: SettingsScope,
+  settings: SettingsDocument,
+  request: (input: string, init?: RequestInit) => Promise<Response> = fetch,
+): Promise<SettingsScopeResponse> {
   const response = await request(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -254,29 +313,29 @@ export async function putScopedSettings(endpoint, scope, settings, request = fet
   return body;
 }
 
-function sourceLabel(source) {
+function sourceLabel(source: string): string {
   return source === 'project' ? 'Project' : source === 'global' ? 'Global' : 'Default';
 }
 
-function editingCopy(scope) {
+function editingCopy(scope: SettingsScope): string {
   return scope === 'global'
     ? 'Editing Global affects every project unless that project has its own override.'
     : 'Editing Project changes this checkout only. Unset fields inherit Global, then the built-in default.';
 }
 
-function fieldValue(scope, draft, global, section, field, fallback) {
+function fieldValue<T>(scope: SettingsScope, draft: SettingsDocument, global: SettingsDocument, section: string, field: string, fallback: T): T {
   if (Object.hasOwn(draft?.[section] || {}, field)) return draft[section][field];
   if (scope === 'project' && Object.hasOwn(global?.[section] || {}, field)) return global[section][field];
   return fallback;
 }
 
-function workflowValue(scope, draft, global, name) {
+function workflowValue(scope: SettingsScope, draft: SettingsDocument, global: SettingsDocument, name: string): boolean {
   if (Object.hasOwn(draft?.[name] || {}, 'enabled')) return draft[name].enabled;
   if (scope === 'project' && Object.hasOwn(global?.[name] || {}, 'enabled')) return global[name].enabled;
   return true;
 }
 
-function workflowBudgetValue(scope, draft, global) {
+function workflowBudgetValue(scope: SettingsScope, draft: SettingsDocument, global: SettingsDocument): number | '' {
   if (Object.hasOwn(draft?.memory || {}, PREFERENCE_BUDGET_FIELD)) return draft.memory[PREFERENCE_BUDGET_FIELD];
   if (scope === 'project' && Object.hasOwn(global?.memory || {}, PREFERENCE_BUDGET_FIELD)) {
     return global.memory[PREFERENCE_BUDGET_FIELD];
@@ -284,7 +343,7 @@ function workflowBudgetValue(scope, draft, global) {
   return '';
 }
 
-function workflowBudgetOptions(value) {
+function workflowBudgetOptions(value: number | ''): Array<[number | '', string]> {
   const options = [...PREFERENCE_BUDGET_PRESETS];
   if (Number.isInteger(value) && !options.some(([preset]) => preset === value)) {
     options.push([value, `Custom (${value})`]);
@@ -292,7 +351,7 @@ function workflowBudgetOptions(value) {
   return options;
 }
 
-function preferenceEstimateStatus(data, error) {
+function preferenceEstimateStatus(data: PreferenceEstimate | null | undefined, error: unknown): PreferenceStatus {
   if (error) return { text: 'Preference injection estimate is unavailable right now.', role: 'alert' };
   if (data && Number.isSafeInteger(data.candidateCount) && data.candidateCount >= 0
     && Number.isSafeInteger(data.serializedBytes) && data.serializedBytes >= 0) {
@@ -305,7 +364,7 @@ function preferenceEstimateStatus(data, error) {
   return { text: 'Loading preference injection estimate…', role: 'status' };
 }
 
-function webValueLabel(field, value) {
+function webValueLabel(field: string, value: string | number | boolean): string | number | boolean {
   if (field === 'theme') return value === 'dark' ? 'Dark' : 'Light';
   if (field === 'startPage') return value === 'now' ? 'Activity' : value === 'agent-memory' ? 'Agent + Memory' : `${String(value).charAt(0).toUpperCase()}${String(value).slice(1)}`;
   if (field === 'intervalSeconds') return `${value} seconds`;
@@ -313,11 +372,11 @@ function webValueLabel(field, value) {
   return value;
 }
 
-function ScopePicker({ name, value, onChange }) {
+function ScopePicker({ name, value, onChange }: { name: string; value: SettingsScope; onChange: (scope: SettingsScope) => void }) {
   return (
     <label className="settings-scope-picker">
       <span>{name}</span>
-      <select value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+      <select value={value} onChange={(event) => onChange(event.currentTarget.value as SettingsScope)}>
         <option value="project">Project</option>
         <option value="global">Global</option>
       </select>
@@ -332,20 +391,20 @@ export function Settings({
   workflowSettings,
   workflowSettingsError,
   refreshWorkflowSettings,
-}) {
+}: SettingsProps) {
   const projectFetch = useProjectFetch();
-  const preferenceEstimate = usePoll('/api/memory/preference-estimate', 15000);
+  const preferenceEstimate = usePoll<PreferenceEstimate>('/api/memory/preference-estimate', 15000);
   const preferenceEstimateLine = preferenceEstimateStatus(preferenceEstimate.data, preferenceEstimate.error);
   const [webState, setWebState] = useState(webSettings || null);
   const [workflowState, setWorkflowState] = useState(workflowSettings || null);
-  const [webScope, setWebScope] = useState('project');
-  const [workflowScope, setWorkflowScope] = useState('project');
+  const [webScope, setWebScope] = useState<SettingsScope>('project');
+  const [workflowScope, setWorkflowScope] = useState<SettingsScope>('project');
   const [webDraft, setWebDraft] = useState(() => copySettings(webSettings?.project));
   const [workflowDraft, setWorkflowDraft] = useState(() => copySettings(workflowSettings?.project));
   const [webSaving, setWebSaving] = useState(false);
   const [workflowSaving, setWorkflowSaving] = useState(false);
-  const [webFeedback, setWebFeedback] = useState(null);
-  const [workflowFeedback, setWorkflowFeedback] = useState(null);
+  const [webFeedback, setWebFeedback] = useState<Feedback | null>(null);
+  const [workflowFeedback, setWorkflowFeedback] = useState<Feedback | null>(null);
   const [settingsTab, setSettingsTab] = useState('models');
 
   useLatestSettings(webState, webSettings, setWebState);
@@ -353,7 +412,7 @@ export function Settings({
   useEffect(() => setWebDraft(copySettings(webState?.[webScope])), [webState, webScope]);
   useEffect(() => setWorkflowDraft(copySettings(workflowState?.[workflowScope])), [workflowState, workflowScope]);
 
-  const saveWeb = async (scope = webScope, next = webDraft) => {
+  const saveWeb = async (scope: SettingsScope = webScope, next: SettingsDocument = webDraft) => {
     setWebSaving(true);
     setWebFeedback(null);
     try {
@@ -362,13 +421,13 @@ export function Settings({
       onWebSettingsUpdated?.(result);
       setWebFeedback({ type: 'success', text: `${sourceLabel(scope)} web settings saved.` });
     } catch (error) {
-      setWebFeedback({ type: 'error', text: `Unable to save web settings: ${error.message}` });
+      setWebFeedback({ type: 'error', text: `Unable to save web settings: ${(error as Error).message}` });
     } finally {
       setWebSaving(false);
     }
   };
 
-  const saveWorkflow = async (scope = workflowScope, next = workflowDraft) => {
+  const saveWorkflow = async (scope: SettingsScope = workflowScope, next: SettingsDocument = workflowDraft) => {
     setWorkflowSaving(true);
     setWorkflowFeedback(null);
     try {
@@ -377,7 +436,7 @@ export function Settings({
       refreshWorkflowSettings?.();
       setWorkflowFeedback({ type: 'success', text: `${sourceLabel(scope)} workflow preferences saved.` });
     } catch (error) {
-      setWorkflowFeedback({ type: 'error', text: `Unable to save workflow preferences: ${error.message}` });
+      setWorkflowFeedback({ type: 'error', text: `Unable to save workflow preferences: ${(error as Error).message}` });
     } finally {
       setWorkflowSaving(false);
     }
@@ -434,7 +493,7 @@ export function Settings({
             <legend className="settings-legend">Effective behavior</legend>
             {(() => {
               const { lexical, local, custom } = recallModeState(workflowScope, workflowDraft, workflow.global, workflow.effective);
-              const choose = (mode) => {
+              const choose = (mode: string) => {
                 const selected = setRecallMode(workflowDraft, mode);
                 setWorkflowDraft(selected);
               };
@@ -711,13 +770,13 @@ export function Settings({
         {settings ? (
           <fieldset className="settings-fields" disabled={webSaving}>
             <legend className="settings-legend">Effective preferences</legend>
-            {WEB_FIELDS.map(({ section, field, label, kind, options }) => {
+            {WEB_FIELDS.map(({ section, field, label, kind, options = [] }) => {
               const id = `settings-web-${section}-${field}`;
               const effective = settings.effective?.[section]?.[field] ?? WEB_DEFAULTS[section][field];
               const source = settings.sources?.[section]?.[field] || 'default';
               const value = fieldValue(webScope, webDraft, settings.global, section, field, WEB_DEFAULTS[section][field]);
               const canClear = webScope === 'project' && Object.hasOwn(webDraft?.[section] || {}, field);
-              const update = (newValue) => setWebDraft((current) => setWebField(current, section, field, newValue));
+              const update = (newValue: unknown) => setWebDraft((current) => setWebField(current, section, field, newValue));
               return (
                 <div className={`settings-row${kind === 'checkbox' ? ' settings-row--toggle' : ''}`} key={`${section}.${field}`}>
                   <label className={kind === 'checkbox' ? 'settings-toggle' : 'settings-control'} htmlFor={id}>

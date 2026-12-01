@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 import { usePoll } from '../hooks/usePoll.ts';
 import { fmtDur, fmtTs } from '../lib/format.ts';
 import { EmptyState, Stamp } from './common.tsx';
-import { MemoryInjections } from './MemoryInjections.jsx';
-import { AdvisorHistoryModal } from './AdvisorHistoryModal.jsx';
-import { CompletedSubagentsModal } from './CompletedSubagentsModal.jsx';
+import { MemoryInjections } from './MemoryInjections.tsx';
+import { AdvisorHistoryModal } from './AdvisorHistoryModal.tsx';
+import { CompletedSubagentsModal } from './CompletedSubagentsModal.tsx';
 
 export function rootSessionFrom(summary) {
   const roots = (summary?.runs || []).filter((run) => !run.parentSessionID);

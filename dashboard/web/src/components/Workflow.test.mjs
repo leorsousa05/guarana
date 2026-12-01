@@ -27,7 +27,7 @@ const mediaBlock = (source, query) => {
 test('Workflow SSR preserves phase semantics, selected transition evidence, task metadata, and responsive folio layout', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.jsx');
+  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.tsx');
   const renderWorkflow = (data) => render(React.createElement(Workflow, { data }));
 
   for (const [index, state] of STATES.entries()) {
@@ -108,7 +108,7 @@ test('Workflow SSR preserves phase semantics, selected transition evidence, task
 test('Workflow is a state monitor and does not expose preference editing controls', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.jsx');
+  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.tsx');
   const html = render(React.createElement(Workflow, { data: { state: 'idle', engine: 'not-found' } }));
   assert.match(html, /Orchestrator core not deployed/);
   assert.match(html, /Workflow state machine/);
@@ -124,7 +124,7 @@ test('Workflow is a state monitor and does not expose preference editing control
 test('Workflow renders the current parallel DAG read-only with accessible null and unavailable states', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.jsx');
+  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.tsx');
   const renderWorkflow = (parallelRun) => render(React.createElement(Workflow, {
     data: { state: 'coding', parallelRun },
   }));
@@ -171,7 +171,7 @@ test('Workflow renders the current parallel DAG read-only with accessible null a
 test('long task metadata and transition notes are compact by default with full values in keyboard disclosures', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.jsx');
+  const { Workflow } = await vite.ssrLoadModule('/src/components/Workflow.tsx');
   const goal = 'Long goal metadata '.repeat(80);
   const condition = 'Long acceptance condition '.repeat(80);
   const note = 'Transition explanation '.repeat(80);

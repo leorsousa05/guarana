@@ -1,21 +1,45 @@
 import { useEffect, useRef } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { fmtTs } from '../lib/format.ts';
+import type { Timestamp } from '../lib/format.ts';
 
-const focusables = (root) => root
-  ? [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled)
+type AdvisorHistoryRow = {
+  ts?: Timestamp;
+  status?: string;
+  callID?: string;
+  childSessionID?: string;
+  parentSessionID?: string;
+  reason?: string;
+  providerID?: string;
+  modelID?: string;
+  variant?: string;
+};
+
+type AdvisorHistoryState = {
+  data?: { history?: AdvisorHistoryRow[] } | null;
+  error?: unknown;
+};
+
+type AdvisorHistoryModalProps = {
+  state: AdvisorHistoryState;
+  onClose: () => void;
+};
+
+const focusables = (root: HTMLElement | null): HTMLElement[] => root
+  ? [...root.querySelectorAll<HTMLElement & { disabled?: boolean }>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled)
   : [];
 
-export function AdvisorHistoryModal({ state, onClose }) {
-  const boxRef = useRef(null);
+export function AdvisorHistoryModal({ state, onClose }: AdvisorHistoryModalProps) {
+  const boxRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const previous = document.activeElement;
+    const previous = document.activeElement as HTMLElement | null;
     const box = boxRef.current;
-    (box?.querySelector('.modal-close') || box)?.focus();
+    (box?.querySelector<HTMLElement>('.modal-close') || box)?.focus();
     return () => previous?.focus?.();
   }, []);
 
-  const onKeyDown = (event) => {
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();

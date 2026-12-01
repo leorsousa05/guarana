@@ -22,7 +22,7 @@ async function loadSettingsWithEstimate(t, result) {
       name: 'settings-estimate-test-poll',
       enforce: 'pre',
       resolveId(source, importer) {
-        if (source === '../hooks/usePoll.ts' && importer?.endsWith('/Settings.jsx')) return '\0settings-estimate-test-poll';
+        if (source === '../hooks/usePoll.ts' && importer?.endsWith('/Settings.tsx')) return '\0settings-estimate-test-poll';
       },
       load(id) {
         if (id === '\0settings-estimate-test-poll') {
@@ -40,7 +40,7 @@ async function loadSettingsWithEstimate(t, result) {
   });
   t.after(() => vite.close());
   t.after(() => { delete globalThis[callsKey]; });
-  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   return { Settings, pollState };
 }
 
@@ -59,7 +59,7 @@ function mediaBlock(source, query) {
 test('Settings SSR combines Models with scoped workflow and web preferences, effective sources, and clear actions', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const html = renderToStaticMarkup(React.createElement(Settings, {
     webSettings: {
       global: { appearance: { theme: 'dark' }, refresh: { intervalSeconds: 15 } },
@@ -165,7 +165,7 @@ test('Settings SSR combines Models with scoped workflow and web preferences, eff
 test('Settings renders the workflow loading state without advanced settings when workflow data is unavailable', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const html = renderToStaticMarkup(React.createElement(Settings, { workflowSettings: null }));
 
   assert.match(html, /Loading workflow preferences…/);
@@ -175,7 +175,7 @@ test('Settings renders the workflow loading state without advanced settings when
 test('Memory Recall presents simple modes and keeps advanced scoped settings and triggers collapsed', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const html = renderToStaticMarkup(React.createElement(Settings, {
     workflowSettings: {
       global: { memory: { autoInject: false, recall: { enabled: false, maxTokensPerTask: 3000, triggers: { fileAccess: false } } } },
@@ -239,7 +239,7 @@ test('Memory Recall presents simple modes and keeps advanced scoped settings and
 test('recall mode choices preserve unrelated configuration, triggers, remote values, and project inheritance', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { setRecallMode } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { setRecallMode } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const custom = { memory: { recall: { strategy: 'semantic', embeddingProvider: 'openai-compatible', embeddingModel: 'custom', timeoutMs: 900, triggers: { taskStart: false } }, embeddingEndpoint: 'https://private.invalid', remoteEmbeddingsAuthorized: true }, verify: { enabled: false } };
   assert.deepEqual(setRecallMode(custom, 'local'), { memory: { recall: { strategy: 'hybrid', embeddingProvider: 'ollama', embeddingModel: 'custom', timeoutMs: 900, triggers: { taskStart: false } }, embeddingEndpoint: 'https://private.invalid', remoteEmbeddingsAuthorized: true }, verify: { enabled: false } });
   assert.deepEqual(setRecallMode(custom, 'lexical'), { memory: { recall: { strategy: 'lexical', embeddingProvider: 'openai-compatible', embeddingModel: 'custom', timeoutMs: 900, triggers: { taskStart: false } }, embeddingEndpoint: 'https://private.invalid', remoteEmbeddingsAuthorized: true }, verify: { enabled: false } });
@@ -249,7 +249,7 @@ test('recall mode choices preserve unrelated configuration, triggers, remote val
 test('recall mode selection reflects inherited values, pending scope overrides, and custom configurations', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { recallModeState } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { recallModeState } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const inheritedGlobal = { memory: { recall: { strategy: 'hybrid', embeddingProvider: 'ollama' } } };
   assert.deepEqual(recallModeState('project', {}, inheritedGlobal, {}), { lexical: false, local: true, custom: false });
 
@@ -262,7 +262,7 @@ test('recall mode selection reflects inherited values, pending scope overrides, 
 test('Recall field updates preserve other memory settings, clear only one override, and save through workflow API', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { clearRecallField, putScopedSettings, recallCheckboxUpdate, setRecallField } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { clearRecallField, putScopedSettings, recallCheckboxUpdate, setRecallField } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const initial = { memory: { autoInject: false, preferenceInjectionBudgetTokens: 8192, recall: { enabled: true, triggers: { taskStart: true, fileAccess: false } } }, verify: { enabled: false } };
   const updated = setRecallField(initial, 'maxTokensPerTask', 2500);
   assert.deepEqual(updated, { memory: { autoInject: false, preferenceInjectionBudgetTokens: 8192, recall: { enabled: true, triggers: { taskStart: true, fileAccess: false }, maxTokensPerTask: 2500 } }, verify: { enabled: false } });
@@ -280,7 +280,7 @@ test('Recall field updates preserve other memory settings, clear only one overri
 test('preference budget selector renders Automatic fallback and preserves custom inherited values', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { Settings } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const automaticHtml = renderToStaticMarkup(React.createElement(Settings, {
     workflowSettings: {
       global: {},
@@ -376,7 +376,7 @@ test('live refresh changes 5-second data polls while fixed configuration polls r
 test('scoped Settings requests send only the selected scope and clear helpers preserve other fields', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { clearWebField, clearWorkflowField, clearWorkflowBudgetField, clearWorkflowMemoryAutoInject, clearWorkflowLearningReviewAutoAccept, putScopedSettings, setWorkflowBudgetField, setWorkflowMemoryAutoInject, setWorkflowLearningReviewAutoAccept } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { clearWebField, clearWorkflowField, clearWorkflowBudgetField, clearWorkflowMemoryAutoInject, clearWorkflowLearningReviewAutoAccept, putScopedSettings, setWorkflowBudgetField, setWorkflowMemoryAutoInject, setWorkflowLearningReviewAutoAccept } = await vite.ssrLoadModule('/src/components/Settings.tsx');
 
   const calls = [];
   const request = async (url, options) => {
@@ -423,7 +423,7 @@ test('scoped Settings requests send only the selected scope and clear helpers pr
 test('workflow checkbox updates capture checked before the deferred state updater runs', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { workflowFieldUpdate } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { workflowFieldUpdate } = await vite.ssrLoadModule('/src/components/Settings.tsx');
 
   let deferredUpdater;
   const setWorkflowDraft = (update) => { deferredUpdater = update; };
@@ -441,7 +441,7 @@ test('workflow checkbox updates capture checked before the deferred state update
 test('learning-review and Advisor controls capture values before deferred state updaters run', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { scopedFieldUpdate } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { scopedFieldUpdate } = await vite.ssrLoadModule('/src/components/Settings.tsx');
 
   for (const { section, field, currentTarget, expected } of [
     { section: 'learningReview', field: 'enabled', currentTarget: { type: 'checkbox', checked: true }, expected: true },
@@ -459,7 +459,7 @@ test('learning-review and Advisor controls capture values before deferred state 
 test('memory auto-injection checkbox captures checked before the deferred state updater runs', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { workflowMemoryAutoInjectUpdate } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { workflowMemoryAutoInjectUpdate } = await vite.ssrLoadModule('/src/components/Settings.tsx');
 
   let deferredUpdater;
   const setWorkflowDraft = (update) => { deferredUpdater = update; };
@@ -476,7 +476,7 @@ test('memory auto-injection checkbox captures checked before the deferred state 
 test('workflow budget updates capture value before the deferred state updater runs', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { workflowBudgetUpdate } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { workflowBudgetUpdate } = await vite.ssrLoadModule('/src/components/Settings.tsx');
 
   let deferredUpdater;
   const setWorkflowDraft = (update) => { deferredUpdater = update; };
@@ -502,7 +502,7 @@ test('workflow budget updates capture value before the deferred state updater ru
 test('Project Automatic budget save removes the override and restores the Global effective value and source', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { putScopedSettings, workflowBudgetUpdate } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { putScopedSettings, workflowBudgetUpdate } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-settings-budget-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const settingsOptions = {
@@ -546,7 +546,7 @@ test('Project Automatic budget save removes the override and restores the Global
 test('Global Automatic budget save removes the setting and restores Default model-context behavior', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { putScopedSettings, workflowBudgetUpdate } = await vite.ssrLoadModule('/src/components/Settings.jsx');
+  const { putScopedSettings, workflowBudgetUpdate } = await vite.ssrLoadModule('/src/components/Settings.tsx');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-settings-global-budget-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const settingsOptions = {

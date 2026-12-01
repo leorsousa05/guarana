@@ -23,8 +23,8 @@ async function loadMemory(t) {
   t.after(() => vite.close());
   const memory = await vite.ssrLoadModule('/src/components/Memory.jsx');
   const graph = await vite.ssrLoadModule('/src/components/MemoryGraph.jsx');
-  const injections = await vite.ssrLoadModule('/src/components/MemoryInjections.jsx');
-  const preferences = await vite.ssrLoadModule('/src/components/MemoryPreferences.jsx');
+  const injections = await vite.ssrLoadModule('/src/components/MemoryInjections.tsx');
+  const preferences = await vite.ssrLoadModule('/src/components/MemoryPreferences.tsx');
   const common = await vite.ssrLoadModule('/src/components/common.tsx');
   return { ...memory, ...graph, ...injections, ...preferences, ...common };
 }
@@ -36,7 +36,7 @@ async function loadMemoryInjectionsWithData(t, data) {
       name: 'memory-injection-test-data',
       enforce: 'pre',
       resolveId(source, importer) {
-        if (source === '../hooks/usePoll.ts' && importer?.endsWith('/MemoryInjections.jsx')) return '\0memory-test-use-poll';
+        if (source === '../hooks/usePoll.ts' && importer?.endsWith('/MemoryInjections.tsx')) return '\0memory-test-use-poll';
       },
       load(id) {
         if (id === '\0memory-test-use-poll') {
@@ -49,7 +49,7 @@ async function loadMemoryInjectionsWithData(t, data) {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   t.after(() => vite.close());
-  return vite.ssrLoadModule('/src/components/MemoryInjections.jsx');
+  return vite.ssrLoadModule('/src/components/MemoryInjections.tsx');
 }
 
 test('Memory SSR exposes separate workspaces, Project knowledge default, and independent project tabs', async (t) => {
@@ -799,7 +799,7 @@ test('Injection workspaces request and render only their own scope, with legacy 
   assert.match(projectHtml, /Historical project rule/);
   assert.doesNotMatch(projectHtml, /Global writing style|Use short replies|Not a preference/);
 
-  const source = fs.readFileSync(path.join(webRoot, 'src/components/MemoryInjections.jsx'), 'utf8');
+  const source = fs.readFileSync(path.join(webRoot, 'src/components/MemoryInjections.tsx'), 'utf8');
   assert.match(source, /params\.set\('scope', scope\)/);
   assert.match(source, /usePoll\(`\/api\/memory\/injections\?\$\{params\.toString\(\)\}`/);
 });

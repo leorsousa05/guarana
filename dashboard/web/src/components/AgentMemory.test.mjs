@@ -369,7 +369,7 @@ test('mobile source order prioritizes execution graph, subagents, recent session
 
 test('selected sessions without parent metadata are not labeled as roots', async () => {
   const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
-  const modal = await readFile(new URL('./AgentMemoryDetailsModal.jsx', import.meta.url), 'utf8');
+  const modal = await readFile(new URL('./AgentMemoryDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /node\.run\.parentSessionID \? 'Child session' : 'Agent session'/);
   assert.doesNotMatch(modal, /node\.run\.parentSessionID \? 'Child session' : 'Root session'/);
 });

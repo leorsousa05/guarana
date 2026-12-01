@@ -1,8 +1,23 @@
-import { useEffect, useState } from 'react';
-import { fmtTs } from '../lib/format.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { fmtTs, type Timestamp } from '../lib/format.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.jsx';
-import { MemoryInjections } from './MemoryInjections.jsx';
+import { MemoryInjections } from './MemoryInjections.tsx';
+
+type PreferenceFilters = { query?: string; category?: string; status?: string };
+type MemoryPreference = {
+  id?: string | number;
+  intent?: string;
+  category?: string;
+  status?: string;
+  priority?: string;
+  summary?: string;
+  tags?: string[];
+  ts?: Timestamp;
+};
+type MemoryPreferenceGroup = [string, MemoryPreference[]];
+type MemoryGraphData = { nodes: unknown[]; edges: unknown[] };
+type MemoryPreferencesProps = { tab?: string; setTab?: (tab: string) => void };
 
 export const MEMORY_PREFERENCE_CATEGORIES = ['agent_behavior', 'workflow', 'communication', 'general'];
 const PREFERENCE_TABS = [
@@ -10,9 +25,19 @@ const PREFERENCE_TABS = [
   ['graph', 'Preference graph'],
   ['injection-history', 'Injection history'],
 ];
-const noop = () => {};
+const noop: (tab: string) => void = () => {};
 
-export function memoryPreferencesUrl({ query = '', category = '', status = 'active' } = {}) {
+// MemoryGraph and MemoryInjections are untyped or loosely typed modules; these adapters declare the props this file passes.
+const PreferenceGraph = MemoryGraph as unknown as (props: {
+  nodes: unknown[];
+  edges: unknown[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  globalPreferencesOnly: boolean;
+}) => ReactNode;
+const GlobalMemoryInjections = MemoryInjections as unknown as (props: { scope: string }) => ReactNode;
+
+export function memoryPreferencesUrl({ query = '', category = '', status = 'active' }: PreferenceFilters = {}): string {
   const params = new URLSearchParams();
   if (query.trim()) params.set('q', query.trim());
   if (category) params.set('category', category);
@@ -20,14 +45,14 @@ export function memoryPreferencesUrl({ query = '', category = '', status = 'acti
   return `/api/memory/preferences?${params.toString()}`;
 }
 
-export async function loadMemoryPreferences(filters, request = (...args) => globalThis.fetch(...args)) {
+export async function loadMemoryPreferences(filters: PreferenceFilters, request: typeof fetch = (...args) => globalThis.fetch(...args)): Promise<MemoryPreference[]> {
   const response = await request(memoryPreferencesUrl(filters));
   const result = await response.json();
   if (!response.ok || result?.error) throw new Error(result?.error || `${response.status} ${response.statusText}`);
   return Array.isArray(result?.preferences) ? result.preferences : [];
 }
 
-export async function loadMemoryPreferenceGraph(request = (...args) => globalThis.fetch(...args)) {
+export async function loadMemoryPreferenceGraph(request: typeof fetch = (...args) => globalThis.fetch(...args)): Promise<MemoryGraphData> {
   const response = await request('/api/memory/graph?scope=global', { method: 'GET' });
   const result = await response.json();
   if (!response.ok || result?.error) throw new Error(result?.error || `${response.status} ${response.statusText}`);
@@ -37,16 +62,16 @@ export async function loadMemoryPreferenceGraph(request = (...args) => globalThi
   };
 }
 
-export function groupMemoryPreferences(preferences) {
-  const groups = new Map(MEMORY_PREFERENCE_CATEGORIES.map((category) => [category, []]));
+export function groupMemoryPreferences(preferences: MemoryPreference[] | null | undefined): MemoryPreferenceGroup[] {
+  const groups = new Map(MEMORY_PREFERENCE_CATEGORIES.map((category): MemoryPreferenceGroup => [category, []]));
   for (const preference of Array.isArray(preferences) ? preferences : []) {
-    const category = MEMORY_PREFERENCE_CATEGORIES.includes(preference.category) ? preference.category : 'general';
-    groups.get(category).push({ ...preference, category });
+    const category = preference.category && MEMORY_PREFERENCE_CATEGORIES.includes(preference.category) ? preference.category : 'general';
+    groups.get(category)?.push({ ...preference, category });
   }
   return [...groups].filter(([, entries]) => entries.length > 0);
 }
 
-export function MemoryPreferenceRecords({ preferences }) {
+export function MemoryPreferenceRecords({ preferences }: { preferences: MemoryPreference[] | null }) {
   const groups = groupMemoryPreferences(preferences);
   if (!groups.length) return <EmptyState copy="No global preferences match these filters." hint="Change the text, category, or status to browse the confirmed preference library." />;
   return (
@@ -89,17 +114,17 @@ export function MemoryPreferenceRecords({ preferences }) {
   );
 }
 
-export function MemoryPreferences({ tab = 'library', setTab = noop }) {
+export function MemoryPreferences({ tab = 'library', setTab = noop }: MemoryPreferencesProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('active');
-  const [preferences, setPreferences] = useState(null);
-  const [graph, setGraph] = useState(null);
-  const [graphSelected, setGraphSelected] = useState(null);
+  const [preferences, setPreferences] = useState<MemoryPreference[] | null>(null);
+  const [graph, setGraph] = useState<MemoryGraphData | null>(null);
+  const [graphSelected, setGraphSelected] = useState<string | null>(null);
   const [graphLoading, setGraphLoading] = useState(false);
-  const [graphError, setGraphError] = useState(null);
+  const [graphError, setGraphError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (tab !== 'library') return undefined;
@@ -189,7 +214,7 @@ export function MemoryPreferences({ tab = 'library', setTab = noop }) {
           </header>
           {graphLoading && <p className="loading" role="status">loading global preference graph…</p>}
           {graphError && <ErrorBanner text={`Global preference graph failed: ${graphError}`} />}
-          {graph && !graphError && <MemoryGraph
+          {graph && !graphError && <PreferenceGraph
             nodes={graph.nodes}
             edges={graph.edges}
             selected={graphSelected}
@@ -203,7 +228,7 @@ export function MemoryPreferences({ tab = 'library', setTab = noop }) {
             <h4>Global preference injection history</h4>
             <p>Historical assistant context containing only confirmed global user preferences.</p>
           </header>
-          <MemoryInjections scope="global" />
+          <GlobalMemoryInjections scope="global" />
         </>}
       </div>)}
     </section>
