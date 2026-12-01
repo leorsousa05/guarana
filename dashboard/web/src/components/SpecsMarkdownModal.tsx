@@ -1,43 +1,63 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
 import { ErrorBanner } from './common.tsx';
 import { Markdown } from '../lib/markdown.tsx';
 import { useProjectFetch } from '../lib/projectApi.ts';
 
-const focusables = (root) =>
+type FocusableElement = HTMLElement & { disabled?: boolean };
+
+interface SpecsDocumentIdentity {
+  title: string;
+  text?: string | null;
+  path?: string | null;
+}
+
+interface SpecsMarkdownModalProps extends SpecsDocumentIdentity {
+  onClose: () => void;
+  onOpenFile?: (path: string) => void;
+  canOpen?: (path: string) => boolean;
+}
+
+const focusables = (root: HTMLElement | null): FocusableElement[] =>
   root
-    ? [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled)
+    ? [...root.querySelectorAll<FocusableElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled)
     : [];
 
 const useFocusLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export function scheduleFocusRestore(opener, schedule = (callback) => requestAnimationFrame(callback)) {
+type ScheduleFocusRestore = (
+  opener?: HTMLElement | null,
+  schedule?: (callback: () => void) => void,
+) => void;
+
+// Typed through the const annotation so the default callback is contextually typed.
+export const scheduleFocusRestore: ScheduleFocusRestore = (opener, schedule = (callback) => requestAnimationFrame(callback)) => {
   schedule(() => {
     if (opener?.isConnected) opener.focus?.();
   });
-}
+};
 
-export function SpecsMarkdownModal({ title, text, path, onClose, onOpenFile, canOpen }) {
+export function SpecsMarkdownModal({ title, text, path, onClose, onOpenFile, canOpen }: SpecsMarkdownModalProps) {
   const projectFetch = useProjectFetch();
-  const boxRef = useRef(null);
-  const originalTriggerRef = useRef(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const originalTriggerRef = useRef(null) as MutableRefObject<HTMLElement | null>;
   const originalTriggerCapturedRef = useRef(false);
-  const displayedDocumentRef = useRef({ title, text, path });
-  const [content, setContent] = useState(text ?? null);
-  const [error, setError] = useState(null);
+  const displayedDocumentRef = useRef<SpecsDocumentIdentity>({ title, text, path });
+  const [content, setContent] = useState<string | null>(text ?? null);
+  const [error, setError] = useState<string | null>(null);
 
   useFocusLayoutEffect(() => {
     if (!originalTriggerCapturedRef.current) {
-      originalTriggerRef.current = document.activeElement;
+      originalTriggerRef.current = document.activeElement as HTMLElement | null;
       originalTriggerCapturedRef.current = true;
     }
     const box = boxRef.current;
-    (box?.querySelector('.modal-close') || box)?.focus();
+    ((box?.querySelector('.modal-close') as HTMLElement | null) || box)?.focus();
   }, []);
 
   useFocusLayoutEffect(() => {
     const previous = displayedDocumentRef.current;
     if (previous.title !== title || previous.text !== text || previous.path !== path) {
-      (boxRef.current?.querySelector('.modal-close') || boxRef.current)?.focus();
+      ((boxRef.current?.querySelector('.modal-close') as HTMLElement | null) || boxRef.current)?.focus();
     }
     displayedDocumentRef.current = { title, text, path };
   }, [title, text, path]);
@@ -72,7 +92,7 @@ export function SpecsMarkdownModal({ title, text, path, onClose, onOpenFile, can
     scheduleFocusRestore(opener);
   };
 
-  const onKeyDown = (event) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       handleClose();
