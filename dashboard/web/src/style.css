@@ -151,7 +151,6 @@
 @keyframes agent-event-pulse { 0% { box-shadow:0 0 0 0 var(--am-pulse); } 100% { box-shadow:0 0 0 .7rem var(--am-pulse-end); } }
 @media (min-width:761px) {
   main.app-main:has(.agent-memory) { display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:0; height:100dvh; min-height:0; overflow:hidden; padding:.55rem clamp(1rem,3vw,2.5rem); }
-  main.app-main:has(.agent-memory) > .header { margin-bottom:.4rem; padding-bottom:.45rem; }
   main.app-main:has(.agent-memory) > .sidebar--topbar { margin:0 0 .4rem; padding:.4rem .7rem; }
   main.app-main:has(.agent-memory) > .app-shell { min-height:0; overflow:hidden; }
   main.app-main:has(.agent-memory) .app-content { display:flex; min-height:0; overflow:hidden; padding:.4rem; }
@@ -296,69 +295,11 @@ h1, h2, h3, h4, h5 {
 
 /* ---------- header ---------- */
 
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  border-bottom: 1px solid var(--rule);
-  padding: 0.2rem 0 0.85rem;
-  margin-bottom: 1rem;
-}
-
-.header-brand {
-  min-width: 0;
-}
-
-.header-eyebrow {
-  margin: 0 0 0.1rem;
-  color: var(--guarana);
-  font: 600 0.62rem var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.wordmark {
-  font-family: var(--display);
-  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-  margin: 0;
-}
-
 .wordmark-sub {
   font-weight: 500;
   color: var(--ink);
   opacity: 0.7;
   letter-spacing: -0.02em;
-}
-
-.header-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem 0.55rem;
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--hairline);
-  background: var(--paper);
-  color: var(--ink);
-  padding: 0.28rem 0.5rem;
-  font-size: 0.68rem;
-  line-height: 1.35;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.pill--live {
-  border-color: var(--leaf);
-  color: var(--leaf);
 }
 
 .project-picker {
@@ -6024,7 +5965,6 @@ table.ledger.runs-table {
 }
 
 @media (max-width: 560px) {
-  .header-meta { width: 100%; justify-content: flex-start; }
   .project-picker { flex: 1 1 100%; }
   .project-picker-field { flex: 1 1 100%; justify-content: space-between; }
   .project-picker-field select { width: min(70vw, 22rem); }

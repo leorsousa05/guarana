@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PollIntervalContext, usePoll } from './hooks/usePoll.ts';
 import { addCurrentProject, ProjectIdContext, readSavedProjectId, removeRegisteredProject, resolveProjectSelection, saveProjectId } from './lib/projectApi.ts';
-import { Header } from './components/Header.jsx';
+import { Header } from './components/Header.tsx';
 import { ProjectSelector } from './components/ProjectSelector.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
 import { ErrorBanner } from './components/common.tsx';
