@@ -1,14 +1,11 @@
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const {
-  PLUGIN_BUNDLE, PLUGIN_NAME,
-  MEMORY_PLUGIN_BUNDLE, MEMORY_PLUGIN_NAME,
+  PLUGIN_ARTIFACTS,
   LEARNING_REVIEW_BUNDLE, LEARNING_REVIEW_NAME,
-  ORCHESTRATOR_PLUGIN_BUNDLE, ORCHESTRATOR_PLUGIN_NAME,
 } = require('../constants.js');
-const { pluginIsOurs, PLUGIN_MARKER, MEMORY_PLUGIN_MARKER, LEARNING_REVIEW_MARKER, ORCHESTRATOR_PLUGIN_MARKER } = require('../lib/guard.js');
+const { pluginIsOurs, PLUGIN_MARKER, MEMORY_PLUGIN_MARKER, ORCHESTRATOR_PLUGIN_MARKER } = require('../lib/guard.js');
 const {
   pluginTarget, memoryEngineTarget, memoryModuleTarget, orchestratorEngineTarget, skillEngineTarget, installManifestTarget,
 } = require('../lib/paths.js');
@@ -17,104 +14,16 @@ const agents = require('../lib/agents.js');
 const advisorProfiles = require('../lib/advisor-profiles.js');
 const profileArtifacts = require('../lib/profile-artifacts.js');
 const artifactTransaction = require('../lib/artifact-transaction.js');
+const planner = require('../lib/plugin-plan.js');
 const { stdoutLine, stderrLine, writeStdout } = require('../lib/io.js');
 
-const PLUGINS = [
-  { name: PLUGIN_NAME, bundle: PLUGIN_BUNDLE, marker: PLUGIN_MARKER },
-  { name: MEMORY_PLUGIN_NAME, bundle: MEMORY_PLUGIN_BUNDLE, marker: MEMORY_PLUGIN_MARKER },
-  { name: ORCHESTRATOR_PLUGIN_NAME, bundle: ORCHESTRATOR_PLUGIN_BUNDLE, marker: ORCHESTRATOR_PLUGIN_MARKER },
-];
-const LEGACY_PLUGIN_NAMES = new Set([LEARNING_REVIEW_NAME]);
+// Markers are the guard.js headers identifying each plugin's guarana-authored versions.
+const PLUGIN_MARKERS = { 'guarana-telemetry.js': PLUGIN_MARKER, 'guarana-memory.js': MEMORY_PLUGIN_MARKER, 'guarana-orchestrator.js': ORCHESTRATOR_PLUGIN_MARKER };
+const PLUGINS = PLUGIN_ARTIFACTS.map(({ name, bundle }) => ({ name, bundle, marker: PLUGIN_MARKERS[name] }));
 
-function hash(bytes) {
-  return crypto.createHash('sha256').update(bytes).digest('hex');
-}
-
-function maybeStat(target) {
-  try { return fs.lstatSync(target); } catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
-function readPluginEntries(manifest) {
-  if (!manifest || manifest.plugins === undefined) return null;
-  if (!Array.isArray(manifest.plugins)) {
-    throw new Error('refuse to use install manifest: invalid plugins entries');
-  }
-  const knownNames = new Set([...PLUGINS.map(({ name }) => name), ...LEGACY_PLUGIN_NAMES]);
-  const seen = new Set();
-  for (const entry of manifest.plugins) {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
-        typeof entry.path !== 'string' || !knownNames.has(entry.path) ||
-        typeof entry.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(entry.sha256) || seen.has(entry.path)) {
-      throw new Error('refuse to use install manifest: invalid plugin artifact entry');
-    }
-    seen.add(entry.path);
-  }
-  return manifest.plugins;
-}
-
-function preflightPlugins(useProject, action, enginePlan) {
-  const entries = readPluginEntries(enginePlan.manifest);
-  const tracked = entries ? new Map(entries.map((entry) => [entry.path, entry.sha256])) : null;
-  return PLUGINS.map((artifact) => {
-    const { name, bundle, marker } = artifact;
-    const target = pluginTarget(useProject, name);
-    const stat = maybeStat(target);
-    if (stat && (!stat.isFile() || stat.isSymbolicLink())) {
-      throw new Error(`refuse to ${action}: ${target} is not a regular plugin file`);
-    }
-    const exists = Boolean(stat);
-    const currentHash = exists ? hash(fs.readFileSync(target)) : null;
-    const expectedHash = tracked && tracked.get(name);
-    if (expectedHash && exists && currentHash !== expectedHash) {
-      throw new Error(`refuse to ${action}: managed plugin file was modified: ${target}`);
-    }
-    if (exists && !expectedHash && !pluginIsOurs(target, bundle, marker)) {
-      const detail = action === 'install'
-        ? 'exists and was not installed by guarana (content differs from bundle)'
-        : 'was not installed by guarana (content differs from bundle)';
-      throw new Error(`refuse to ${action}: ${target} ${detail}`);
-    }
-    return { ...artifact, target, exists, sha256: hash(fs.readFileSync(bundle)) };
-  });
-}
-
-function preflightLegacyLearningReview(useProject, action, manifest) {
-  const entries = readPluginEntries(manifest);
-  const tracked = entries?.find(({ path: name }) => name === LEARNING_REVIEW_NAME);
-  const target = pluginTarget(useProject, LEARNING_REVIEW_NAME);
-  const stat = maybeStat(target);
-  if (stat && (!stat.isFile() || stat.isSymbolicLink())) {
-    throw new Error(`refuse to ${action}: ${target} is not a regular plugin file`);
-  }
-  const exists = Boolean(stat);
-  if (!exists) return { name: LEARNING_REVIEW_NAME, target, exists: false };
-
-  const bytes = fs.readFileSync(target);
-  if (tracked && hash(bytes) !== tracked.sha256) {
-    throw new Error(`refuse to ${action}: managed plugin file was modified: ${target}`);
-  }
-  if (!tracked && !bytes.toString('utf8', 0, 512).includes(LEARNING_REVIEW_MARKER)) {
-    throw new Error(`refuse to ${action}: ${target} was not installed by guarana (content differs from bundle)`);
-  }
-  return { name: LEARNING_REVIEW_NAME, target, exists: true };
-}
-
-function preflightInstall(useProject, { pluginsOnly = false } = {}) {
-  if (!pluginsOnly) {
-    agents.assertInstallable(useProject);
-    advisorProfiles.assertInstallable(useProject);
-  }
-  const engines = engineArtifacts.preflight(useProject, 'install');
-  const plugins = preflightPlugins(useProject, 'install', engines);
-  const legacyLearningReview = preflightLegacyLearningReview(useProject, 'install', engines.manifest);
-  const profiles = pluginsOnly
-    ? { action: 'install', workers: [], advisor: [], groups: {}, removePaths: [] }
-    : profileArtifacts.preflight(useProject, 'install', engines);
-  return { engines, plugins, legacyLearningReview, profiles, profilesEnabled: !pluginsOnly };
-}
+const { hash, maybeStat, readPluginEntries, filesEqual } = planner;
+const preflightInstall = (useProject, options = {}) => planner.preflightInstall(useProject, { ...options, plugins: PLUGINS });
+const preflightUninstall = (useProject, options = {}) => planner.preflightUninstall(useProject, { ...options, plugins: PLUGINS });
 
 function pluginInstall(useProject, { quiet = false, preflight = null, pluginsOnly = false, skipTransaction = false, stdout = process.stdout } = {}) {
   const context = { stdout };
@@ -157,22 +66,6 @@ function pluginInstall(useProject, { quiet = false, preflight = null, pluginsOnl
   return artifactTransaction.run(artifactTransaction.pluginTargets(plan), apply);
 }
 
-function preflightUninstall(useProject, { pluginsOnly = false } = {}) {
-  if (pluginsOnly) {
-    const manifestFile = installManifestTarget(useProject);
-    const state = engineArtifacts.manifestState(manifestFile);
-    const manifest = { ...state, manifestFile, manifestExists: state.exists };
-    const plugins = preflightPlugins(useProject, 'uninstall', manifest);
-    const legacyLearningReview = preflightLegacyLearningReview(useProject, 'uninstall', manifest.manifest);
-    return { manifest, plugins, legacyLearningReview, pluginsOnly: true };
-  }
-  const engines = engineArtifacts.preflight(useProject, 'uninstall');
-  const plugins = preflightPlugins(useProject, 'uninstall', engines);
-  const legacyLearningReview = preflightLegacyLearningReview(useProject, 'uninstall', engines.manifest);
-  const profiles = profileArtifacts.preflight(useProject, 'uninstall', engines);
-  return { engines, plugins, legacyLearningReview, profiles };
-}
-
 function adoptPlugin(useProject, args, { stdout = process.stdout } = {}) {
   const usage = 'usage: guarana plugin adopt <plugin-file> --accept-current [--project]';
   if (args.length === 1 && args[0] !== '--accept-current') {
@@ -186,7 +79,7 @@ function adoptPlugin(useProject, args, { stdout = process.stdout } = {}) {
   const manifestFile = installManifestTarget(useProject);
   const manifestState = engineArtifacts.manifestState(manifestFile);
   if (!manifestState.exists) throw new Error(`refuse to adopt plugin: install manifest does not exist: ${manifestFile}`);
-  const entries = readPluginEntries(manifestState.manifest);
+  const entries = readPluginEntries(manifestState.manifest, PLUGINS);
   const matchingEntries = entries ? entries.filter(({ path: name }) => name === selected.name) : [];
   if (matchingEntries.length !== 1) {
     throw new Error(`refuse to adopt plugin: install manifest must contain exactly one tracked entry for ${selected.name}`);
@@ -262,14 +155,6 @@ function pluginUninstall(useProject, preflight = null, { pluginsOnly = false, sk
     return artifactTransaction.run(targets, apply);
   }
   return artifactTransaction.run(artifactTransaction.pluginTargets(plan), apply);
-}
-
-function filesEqual(a, b) {
-  try {
-    return fs.readFileSync(a).equals(fs.readFileSync(b));
-  } catch {
-    return false;
-  }
 }
 
 // Async engine health: load the deployed engine's tools and confirm the required

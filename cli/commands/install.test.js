@@ -112,9 +112,10 @@ it('renders a grouped, colored install summary only on an interactive TTY', asyn
       assert.equal(stderr, '');
       const plain = stdout.replace(/\u001b\[[0-9;]+m/g, '');
       assert.match(plain, new RegExp(`^Guarana ${VERSION.replace(/\./g, '\\.')} \\[installed\\]$`, 'm'));
-      assert.match(plain, /^\+-- Skills \[installed\] -> .*\.opencode\/skills\/guarana \(11\)$/m);
+      assert.match(plain, new RegExp(`^\\+-- Skills \\[installed\\] -> .*\\.opencode\\/skills\\/guarana \\(${SKILLS.length}\\)$`, 'm'));
       assert.match(plain, /^\+-- Plugins \[installed\] -> .*\.opencode\/plugins$/m);
-      assert.match(plain, /^\|   \|-- guarana:plan, guarana:build, guarana:code, guarana:verify$/m);
+      const firstSkillRow = SKILLS.slice(0, 4).map((skill) => `guarana:${skill}`).join(', ');
+      assert.ok(plain.includes(`|   |-- ${firstSkillRow}\n`), 'first skill row present');
       for (const name of [
         'guarana-telemetry.js', 'guarana-memory.js', 'guarana-orchestrator.js',
       ]) assert.ok(plain.includes(name), `missing plugin artifact ${name}`);
