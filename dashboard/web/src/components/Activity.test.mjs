@@ -13,7 +13,7 @@ const render = (element) => renderToStaticMarkup(element);
 test('Activity presents a live execution workbench with compact supporting signals', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Activity, activitySessionIDs, buildSessionTree, latestAdvisorForRoot, rootSessionFrom } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { Activity, activitySessionIDs, buildSessionTree, latestAdvisorForRoot, rootSessionFrom } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const { filterInjectionsForSession } = await vite.ssrLoadModule('/src/components/MemoryInjections.tsx');
   const summary = { runs: [
     { sessionID: 'advisor-child', parentSessionID: 'root-1', start: 200, status: 'busy', toolCalls: 1, tokens: 2, errors: 0 },
@@ -122,7 +122,7 @@ test('Activity presents a live execution workbench with compact supporting signa
 test('Activity keeps completed children out of the default page and exposes a count-labelled history trigger', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Activity } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { Activity } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const runs = [
     { sessionID: 'running-root', status: 'running', start: 1 },
     ...Array.from({ length: 22 }, (_, index) => ({
@@ -148,7 +148,7 @@ test('completed-subagent history is an accessible, bounded modal with selection 
   t.after(() => vite.close());
   const { CompletedSubagentsModal } = await vite.ssrLoadModule('/src/components/CompletedSubagentsModal.tsx');
   const modalSource = fs.readFileSync(path.join(webRoot, 'src/components/CompletedSubagentsModal.tsx'), 'utf8');
-  const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.jsx'), 'utf8');
+  const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.tsx'), 'utf8');
   const rows = Array.from({ length: 22 }, (_, index) => ({
     sessionID: `completed-sub-${index}`,
     agent: 'verify_worker',
@@ -194,8 +194,8 @@ test('completed-subagent history is an accessible, bounded modal with selection 
 test('OpenCode count is authoritative while Activity preserves telemetry details and completed history', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { ActivityContent } = await vite.ssrLoadModule('/src/components/Activity.jsx');
-  const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.jsx'), 'utf8');
+  const { ActivityContent } = await vite.ssrLoadModule('/src/components/Activity.tsx');
+  const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.tsx'), 'utf8');
   assert.match(activitySource, /usePoll\('\/api\/opencode\/active-subagents', 5000\)/);
   assert.doesNotMatch(activitySource, /\btick\b/);
   const summary = { runs: [
@@ -256,7 +256,7 @@ test('OpenCode count is authoritative while Activity preserves telemetry details
 test('selected terminal session detail remains renderable while stale active detail stays suppressed', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { selectedRunDetailIsRenderable } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { selectedRunDetailIsRenderable } = await vite.ssrLoadModule('/src/components/Activity.tsx');
 
   const terminalOnlyRuns = [
     { sessionID: 'root', status: 'running' },
@@ -281,8 +281,8 @@ test('selected terminal session detail remains renderable while stale active det
 test('OpenCode active workers are selectable, privacy-safe, and distinct from telemetry sessions', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { ActivityContent } = await vite.ssrLoadModule('/src/components/Activity.jsx');
-  const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.jsx'), 'utf8');
+  const { ActivityContent } = await vite.ssrLoadModule('/src/components/Activity.tsx');
+  const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.tsx'), 'utf8');
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
   const workers = [
     {
@@ -348,7 +348,7 @@ test('OpenCode active workers are selectable, privacy-safe, and distinct from te
 test('terminal timestamps use statusTs only for terminal states; nonterminal states stay last-observed', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { terminalTimeLabel } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { terminalTimeLabel } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const { fmtTs } = await vite.ssrLoadModule('/src/lib/format.ts');
   assert.equal(terminalTimeLabel({ status: 'completed', statusTs: 200, end: 175 }), `Completed · ${fmtTs(200)}`);
   assert.equal(terminalTimeLabel({ status: 'running', statusTs: 200, end: 175 }), `Last observed · ${fmtTs(175)}`);
@@ -358,7 +358,7 @@ test('terminal timestamps use statusTs only for terminal states; nonterminal sta
 test('selected-session timeline and memory history stay scoped and history is opt-in', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { SessionMemoryHistory, SessionTimeline, safeToolName } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { SessionMemoryHistory, SessionTimeline, safeToolName } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const events = [
     { ts: 100, type: 'tool', tool: 'read_file', sessionID: 'selected' },
     { ts: 101, type: 'tool', tool: 'write_file', sessionID: 'other', args: 'PRIVATE_ARGS' },
@@ -386,7 +386,7 @@ test('selected-session timeline and memory history stay scoped and history is op
 test('global events expose safe categories, newest-first order, and older-event disclosure', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { RecentActivity } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { RecentActivity } = await vite.ssrLoadModule('/src/components/Activity.tsx');
 
   assert.match(render(React.createElement(RecentActivity, { state: { data: null, error: null } })), /role="status">Loading live telemetry/);
   const error = render(React.createElement(RecentActivity, { state: { data: null, error: 'PRIVATE_ERROR_DETAIL' } }));
@@ -414,7 +414,7 @@ test('global events expose safe categories, newest-first order, and older-event 
 test('all emitted event categories render safe labels without private payload values', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { RecentActivity } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { RecentActivity } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const fixture = [
     'tool', 'tokens', 'session', 'todo', 'advisor-dispatch', 'advisor-execution',
     'telemetry-error', 'memory-error', 'memory-session', 'workflow', 'memory-injected', 'orchestrator-error',
@@ -436,7 +436,7 @@ test('all emitted event categories render safe labels without private payload va
 test('Advisor area keeps parent-scoped reason, configured/observed comparison, and safe status states', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { AdvisorPanel } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { AdvisorPanel } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const base = { configured: {}, onShowHistory() {} };
 
   const notCalled = render(React.createElement(AdvisorPanel, {
@@ -488,7 +488,7 @@ test('Advisor area keeps parent-scoped reason, configured/observed comparison, a
 test('Activity omits workflow task payload while retaining Advisor reason metadata', async (t) => {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const { Activity, AdvisorPanel } = await vite.ssrLoadModule('/src/components/Activity.jsx');
+  const { Activity, AdvisorPanel } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const task = 'task detail '.repeat(500);
   const reason = 'advisor rationale '.repeat(500);
   const activityHtml = render(React.createElement(Activity, {

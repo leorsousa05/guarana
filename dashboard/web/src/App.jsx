@@ -5,7 +5,7 @@ import { Header } from './components/Header.tsx';
 import { ProjectSelector } from './components/ProjectSelector.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { ErrorBanner } from './components/common.tsx';
-import { Activity, activitySessionIDs } from './components/Activity.jsx';
+import { Activity, activitySessionIDs } from './components/Activity.tsx';
 import { Runs } from './components/Runs.tsx';
 import { Specs } from './components/Specs.tsx';
 import { Memory } from './components/Memory.tsx';
