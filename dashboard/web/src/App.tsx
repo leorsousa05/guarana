@@ -6,7 +6,7 @@ import type { ProjectsResponse } from './lib/projectApi.ts';
 import { Header } from './components/Header.tsx';
 import { ProjectSelector } from './components/ProjectSelector.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
-import { ErrorBanner } from './components/common.tsx';
+import { ERROR_BANNER_CLASS, ErrorBanner } from './components/common.tsx';
 import { Activity, activitySessionIDs } from './components/Activity.tsx';
 import type { TelemetrySummary } from './components/activity/types.ts';
 import { Runs } from './components/Runs.tsx';
@@ -30,6 +30,7 @@ const DASHBOARD_POLL_MS = 5000;
 const WORKFLOW_SETTINGS_POLL_MS = 15000;
 const DEFAULT_REFRESH_SECONDS = 5;
 const STALE_PROJECT_NOTICE = 'The saved project is no longer available. Showing the current project instead.';
+const OPERATION_SHORTCUT_CLASS = 'inline-flex min-h-[2.75rem] items-center border-b border-[color:var(--hairline)] px-0 py-1 font-display text-[0.72rem] leading-[normal] font-semibold text-ink no-underline hover:border-[color:var(--guarana)] hover:text-[color:var(--guarana)] focus-visible:border-[color:var(--guarana)] focus-visible:text-[color:var(--guarana)]';
 
 type WorkflowPayload = NonNullable<ComponentProps<typeof Workflow>['data']>;
 type ProjectNotice = { type: 'error' | 'status'; text: string };
@@ -113,7 +114,7 @@ export default function App() {
   };
 
   if (!projectList || !selectedProjectId) {
-    return <main className="app-main"><p className={projectNotice?.type === 'error' ? 'error-banner' : 'loading'} role={projectNotice?.type === 'error' ? 'alert' : 'status'}>{projectNotice?.text || 'loading projects…'}</p></main>;
+    return <main className="app-main"><p className={projectNotice?.type === 'error' ? ERROR_BANNER_CLASS : 'opacity-60'} role={projectNotice?.type === 'error' ? 'alert' : 'status'}>{projectNotice?.text || 'loading projects…'}</p></main>;
   }
 
   const projectSelector = (
@@ -221,7 +222,7 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
   const lastEventTs = mergedEvents.length ? mergedEvents[mergedEvents.length - 1].ts : null;
   return (
     <main id="main-content" tabIndex={-1} className="app-main">
-      <a className="skip-link" href="#main-content">Skip to content</a>
+      <a className="absolute -left-[9999px] top-0 z-[100] bg-ink px-4 py-2 text-[color:var(--aril)] focus-visible:left-0" href="#main-content">Skip to content</a>
       <Header lastEventTs={lastEventTs} tickerTick={mergedEvents.length} projectSelector={projectSelector} />
       {active === 'agent-memory' && <Sidebar active={active} onSelect={selectView} variant="topbar" />}
       <div className={`app-shell${active === 'agent-memory' ? ' app-shell--topbar' : ''}`}>
@@ -230,17 +231,17 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
           {!['overview', 'operation', 'knowledge'].includes(active) && summary.error && <ErrorBanner text={summary.error} />}
           {!['overview', 'operation', 'knowledge'].includes(active) && !summary.data && !summary.error && <p className="loading" role="status">loading dashboard…</p>}
           {['overview', 'operation'].includes(active) && (
-            <section className="operation-home" aria-labelledby="operation-title">
-              <header className="operation-home-head">
-                <h1 id="operation-title">Operation</h1>
-                <p>Current project state and the signals around active work.</p>
-                <nav className="operation-shortcuts" aria-label="Operation destinations">
+            <section aria-labelledby="operation-title">
+              <header className="m-0 mb-[0.9rem] border-b border-[color:var(--hairline)] pb-3">
+                <h1 id="operation-title" className="m-0 font-display text-[clamp(1.3rem,2.4vw,1.7rem)] font-[650] leading-[1.15] tracking-[-0.025em]">Operation</h1>
+                <p className="m-0 mt-[0.35rem] max-w-[58ch] text-[0.8rem] opacity-75">Current project state and the signals around active work.</p>
+                <nav className="mt-[0.65rem] flex flex-wrap gap-[0.3rem_1rem]" aria-label="Operation destinations">
                   {[
                     ['now', 'Activity'],
                     ['runs', 'Runs'],
                     ['workflow', 'Workflow'],
                   ].map(([route, label]) => (
-                    <a key={route} href={`#/${route}`} onClick={(event) => {
+                    <a key={route} className={OPERATION_SHORTCUT_CLASS} href={`#/${route}`} onClick={(event) => {
                       event.preventDefault();
                       selectView(route);
                     }}>{label}</a>

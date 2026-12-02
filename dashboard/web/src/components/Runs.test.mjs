@@ -38,12 +38,12 @@ test('Runs renders the full session ledger fields, matching status, counts, and 
   assert.match(html, /RUNNING/); // session.created is presented as running
   assert.match(html, /runs-status--running/);
   assert.match(html, /ERROR/);
-  assert.match(html, /stamp--bad/);
+  assert.match(html, /stamp border-\[color:var\(--guarana\)\]!/);
   assert.ok(html.includes(new Date(started).toLocaleString()));
   assert.match(html, /1\.2s/);
-  assert.match(html, /class="runs-number" data-label="tool calls">7<\/td>/);
+  assert.match(html, /class="whitespace-nowrap min-w-\[5\.5rem\] font-medium" data-label="tool calls">7<\/td>/);
   assert.match(html, /12,345/);
-  assert.match(html, /class="runs-number num--err" data-label="errors">2<\/td>/);
+  assert.match(html, /class="whitespace-nowrap min-w-\[5\.5rem\] font-medium text-\[color:var\(--guarana\)\]" data-label="errors">2<\/td>/);
   assert.match(html, /aria-describedby="runs-row-instructions"/);
   assert.match(html, /all projects \(3\)/);
   assert.match(html, /alpha \(1\)/);

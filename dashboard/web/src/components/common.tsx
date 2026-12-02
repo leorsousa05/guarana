@@ -1,8 +1,10 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 
+export const ERROR_BANNER_CLASS = 'border border-[color:var(--guarana)] px-4 py-[0.9rem] text-[color:var(--guarana)]';
+
 export function EmptyState({ copy, hint }: { copy: ReactNode; hint?: ReactNode }) {
   return (
-    <p className="empty-copy">
+    <p className="border border-[color:var(--hairline)] px-4 py-[0.9rem]">
       {copy}
       {hint && <> <code>{hint}</code></>}
     </p>
@@ -10,7 +12,7 @@ export function EmptyState({ copy, hint }: { copy: ReactNode; hint?: ReactNode }
 }
 
 export function ErrorBanner({ text }: { text: ReactNode }) {
-  return <p className="error-banner" role="alert">{text}</p>;
+  return <p className={ERROR_BANNER_CLASS} role="alert">{text}</p>;
 }
 
 export function handleTabKeyDown(
@@ -38,6 +40,10 @@ export function handleTabKeyDown(
 
 const GOOD = new Set(['pass', 'shipped', 'ok', 'live', 'done']);
 const BAD = new Set(['fail', 'error', 'failed', 'blocked']);
+// `stamp` stays as the element hook: Runs targets `.stamp` from its status variants.
+// Tone utilities use `!` because the unlayered `.stamp` base rule in style.css sets the same colors.
+const STAMP_BAD_CLASS = 'border-[color:var(--guarana)]! text-[color:var(--guarana)]!';
+const STAMP_GOOD_CLASS = 'border-[color:var(--leaf)]! text-[color:var(--leaf)]!';
 
 export function Stamp({ word }: { word?: unknown }) {
   const w = String(word || '')
@@ -45,9 +51,9 @@ export function Stamp({ word }: { word?: unknown }) {
     .trim();
   if (!w || w.toLowerCase() === 'unknown') return <span>—</span>;
   const cls = BAD.has(w.toLowerCase())
-    ? 'stamp stamp--bad'
+    ? `stamp ${STAMP_BAD_CLASS}`
     : GOOD.has(w.toLowerCase())
-      ? 'stamp stamp--good'
+      ? `stamp ${STAMP_GOOD_CLASS}`
       : 'stamp';
   return <span className={cls}>{w.toUpperCase()}</span>;
 }

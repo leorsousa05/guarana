@@ -62,7 +62,7 @@ export function Runs({ summary, mergedEvents }: RunsProps) {
       <header className="mt-6 mb-3 flex items-end justify-between gap-[0.75rem_1.5rem] border-b border-ink pb-[0.55rem] [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:items-start [@media(max-width:700px)]:gap-[0.2rem]">
         <div>
           <p className="m-0 mb-[0.15rem] font-display text-[0.66rem] font-medium leading-[normal] tracking-[0.1em] uppercase text-ink opacity-[0.68]">Session register</p>
-          <h2 className="section-title flex! items-baseline! gap-[0.65rem]! m-0! border-0! p-0! text-[1.35rem]! tracking-[0.025em]!">Runs <span className="border-l border-[color:var(--hairline)] pl-[0.65rem] font-mono font-medium text-[0.86rem] leading-[normal] tracking-normal tabular-nums" aria-label={`${summary.runs.length} runs`}>{summary.runs.length}</span></h2>
+          <h2 className="flex! items-baseline! gap-[0.65rem]! m-0! border-0! p-0! font-display font-bold uppercase text-[1.35rem]! tracking-[0.025em]!">Runs <span className="border-l border-[color:var(--hairline)] pl-[0.65rem] font-mono font-medium text-[0.86rem] leading-[normal] tracking-normal tabular-nums" aria-label={`${summary.runs.length} runs`}>{summary.runs.length}</span></h2>
         </div>
         <p className="m-0 max-w-[38ch] text-right text-[0.78rem] opacity-[0.72] [@media(max-width:700px)]:text-left" id="runs-row-instructions">Select a session to inspect its event stream.</p>
       </header>
@@ -106,11 +106,10 @@ export function Runs({ summary, mergedEvents }: RunsProps) {
               <th>errors</th>
             </tr>
           </thead>
-          <tbody className="[&_td:not([colspan])]:pt-[0.58rem]! [&_td:not([colspan])]:pb-[0.58rem]! [&_tr:hover>td]:bg-hover [&_tr:focus-visible>td]:bg-hover [&_tr.selected>td]:bg-hover [&_tr:focus-visible]:outline-none [&_tr:focus-visible>td:first-child]:shadow-[inset_3px_0_0_var(--guarana)] [&_.runs-number]:whitespace-nowrap [&_.runs-number]:min-w-[5.5rem] [&_.runs-number]:font-medium [@media(max-width:520px)]:block [@media(max-width:520px)]:[&_tr[tabindex]]:grid [@media(max-width:520px)]:[&_tr[tabindex]]:grid-cols-[repeat(2,minmax(0,1fr))] [@media(max-width:520px)]:[&_tr[tabindex]]:min-w-0 [@media(max-width:520px)]:[&_tr[tabindex]]:border-b [@media(max-width:520px)]:[&_tr[tabindex]]:border-ink [@media(max-width:520px)]:[&_tr[tabindex]]:py-[0.35rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:grid [@media(max-width:520px)]:[&_tr[tabindex]>td]:grid-cols-[minmax(3.7rem,0.55fr)_minmax(0,1fr)] [@media(max-width:520px)]:[&_tr[tabindex]>td]:items-baseline [@media(max-width:520px)]:[&_tr[tabindex]>td]:gap-[0.15rem_0.35rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:min-w-0 [@media(max-width:520px)]:[&_tr[tabindex]>td]:border-0! [@media(max-width:520px)]:[&_tr[tabindex]>td]:p-[0.22rem_0.3rem]! [@media(max-width:520px)]:[&_tr[tabindex]>td]:text-left [@media(max-width:520px)]:[&_tr[tabindex]>td]:whitespace-normal [@media(max-width:520px)]:[&_tr[tabindex]>td]:[overflow-wrap:anywhere] [@media(max-width:520px)]:[&_tr[tabindex]>td]:text-[0.66rem]! [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:content-[attr(data-label)] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:text-ink [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:font-mono [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:text-[0.55rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:leading-[normal] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:uppercase [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:opacity-[0.62]">
+          <tbody className="[&_td:not([colspan])]:pt-[0.58rem]! [&_td:not([colspan])]:pb-[0.58rem]! [&_tr:hover>td]:bg-hover [&_tr:focus-visible>td]:bg-hover [&_tr[aria-selected=true]>td]:bg-hover [&_tr:focus-visible]:outline-none [&_tr:focus-visible>td:first-child]:shadow-[inset_3px_0_0_var(--guarana)] [@media(max-width:520px)]:block [@media(max-width:520px)]:[&_tr[tabindex]]:grid [@media(max-width:520px)]:[&_tr[tabindex]]:grid-cols-[repeat(2,minmax(0,1fr))] [@media(max-width:520px)]:[&_tr[tabindex]]:min-w-0 [@media(max-width:520px)]:[&_tr[tabindex]]:border-b [@media(max-width:520px)]:[&_tr[tabindex]]:border-ink [@media(max-width:520px)]:[&_tr[tabindex]]:py-[0.35rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:grid [@media(max-width:520px)]:[&_tr[tabindex]>td]:grid-cols-[minmax(3.7rem,0.55fr)_minmax(0,1fr)] [@media(max-width:520px)]:[&_tr[tabindex]>td]:items-baseline [@media(max-width:520px)]:[&_tr[tabindex]>td]:gap-[0.15rem_0.35rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:min-w-0 [@media(max-width:520px)]:[&_tr[tabindex]>td]:border-0! [@media(max-width:520px)]:[&_tr[tabindex]>td]:p-[0.22rem_0.3rem]! [@media(max-width:520px)]:[&_tr[tabindex]>td]:text-left [@media(max-width:520px)]:[&_tr[tabindex]>td]:whitespace-normal [@media(max-width:520px)]:[&_tr[tabindex]>td]:[overflow-wrap:anywhere] [@media(max-width:520px)]:[&_tr[tabindex]>td]:text-[0.66rem]! [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:content-[attr(data-label)] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:text-ink [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:font-mono [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:text-[0.55rem] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:leading-[normal] [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:uppercase [@media(max-width:520px)]:[&_tr[tabindex]>td]:before:opacity-[0.62]">
             {visible.map((r) => (
               <tr
                 key={r.sessionID}
-                className={selected === r.sessionID ? 'selected' : ''}
                 tabIndex={0}
                 aria-selected={selected === r.sessionID}
                 aria-describedby="runs-row-instructions"
@@ -135,9 +134,9 @@ export function Runs({ summary, mergedEvents }: RunsProps) {
                 </td>
                 <td className="whitespace-nowrap" data-label="started">{fmtTs(r.start)}</td>
                 <td className="whitespace-nowrap" data-label="duration">{fmtDur(r.durationMs)}</td>
-                <td className="runs-number" data-label="tool calls">{r.toolCalls.toLocaleString()}</td>
-                <td className="runs-number" data-label="tokens">{r.tokens.toLocaleString()}</td>
-                <td className={`runs-number${r.errors > 0 ? ' num--err' : ''}`} data-label="errors">{r.errors.toLocaleString()}</td>
+                <td className="whitespace-nowrap min-w-[5.5rem] font-medium" data-label="tool calls">{r.toolCalls.toLocaleString()}</td>
+                <td className="whitespace-nowrap min-w-[5.5rem] font-medium" data-label="tokens">{r.tokens.toLocaleString()}</td>
+                <td className={`whitespace-nowrap min-w-[5.5rem] font-medium${r.errors > 0 ? ' text-[color:var(--guarana)]' : ''}`} data-label="errors">{r.errors.toLocaleString()}</td>
               </tr>
             ))}
             {filtered.length === 0 && (
