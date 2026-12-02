@@ -107,7 +107,7 @@ test('Models provides searchable role comboboxes, model variants, manual fallbac
   assert.deepEqual(comboboxKeyAction('ArrowUp', -1, 3), { activeIndex: 2 });
   assert.deepEqual(comboboxKeyAction('Enter', 1, 3), { select: 1 });
   assert.deepEqual(comboboxKeyAction('Escape', 1, 3), { close: true });
-  const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/Models.tsx'), 'utf8');
+  const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/models/ModelsForm.tsx'), 'utf8');
   assert.match(html, /Use this ID/);
   assert.match(html, /<code>anthropic<\/code><span class="models-source-label">Project<\/span>/);
   assert.match(html, /<code>claude-opus-4<\/code><span class="models-source-label">Project<\/span>/);
