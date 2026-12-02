@@ -13,9 +13,11 @@ interface MemoryGraphFiltersProps {
   onRelChange: (value: string) => void;
 }
 
+const FIELDSET_CLASS = 'flex flex-wrap items-end gap-[0.45rem_0.8rem] min-w-0 m-0 mb-[0.65rem] border-0 border-b border-[color:var(--hairline)] p-0 pb-[0.6rem] [&>legend]:p-0 [&>legend]:font-display [&>legend]:font-[600] [&>legend]:text-[0.74rem] [&>legend]:leading-[normal] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[0.2rem] [&_label]:text-ink [&_label]:font-mono [&_label]:text-[0.68rem] [&_label]:leading-[normal] [&_input]:min-w-0 [&_input]:max-w-full [&_input]:w-[min(19rem,100%)] [&_input]:border [&_input]:border-[color:var(--hairline)] [&_input]:rounded-none [&_input]:bg-transparent [&_input]:text-ink [&_input]:py-[0.25rem] [&_input]:px-[0.35rem] [&_input]:[font:0.72rem_var(--mono)] [&_select]:min-w-0 [&_select]:max-w-full [&_select]:border [&_select]:border-[color:var(--hairline)] [&_select]:rounded-none [&_select]:bg-transparent [&_select]:text-ink [&_select]:py-[0.25rem] [&_select]:px-[0.35rem] [&_select]:[font:0.72rem_var(--mono)] [@media(max-width:520px)]:[&_label]:flex-[1_1_100%] [@media(max-width:520px)]:[&_label]:w-full [@media(max-width:520px)]:[&_input]:w-full [@media(max-width:520px)]:[&_select]:w-full';
+
 export function MemoryGraphFilters({ projectOnly, globalPreferencesOnly, query, typeFilter, scopeFilter, relFilter, onQueryChange, onTypeChange, onScopeChange, onRelChange }: MemoryGraphFiltersProps) {
   return (
-      <fieldset className="mem-graph-filters">
+      <fieldset className={FIELDSET_CLASS}>
         <legend>{globalPreferencesOnly ? 'Filter global preferences and relationships' : projectOnly ? 'Filter project memories and relationships' : 'Filter memories and relationships'}</legend>
         <label>Text<input type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} aria-label={globalPreferencesOnly ? 'Filter global preferences by text' : 'Filter memories by text'} placeholder="intent or summary" /></label>
         <label>Type<select value={typeFilter} onChange={(event) => onTypeChange(event.target.value)} aria-label={globalPreferencesOnly ? 'Filter global preferences by type' : 'Filter memories by type'}>

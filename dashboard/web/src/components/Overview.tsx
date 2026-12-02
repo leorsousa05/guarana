@@ -24,6 +24,10 @@ export const OVERVIEW_GRAPH_ENDPOINTS = {
 
 const MEMORY_SCOPES = ['project', 'global'];
 
+const WORKBENCH_CLASS = 'grid grid-cols-[minmax(14rem,0.78fr)_minmax(0,1.22fr)] gap-[clamp(0.7rem,2vw,1.4rem)] min-h-0 overflow-hidden [@media(max-width:840px)]:grid-cols-[minmax(0,1fr)] [@media(max-width:840px)]:grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)] [@media(max-width:840px)]:gap-[0.35rem]';
+const OPERATIONS_CLASS = 'grid grid-rows-[minmax(0,1.35fr)_repeat(3,minmax(4.5rem,0.65fr))] gap-[0.55rem] min-w-0 min-h-0 [@media(max-width:840px)]:grid-cols-[repeat(2,minmax(0,1fr))] [@media(max-width:840px)]:grid-rows-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] [@media(max-width:840px)]:gap-[0.2rem_0.75rem]';
+const GRAPHS_CLASS = 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[clamp(0.4rem,1vw,0.8rem)] min-w-0 min-h-0 overflow-hidden';
+
 export interface OverviewContentProps {
   summary?: TelemetrySummary | null; summaryError?: unknown; summaryLoading?: boolean; workflow?: Workflow | null; workflowLoading?: boolean;
   workflowError?: unknown; state?: ProjectState | null; workers?: Poll<WorkersData>; advisorHistory?: Poll<AdvisorHistoryData>;
@@ -71,15 +75,15 @@ export function OverviewContent({ summary, summaryError, summaryLoading, workflo
     <div className="ov" aria-label="Overview">
       <ContextStrip workflow={workflow} workflowLoading={workflowLoading} workflowError={workflowError} state={state} />
       <InnerLoop />
-      <div className="ov-workbench">
-        <div className="ov-operations">
+      <div className={WORKBENCH_CLASS}>
+        <div className={OPERATIONS_CLASS}>
           <WorkersPanel state={workers} />
           <AdvisorPanel summary={summary} summaryError={summaryError} summaryLoading={summaryLoading} history={advisorHistory} />
           <LearningReviewHistory state={learningReviewHistory} />
           <InjectionPanel state={injections} summary={summary} summaryError={summaryError} injection={injection}
             graphStates={graphStates} models={models} selectedIds={selectedIds} onSelect={onSelect} />
         </div>
-        <div className="ov-graphs" role="group" aria-label="Scoped memory knowledge maps">
+        <div className={GRAPHS_CLASS} role="group" aria-label="Scoped memory knowledge maps">
           <ReadOnlyMemoryGraph scope="project" title="Project knowledge" graphState={projectGraph} model={models.project}
             selectedId={selectedIds.project} onSelect={(id) => onSelect('project', id)} />
           <ReadOnlyMemoryGraph scope="global" title="User preferences" graphState={globalGraph} model={models.global}

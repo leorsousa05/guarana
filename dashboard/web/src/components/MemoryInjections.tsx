@@ -2,6 +2,18 @@ import { useState } from 'react';
 import { fmtTs } from '../lib/format.ts';
 import { usePoll, type PollState } from '../hooks/usePoll.ts';
 import { EmptyState, ErrorBanner } from './common.tsx';
+import { memoryScopeClass } from './memory/memoryGraphModel.ts';
+
+const ROOT_CLASS = 'min-w-0';
+const HEADING_CLASS = 'flex items-baseline justify-between gap-4 mt-[0.4rem] mb-4 mx-0 border-b border-ink pb-[0.65rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[1.35rem] [&_h3]:leading-[normal] [&_p]:max-w-[38rem] [&_p]:mt-[0.25rem] [&_p]:mb-0 [&_p]:text-ink [&_p]:[font-family:system-ui,sans-serif] [&_p]:text-[0.88rem] [&_time]:font-mono [&_time]:text-[0.75rem] [&_time]:leading-[normal] [&_time]:whitespace-nowrap';
+const LAYOUT_CLASS = 'min-w-0 grid grid-cols-[minmax(0,1.45fr)_minmax(14rem,0.75fr)] gap-4 items-start [@media(max-width:840px)]:grid-cols-[minmax(0,1fr)]';
+const RECORDS_CLASS = 'min-w-0 [&_h4]:m-0 [&_h4]:mb-[0.45rem] [&_h4]:font-display [&_h4]:font-[600] [&_h4]:text-[0.9rem] [&_h4]:leading-[normal] [&>ol]:list-none [&>ol]:min-w-0 [&>ol]:m-0 [&>ol]:p-0 [&>ol]:border-t [&>ol]:border-ink [&>ol]:max-h-[36rem] [&>ol]:overflow-y-auto [&>ol]:overscroll-contain [@media(max-width:840px)]:[&>ol]:max-h-[14rem] [&>ol>li]:min-w-0 [&>ol>li]:border-b [&>ol>li]:border-[color:var(--hairline)]';
+const RECORD_CLASS = 'grid w-full min-w-0 gap-[0.22rem] border-0 border-l-[3px] border-l-transparent bg-transparent text-ink py-[0.65rem] px-[0.55rem] text-left cursor-pointer hover:bg-hover focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-[-2px]';
+const RECORD_ACTIVE_CLASS = 'grid w-full min-w-0 gap-[0.22rem] border-0 border-l-[3px] border-l-[color:var(--guarana)] bg-hover text-ink py-[0.65rem] px-[0.55rem] text-left cursor-pointer hover:bg-hover focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-[-2px]';
+const RECORD_META_CLASS = 'flex flex-wrap items-baseline gap-[0.25rem_0.65rem]';
+const RECORD_INTENT_CLASS = '[overflow-wrap:anywhere] font-display font-[600] text-[0.98rem] leading-[1.35]';
+const LINKS_CLASS = 'mt-4 min-w-0 [&>ul]:list-none [&>ul]:min-w-0 [&>ul]:m-0 [&>ul]:p-0 [&>ul]:border-t [&>ul]:border-ink [&>ul>li]:min-w-0 [&>ul>li]:border-b [&>ul>li]:border-[color:var(--hairline)] [&>ul>li]:py-[0.45rem] [&>ul>li]:px-[0.35rem] [&>ul>li]:[overflow-wrap:anywhere] [&>ul>li]:[font:0.83rem/1.45_system-ui,sans-serif] [&_h4]:m-0 [&_h4]:mb-[0.45rem] [&_h4]:font-display [&_h4]:font-[600] [&_h4]:text-[0.9rem] [&_h4]:leading-[normal]';
+const LINK_PHRASE_CLASS = 'text-[color:var(--leaf)] font-mono text-[0.68rem] leading-[normal] uppercase';
 
 interface InjectedMemory {
   scope: string;
@@ -103,7 +115,7 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
   };
 
   if (history.error) return <ErrorBanner text={history.error} />;
-  if (!history.data) return <p className="loading" role="status">loading memory history…</p>;
+  if (!history.data) return <p className="opacity-[0.6]" role="status">loading memory history…</p>;
   if (history.data.error) return <ErrorBanner text={history.data.error} />;
 
   if (!injections.length) {
@@ -119,8 +131,8 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
         ? 'This historical area covers older project-context events only; project memories are not injected now.'
         : 'Global preferences and task-relevant project memories will appear after an assistant turn.';
     return (
-      <div className="memory-injections">
-        <header className="memory-injection-heading">
+      <div className={ROOT_CLASS}>
+        <header className={HEADING_CLASS}>
           <h3>{historical ? 'Legacy project injection history' : heading}</h3>
           <p>{scope === 'global' ? 'User preferences that reached the assistant context.' : historical ? 'Older project-context history only. Project memories are not injected now.' : scope === 'project' ? 'Project memories are shown in this scoped history.' : 'Memories added to the assistant&rsquo;s context appear here.'}</p>
         </header>
@@ -134,8 +146,8 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
   const historyHeading = scope === 'global' ? 'Recent preference injections' : scope === 'project' ? 'Recent project injections' : 'Recent memory injections';
 
   return (
-    <div className="memory-injections">
-      <header className="memory-injection-heading">
+    <div className={ROOT_CLASS}>
+      <header className={HEADING_CLASS}>
         <div>
           <h3>{historical ? 'Legacy project injection history' : scope === 'global' ? 'Global preference injection history' : scope === 'project' ? 'Project injection history' : 'Injected memory'}</h3>
           <p>
@@ -148,8 +160,8 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
         <time dateTime={injection.ts ? new Date(injection.ts).toISOString() : undefined}>{fmtTs(injection.ts)}</time>
       </header>
 
-      <div className="memory-injection-layout">
-        <section className="memory-injected-records" aria-label={`${memoryHeading} in this injection`}>
+      <div className={LAYOUT_CLASS}>
+        <section className={RECORDS_CLASS} aria-label={`${memoryHeading} in this injection`}>
           <h4>{memoryHeading}</h4>
           <ol>
             {memories.map((node) => {
@@ -159,17 +171,17 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
                 <li key={key}>
                   <button
                     type="button"
-                    className={`memory-injected-record${selected ? ' memory-injected-record--active' : ''}`}
+                    className={selected ? RECORD_ACTIVE_CLASS : RECORD_CLASS}
                     aria-pressed={selected}
                     aria-label={`Select ${node.scope} ${node.type} memory: ${node.intent || node.id}`}
                     onClick={() => setSelectedNodeKey(key)}
                   >
-                    <span className="memory-injected-meta">
+                    <span className={RECORD_META_CLASS}>
                       <span className="memory-folio-type">{node.type}</span>
-                      <span className={`memory-scope memory-scope--${node.scope}`}>{node.scope}</span>
+                      <span className={memoryScopeClass(node.scope)}>{node.scope}</span>
                       {node.available === false && <span className="memory-unavailable">node no longer exists</span>}
                     </span>
-                    <span className="memory-injected-intent">{node.intent || node.id}</span>
+                    <span className={RECORD_INTENT_CLASS}>{node.intent || node.id}</span>
                     <span className="memory-injected-summary">
                       {node.summary || (node.available === false ? 'Memory text is no longer available.' : 'No summary stored.')}
                     </span>
@@ -180,15 +192,15 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
           </ol>
 
           {(injection.edges?.length ?? 0) > 0 && (
-            <section className="memory-injected-links" aria-label="Typed relationships between injected memories">
+            <section className={LINKS_CLASS} aria-label="Typed relationships between injected memories">
               <h4>Related records</h4>
               <ul>
                 {injection.edges?.map((edge, index) => {
                     const { fromText, phrase, toText } = injectedRelationshipText(edge, memories);
                     return (
                       <li key={`${edge.scope}:${edge.from}:${edge.to}:${edge.rel}:${index}`} aria-label={`${fromText} ${phrase} ${toText}; relation type ${edge.rel}`}>
-                        <span className="memory-injected-link-line">
-                          {fromText} <span className="memory-injected-link-phrase">{phrase}</span> {toText}
+                        <span className="block">
+                          {fromText} <span className={LINK_PHRASE_CLASS}>{phrase}</span> {toText}
                         </span>
                       </li>
                     );
@@ -205,7 +217,7 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
               <li key={entry.id}>
                 <button
                   type="button"
-                  className={`memory-injection-entry${entry.id === injection.id ? ' memory-injection-entry--active' : ''}`}
+                  className={entry.id === injection.id ? 'memory-injection-entry memory-injection-entry--active' : 'memory-injection-entry'}
                   aria-pressed={entry.id === injection.id}
                   onClick={() => selectInjection(entry)}
                 >

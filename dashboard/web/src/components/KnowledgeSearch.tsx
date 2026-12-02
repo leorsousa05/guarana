@@ -35,6 +35,9 @@ type SourceStates = Record<SourceId, SourceState>;
 type SourceUpdate = (id: SourceId, state: SourceState) => void;
 type SelectRoute = (route: string) => void;
 
+const SEARCH_STATE_CLASS = 'mt-[0.55rem] mb-0 text-[0.7rem] [overflow-wrap:anywhere]';
+const RESULTS_SCOPE_CLASS = 'flex-none font-mono font-[500] text-[0.58rem] leading-[normal] text-healthy uppercase';
+
 interface TrackerRow {
   skill?: unknown;
   status?: unknown;
@@ -231,22 +234,22 @@ function SourceResults({ source, state, query, onSelect }: {
 }) {
   const scopeFor = SOURCE_GROUPS.find(({ id }) => id === source.id)?.scope;
   return (
-    <section className="knowledge-results-source" aria-label={`${source.label} results`}>
-      <header className="knowledge-results-source-head">
+    <section className="min-w-0 border border-[color:var(--hairline)] bg-canvas p-[0.65rem]" aria-label={`${source.label} results`}>
+      <header className="flex items-start justify-between gap-2 border-b border-[color:var(--hairline)] pb-[0.4rem] [&_h3]:min-w-0 [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[0.78rem] [&_h3]:leading-[1.35] [&_h3]:[overflow-wrap:anywhere]">
         <h3>{source.label}</h3>
-        <span className="knowledge-results-scope">{scopeFor}</span>
+        <span className={RESULTS_SCOPE_CLASS}>{scopeFor}</span>
       </header>
-      {state.status === 'loading' && <p className="knowledge-search-state" role="status">Searching {source.label}…</p>}
-      {state.status === 'error' && <p className="knowledge-search-state knowledge-search-state--error" role="alert">Unable to search {source.label}: {state.error}</p>}
+      {state.status === 'loading' && <p className={SEARCH_STATE_CLASS} role="status">Searching {source.label}…</p>}
+      {state.status === 'error' && <p className={`${SEARCH_STATE_CLASS} text-critical`} role="alert">Unable to search {source.label}: {state.error}</p>}
       {state.status === 'ready' && state.results.length === 0 && (
-        <p className="knowledge-search-state" role="status">No {source.label} results match “{query}”.</p>
+        <p className={SEARCH_STATE_CLASS} role="status">No {source.label} results match “{query}”.</p>
       )}
       {state.status === 'ready' && state.results.length > 0 && (
-        <ul className="knowledge-result-list">
+        <ul className="list-none m-0 p-0 [&>li+li]:border-t [&>li+li]:border-[color:var(--hairline)]">
           {state.results.map((result) => (
             <li key={result.id}>
-              <article className="knowledge-result">
-                {result.scope && <span className="knowledge-results-scope">{result.scope}</span>}
+              <article className="min-w-0 py-[0.5rem] [&>a]:flex [&>a]:items-baseline [&>a]:justify-between [&>a]:gap-2 [&>a]:text-ink [&>a]:font-display [&>a]:font-[600] [&>a]:text-[0.74rem] [&>a]:leading-[1.35] [&>a]:[overflow-wrap:anywhere] [&>a]:decoration-[color:var(--hairline)] [&>a]:underline-offset-[0.18em] [&>a:hover]:text-[color:var(--guarana)] [&>a:focus-visible]:text-[color:var(--guarana)] [&>p]:mt-[0.25rem] [&>p]:mb-0 [&>p]:text-[0.68rem] [&>p]:opacity-[0.78] [&>p]:[overflow-wrap:anywhere]">
+                {result.scope && <span className={RESULTS_SCOPE_CLASS}>{result.scope}</span>}
                 <a
                   href={`#/${source.route}`}
                   aria-label={`${source.action}: ${result.title}`}
@@ -256,7 +259,7 @@ function SourceResults({ source, state, query, onSelect }: {
                   } : undefined}
                 >
                   <span>{result.title}</span>
-                  <span className="knowledge-result-action">{source.action}</span>
+                  <span className="flex-none font-mono font-[500] text-[0.56rem] leading-[normal] text-[color:var(--guarana)]">{source.action}</span>
                 </a>
                 {result.detail && <p>{result.detail}</p>}
               </article>
@@ -274,7 +277,7 @@ export function KnowledgeResults({ sources, query, onSelect }: {
   onSelect?: SelectRoute;
 }) {
   return (
-    <div className="knowledge-results" aria-label={`Search results for ${query}`}>
+    <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.65rem] [@media(max-width:520px)]:grid-cols-[minmax(0,1fr)]" aria-label={`Search results for ${query}`}>
       {SOURCE_GROUPS.map((source) => (
         <SourceResults key={source.id} source={source} state={sources[source.id]} query={query} onSelect={onSelect} />
       ))}
@@ -307,11 +310,11 @@ export function KnowledgeSearch({ onSelect }: { onSelect?: SelectRoute }) {
 
   return (
     <section className="knowledge-search" aria-labelledby="knowledge-search-title">
-      <header className="knowledge-search-head">
+      <header className="mb-[0.65rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[650] [&_h2]:text-[1rem] [&_h2]:leading-[1.3] [&_p]:max-w-[68ch] [&_p]:mt-[0.25rem] [&_p]:mb-0 [&_p]:text-[0.76rem] [&_p]:opacity-[0.76]">
         <h2 id="knowledge-search-title">Search knowledge</h2>
         <p>Search project records and documents alongside confirmed global preferences and skills. Reads happen only when submitted.</p>
       </header>
-      <form className="knowledge-search-form" onSubmit={submit}>
+      <form className="grid gap-[0.35rem] mb-[0.8rem] [&>label]:font-mono [&>label]:font-[600] [&>label]:text-[0.7rem] [&>label]:leading-[normal] [&>div]:flex [&>div]:flex-wrap [&>div]:gap-[0.45rem] [&_input]:flex-[1_1_18rem] [&_input]:min-w-0 [&_input]:min-h-[2.65rem] [&_input]:border [&_input]:border-[color:var(--hairline)] [&_input]:bg-paper [&_input]:text-ink [&_input]:px-[0.7rem] [&_input]:py-[0.55rem] [&_button]:min-h-[2.65rem] [&_button]:border [&_button]:border-ink [&_button]:bg-rail [&_button]:text-rail-ink [&_button]:px-4 [&_button]:py-[0.45rem] [&_button]:font-mono [&_button]:font-[600] [&_button]:text-[0.72rem] [&_button]:leading-[normal] [&_button]:cursor-pointer [&_button:hover]:border-[color:var(--guarana)] [@media(max-width:520px)]:[&_input]:basis-full [@media(max-width:520px)]:[&_button]:w-full" onSubmit={submit}>
         <label htmlFor="knowledge-search-input">Search all knowledge sources</label>
         <div>
           <input

@@ -56,6 +56,17 @@ const EVENT_LABELS: Readonly<Record<string, string>> = Object.freeze({
 });
 const ERROR_EVENT_TYPES: ReadonlySet<string> = new Set(['telemetry-error', 'memory-error', 'orchestrator-error', 'error']);
 
+const STATE_CLASS = 'my-[0.15rem] text-[0.65rem] leading-[1.35] [overflow-wrap:anywhere]';
+const STATS_CLASS = [
+  'grid grid-cols-[repeat(3,minmax(0,1fr))] gap-[0.2rem_0.45rem] m-0',
+  '[&>div]:min-w-0',
+  '[&_dt]:text-ink [&_dt]:font-mono [&_dt]:text-[0.58rem] [&_dt]:leading-[normal] [&_dt]:[overflow-wrap:anywhere] [&_dt]:opacity-[0.68]',
+  '[&_dd]:m-0 [&_dd]:font-mono [&_dd]:font-[600] [&_dd]:text-[1rem] [&_dd]:leading-[1.2] [&_dd]:tabular-nums',
+].join(' ');
+// Pinned by the test suite: these legacy names are styled by style.css.
+const METER_CLASS = 'operation-pulse-meter';
+const METER_FILL_CLASS = 'operation-pulse-meter-fill';
+
 function safeTimestamp(value: number): number | null {
   return Number.isFinite(value) && Number.isFinite(new Date(value).getTime()) ? value : null;
 }
@@ -107,27 +118,27 @@ export function OperationPulse({
   const pulse = projectOperationPulse(summary, events);
 
   return (
-    <section className="operation-pulse" aria-labelledby="operation-pulse-title">
-      <header className="operation-pulse-head">
-        <h2 id="operation-pulse-title">Operational pulse</h2>
-        <span>Observed telemetry</span>
+    <section className="min-w-0 mb-3 border-t-2 border-t-ink border-b border-b-[color:var(--hairline)] pt-[0.4rem] pb-[0.5rem]" aria-labelledby="operation-pulse-title">
+      <header className="flex items-baseline justify-between gap-[0.4rem_1rem] mb-[0.35rem]">
+        <h2 id="operation-pulse-title" className="m-0 font-display font-[650] text-[0.75rem] leading-[normal]">Operational pulse</h2>
+        <span className="text-ink font-mono text-[0.58rem] leading-[normal] opacity-[0.65]">Observed telemetry</span>
       </header>
-      <div className="operation-pulse-content">
-        <div className="operation-pulse-execution" role="group" aria-label="Session aggregates">
+      <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-[0.3rem_1rem] min-w-0">
+        <div className="min-w-0" role="group" aria-label="Session aggregates">
           {summaryError || (!summaryLoading && summary && !Array.isArray(summary.runs)) ? (
-            <p className="operation-pulse-state" role="alert">Session summary unavailable.</p>
+            <p className={STATE_CLASS} role="alert">Session summary unavailable.</p>
           ) : !summaryReady ? (
-            <p className="operation-pulse-state" role="status">Loading session summary…</p>
+            <p className={STATE_CLASS} role="status">Loading session summary…</p>
           ) : (
             <>
-              <dl className="operation-pulse-stats">
+              <dl className={STATS_CLASS}>
                 <div><dt>Observed</dt><dd>{pulse.observedSessions}</dd></div>
                 <div><dt>Active</dt><dd>{pulse.activeSessions}</dd></div>
                 <div><dt>Error signals</dt><dd>{pulse.errorSignals}</dd></div>
               </dl>
               {pulse.observedSessions > 0 ? (
                 <div
-                  className="operation-pulse-meter"
+                  className={METER_CLASS}
                   role="meter"
                   aria-label="Active sessions among observed sessions"
                   aria-valuemin={0}
@@ -136,41 +147,41 @@ export function OperationPulse({
                   aria-valuetext={`${pulse.activeSessions} active of ${pulse.observedSessions} observed sessions`}
                 >
                   <span
-                    className="operation-pulse-meter-fill"
+                    className={METER_FILL_CLASS}
                     style={{ width: `${(pulse.activeSessions / pulse.observedSessions) * 100}%` }}
                     aria-hidden="true"
                   />
                 </div>
               ) : (
-                <div className="operation-pulse-meter operation-pulse-meter--empty" role="img"
+                <div className={`${METER_CLASS} operation-pulse-meter--empty`} role="img"
                   aria-label="No observed sessions; 0 active of 0 observed sessions">
-                  <span className="operation-pulse-meter-fill" aria-hidden="true" />
+                  <span className={METER_FILL_CLASS} aria-hidden="true" />
                 </div>
               )}
             </>
           )}
         </div>
-        <div className="operation-pulse-signals" role="group" aria-label="Latest telemetry signals">
-          <h3>Latest signals</h3>
+        <div className="min-w-0" role="group" aria-label="Latest telemetry signals">
+          <h3 className="m-0 mb-[0.15rem] font-display font-[600] text-[0.65rem] leading-[normal]">Latest signals</h3>
           {summaryError || (!summaryLoading && summary && !Array.isArray(summary.runs)) ? (
-            <p className="operation-pulse-state" role="status">Recent signals unavailable.</p>
+            <p className={STATE_CLASS} role="status">Recent signals unavailable.</p>
           ) : !summaryReady ? (
-            <p className="operation-pulse-state" role="status">Waiting for session telemetry…</p>
+            <p className={STATE_CLASS} role="status">Waiting for session telemetry…</p>
           ) : eventsError ? (
-            <p className="operation-pulse-state" role="alert">Recent signals unavailable.</p>
+            <p className={STATE_CLASS} role="alert">Recent signals unavailable.</p>
           ) : eventsLoading ? (
-            <p className="operation-pulse-state" role="status">Loading recent signals…</p>
+            <p className={STATE_CLASS} role="status">Loading recent signals…</p>
           ) : pulse.signals.length ? (
-            <ol className="operation-pulse-list">
+            <ol className="list-none m-0 p-0 border-t border-[color:var(--hairline)]">
               {pulse.signals.map((signal, index) => (
-                <li key={`${signal.timestamp}-${signal.label}-${index}`}>
-                  <span>{signal.label}{signal.error && <span className="operation-pulse-error-mark"> · error signal</span>}</span>
-                  <time dateTime={new Date(signal.timestamp).toISOString()}>{fmtTs(signal.timestamp)}</time>
+                <li key={`${signal.timestamp}-${signal.label}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-[0.15rem_0.55rem] min-w-0 border-b border-[color:var(--hairline)] py-[0.12rem] text-[0.62rem]">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{signal.label}{signal.error && <span className="text-critical font-[600]"> · error signal</span>}</span>
+                  <time className="text-ink font-mono text-[0.55rem] leading-[normal] tabular-nums opacity-[0.7]" dateTime={new Date(signal.timestamp).toISOString()}>{fmtTs(signal.timestamp)}</time>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="operation-pulse-state" role="status">No recent signals observed.</p>
+            <p className={STATE_CLASS} role="status">No recent signals observed.</p>
           )}
         </div>
       </div>

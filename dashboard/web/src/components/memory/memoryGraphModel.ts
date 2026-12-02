@@ -16,7 +16,14 @@ export interface DeleteRelationshipPayload {
   scope: 'project';
 }
 
+// Legacy mem-type and memory-scope names are kept as test hooks; style.css styles them.
 export const TYPE_CLASS = (t: string | undefined) => `mem-type mem-type--${t}`;
+export const memoryScopeClass = (scope: string | null | undefined) => `memory-scope memory-scope--${scope}`;
+export const GRAPH_MUTED_CLASS = 'mt-[0.25rem] mb-[0.45rem] text-ink text-[0.74rem] opacity-[0.74]';
+export const GRAPH_EMPTY_CLASS = 'my-[0.55rem] border-t border-[color:var(--hairline)] py-[0.65rem] [overflow-wrap:anywhere] text-[0.82rem]';
+export const RESULT_LABEL_CLASS = 'mem-result-label';
+export const GRAPH_ACTION_CLASS = 'max-w-full border border-[color:var(--hairline)] rounded-none bg-transparent text-ink py-[0.24rem] px-2 [font:0.68rem_var(--display)] cursor-pointer [&:hover:not(:disabled)]:border-ink [&:hover:not(:disabled)]:bg-hover [&:disabled]:cursor-not-allowed [&:disabled]:opacity-[0.55]';
+
 export const NODE_TYPES = ['decision', 'bug', 'solution', 'refactor', 'preference', 'supernode', 'atom'];
 export const MEMORY_RELATIONS = ['caused-by', 'depends-on', 'supersedes', 'summarizes', 'fixes', 'relates-to'];
 

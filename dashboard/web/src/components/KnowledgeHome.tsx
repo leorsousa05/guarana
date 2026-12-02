@@ -28,6 +28,18 @@ type SourceState<T> = { status: 'loading' } | { status: 'error' } | { status: 'r
 type KnowledgeSources = { [K in SourceId]: SourceState<SourceData[K]> };
 type SourceUpdate = (id: SourceId, state: SourceState<unknown>) => void;
 
+const RECORD_CLASS = 'min-w-0 border-t border-t-ink pt-[0.5rem] px-[0.1rem] pb-[0.65rem]';
+const RECORD_TEXT_CLASS = 'my-[0.45rem] text-[0.67rem] leading-[1.4] [overflow-wrap:anywhere]';
+const RECORD_NOTE_CLASS = `${RECORD_TEXT_CLASS} opacity-[0.7]`;
+const SCOPE_CAPTION_CLASS = 'm-0 mb-[0.12rem] text-ink font-mono text-[0.56rem] leading-[normal] tracking-[0.04em] opacity-[0.68] uppercase';
+const LEDGER_TOTAL_CLASS = 'my-[0.35rem] text-[0.72rem] [&_strong]:mr-[0.2rem] [&_strong]:font-mono [&_strong]:font-[650] [&_strong]:text-[1.1rem] [&_strong]:leading-[normal] [&_strong]:tabular-nums';
+const LEDGER_META_CLASS = 'block mt-[0.15rem] text-ink font-mono text-[0.58rem] leading-[1.4] opacity-[0.72] [overflow-wrap:anywhere]';
+const RECORD_LIST_CLASS = 'mt-[0.45rem] mb-[0.6rem] mx-0 p-0 list-none [&>li]:min-w-0 [&>li]:border-t [&>li]:border-[color:var(--hairline)] [&>li]:py-[0.38rem] [&>li]:text-[0.68rem] [&>li]:[overflow-wrap:anywhere] [&>li>strong]:block [&>li>strong]:font-[600] [&>li>p]:mt-[0.2rem] [&>li>p]:mb-0 [&>li>p]:opacity-[0.76]';
+const PATH_LIST_CLASS = `${RECORD_LIST_CLASS} [&_code]:text-[0.61rem] [&_code]:leading-[1.4] [&_code]:font-mono [&_code]:[overflow-wrap:anywhere]`;
+const STATUS_COUNTS_CLASS = 'flex flex-wrap gap-[0.3rem_0.7rem] mt-[0.35rem] mb-[0.6rem] mx-0 p-0 list-none [&>li]:flex [&>li]:gap-[0.35rem] [&>li]:items-baseline [&>li]:border-b [&>li]:border-[color:var(--hairline)] [&>li]:py-[0.15rem] [&>li]:px-[0.2rem] [&>li]:font-mono [&>li]:text-[0.62rem] [&>li]:leading-[normal] [&>li]:[overflow-wrap:anywhere] [&>li_strong]:tabular-nums';
+const METRICS_CLASS = 'grid grid-cols-[repeat(3,minmax(0,1fr))] gap-[0.35rem] mx-0 my-[0.55rem] [&>div]:min-w-0 [&>div]:border-l [&>div]:border-[color:var(--hairline)] [&>div]:pl-[0.4rem] [&_dt]:font-mono [&_dt]:text-[0.55rem] [&_dt]:leading-[normal] [&_dt]:[overflow-wrap:anywhere] [&_dt]:opacity-[0.7] [&_dd]:m-0 [&_dd]:mt-[0.12rem] [&_dd]:font-mono [&_dd]:font-[650] [&_dd]:text-[1rem] [&_dd]:leading-[normal] [&_dd]:tabular-nums';
+const SKILL_SCOPE_CLASS = 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-[0.12rem_0.45rem] border-b border-[color:var(--hairline)] py-[0.35rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[0.72rem] [&_h3]:leading-[normal] [&_p]:mt-[0.12rem] [&_p]:mb-0 [&_p]:text-[0.61rem] [&_p]:opacity-[0.7] [&>strong]:font-mono [&>strong]:font-[650] [&>strong]:text-[1rem] [&>strong]:leading-[normal] [&>strong]:tabular-nums [&>ul]:col-span-full [&>ul]:mx-0 [&>ul]:mt-[0.2rem] [&>ul]:mb-0 [&>ul]:pl-4 [&>ul]:text-[0.64rem] [&>ul]:[overflow-wrap:anywhere]';
+
 const PROJECT_SOURCE_LOADERS: { [K in ProjectSourceId]: (projectFetch: ProjectFetch) => Promise<SourceData[K]> } = {
   tracker: (projectFetch) => projectJson<SourceData['tracker']>(projectFetch, '/api/specs/tracker', (data) => Array.isArray(data?.rows)),
   decisions: (projectFetch) => projectJson<SourceData['decisions']>(projectFetch, '/api/decisions/pending', (data) => Array.isArray(data?.decisions)),
@@ -84,7 +96,7 @@ export async function loadGlobalPreferenceSource(
 function routeLink(route: string, label: string, onSelect?: SelectRoute) {
   return (
     <a
-      className="knowledge-route-link"
+      className="inline-flex items-center max-w-full min-h-8 mt-[0.15rem] border-b border-b-[color:var(--guarana)] py-[0.15rem] text-[color:var(--guarana)] font-mono font-[500] text-[0.61rem] leading-[1.3] no-underline [overflow-wrap:anywhere] hover:text-ink hover:border-b-ink focus-visible:text-ink focus-visible:border-b-ink"
       href={`#/${route}`}
       onClick={onSelect ? (event) => {
         event.preventDefault();
@@ -106,19 +118,19 @@ function KnowledgeSource<T>({ id, title, scope, state, className = '', children 
 }) {
   return (
     <section
-      className={['knowledge-record', className].filter(Boolean).join(' ')}
+      className={[RECORD_CLASS, className].filter(Boolean).join(' ')}
       data-knowledge-source={id}
       aria-labelledby={`knowledge-${id}-title`}
     >
-      <header className="knowledge-record-head">
+      <header className="flex items-start justify-between gap-[0.4rem_0.8rem] mb-[0.35rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[650] [&_h2]:text-[0.9rem] [&_h2]:leading-[1.25] [&_h2]:[overflow-wrap:anywhere]">
         <div>
-          <p className="knowledge-record-scope">{scope}</p>
+          <p className={SCOPE_CAPTION_CLASS}>{scope}</p>
           <h2 id={`knowledge-${id}-title`}>{title}</h2>
         </div>
       </header>
-      {state.status === 'loading' && <p className="knowledge-record-state" role="status">Loading {title.toLowerCase()}…</p>}
+      {state.status === 'loading' && <p className={RECORD_TEXT_CLASS} role="status">Loading {title.toLowerCase()}…</p>}
       {state.status === 'error' && (
-        <p className="knowledge-record-state knowledge-record-state--error" role="alert">
+        <p className={`${RECORD_TEXT_CLASS} text-critical`} role="alert">
           Unable to load {title.toLowerCase()}. Other knowledge sources remain available.
         </p>
       )}
@@ -142,30 +154,30 @@ function TrackerSnapshot({ data, onSelect }: { data: SourceData['tracker']; onSe
 
   return (
     <>
-      <p className="knowledge-ledger-total"><strong>{rows.length}</strong> tracked {rows.length === 1 ? 'entry' : 'entries'}</p>
+      <p className={LEDGER_TOTAL_CLASS}><strong>{rows.length}</strong> tracked {rows.length === 1 ? 'entry' : 'entries'}</p>
       {counts.size > 0 && (
-        <ul className="knowledge-status-counts" aria-label="Tracker rows by recorded status">
+        <ul className={STATUS_COUNTS_CLASS} aria-label="Tracker rows by recorded status">
           {[...counts].map(([status, count]) => (
             <li key={status}><span>{status}</span><strong>{count}</strong></li>
           ))}
         </ul>
       )}
       {rows.length === 0 ? (
-        <p className="knowledge-record-empty" role="status">No tracker rows are recorded for this project.</p>
+        <p className={RECORD_TEXT_CLASS} role="status">No tracker rows are recorded for this project.</p>
       ) : (
         <>
-          <ul className="knowledge-ledger-list" aria-label="Selected-project tracker entries">
+          <ul className={RECORD_LIST_CLASS} aria-label="Selected-project tracker entries">
             {visibleRows.map((row, index) => (
               <li key={`${row?.skill || 'tracker'}-${index}`}>
                 <strong>{row?.skill || 'Tracker entry'}</strong>
-                <span className="knowledge-ledger-status">{trackerStatus(row)}</span>
+                <span className={LEDGER_META_CLASS}>{trackerStatus(row)}</span>
                 {(row?.proof || row?.change) && (
                   <p>{[row.proof && `Proof: ${row.proof}`, row.change && `Change: ${row.change}`].filter(Boolean).join(' · ')}</p>
                 )}
               </li>
             ))}
           </ul>
-          {rows.length > visibleRows.length && <p className="knowledge-record-note">Showing {visibleRows.length} of {rows.length} tracker entries.</p>}
+          {rows.length > visibleRows.length && <p className={RECORD_NOTE_CLASS}>Showing {visibleRows.length} of {rows.length} tracker entries.</p>}
         </>
       )}
       {routeLink('specs', 'Open implementation tracker', onSelect)}
@@ -177,20 +189,20 @@ function DecisionSnapshot({ data, onSelect }: { data: SourceData['decisions']; o
   const decisions = data.decisions;
   return (
     <>
-      <p className="knowledge-ledger-total"><strong>{decisions.length}</strong> pending {decisions.length === 1 ? 'decision' : 'decisions'}</p>
+      <p className={LEDGER_TOTAL_CLASS}><strong>{decisions.length}</strong> pending {decisions.length === 1 ? 'decision' : 'decisions'}</p>
       {decisions.length === 0 ? (
-        <p className="knowledge-record-empty" role="status">No pending decisions.</p>
+        <p className={RECORD_TEXT_CLASS} role="status">No pending decisions.</p>
       ) : (
-        <ul className="knowledge-ledger-list">
+        <ul className={RECORD_LIST_CLASS}>
           {decisions.slice(0, 5).map((decision, index) => (
             <li key={`${decision.file || 'decision'}-${index}`}>
               {decision.statement && <strong>{decision.statement}</strong>}
-              {decision.file && <span className="knowledge-ledger-path">{decision.file}</span>}
+              {decision.file && <span className={LEDGER_META_CLASS}>{decision.file}</span>}
             </li>
           ))}
         </ul>
       )}
-      {decisions.length > 5 && <p className="knowledge-record-note">Showing 5 of {decisions.length} pending decisions.</p>}
+      {decisions.length > 5 && <p className={RECORD_NOTE_CLASS}>Showing 5 of {decisions.length} pending decisions.</p>}
       {routeLink('specs', 'Review pending decisions', onSelect)}
     </>
   );
@@ -200,15 +212,15 @@ function DocumentSnapshot({ data, onSelect }: { data: SourceData['documents']; o
   const files = data.files;
   return (
     <>
-      <p className="knowledge-ledger-total"><strong>{files.length}</strong> {files.length === 1 ? 'document path' : 'document paths'}</p>
+      <p className={LEDGER_TOTAL_CLASS}><strong>{files.length}</strong> {files.length === 1 ? 'document path' : 'document paths'}</p>
       {files.length === 0 ? (
-        <p className="knowledge-record-empty" role="status">No project document paths are available.</p>
+        <p className={RECORD_TEXT_CLASS} role="status">No project document paths are available.</p>
       ) : (
         <>
-          <ul className="knowledge-path-list" aria-label="Available project document paths">
+          <ul className={PATH_LIST_CLASS} aria-label="Available project document paths">
             {files.slice(0, 6).map((file) => <li key={file}><code>{file}</code></li>)}
           </ul>
-          {files.length > 6 && <p className="knowledge-record-note">Showing 6 of {files.length} document paths.</p>}
+          {files.length > 6 && <p className={RECORD_NOTE_CLASS}>Showing 6 of {files.length} document paths.</p>}
         </>
       )}
       {routeLink('specs', 'Browse project documents', onSelect)}
@@ -227,13 +239,13 @@ function ProjectMemorySnapshot({ data, onSelect }: { data: MemorySummary; onSele
   return (
     <>
       {metrics.length > 0 ? (
-        <dl className="knowledge-memory-metrics" aria-label="Selected-project memory counts">
+        <dl className={METRICS_CLASS} aria-label="Selected-project memory counts">
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
       ) : (
-        <p className="knowledge-record-empty" role="status">No project memory counts are available.</p>
+        <p className={RECORD_TEXT_CLASS} role="status">No project memory counts are available.</p>
       )}
-      {projectCount === 0 && <p className="knowledge-record-empty" role="status">No project memories are recorded.</p>}
+      {projectCount === 0 && <p className={RECORD_TEXT_CLASS} role="status">No project memories are recorded.</p>}
       {routeLink('memory', 'Open Project Memory', onSelect)}
     </>
   );
@@ -241,12 +253,12 @@ function ProjectMemorySnapshot({ data, onSelect }: { data: MemorySummary; onSele
 
 function SkillsSnapshot({ data, onSelect }: { data: SourceData['skills']; onSelect?: SelectRoute }) {
   return (
-    <div className="knowledge-skill-scopes">
+    <div className="grid gap-[0.2rem]">
       {([
         ['global', 'Global skills', 'Available across projects'],
         ['project', 'Project skills', 'Generated for the selected project'],
       ] as const).map(([scope, label, description]) => (
-        <div className="knowledge-skill-scope" key={scope}>
+        <div className={SKILL_SCOPE_CLASS} key={scope}>
           <div><h3>{label}</h3><p>{description}</p></div>
           <strong>{data[scope].length}</strong>
           {data[scope].length > 0 && (
@@ -254,7 +266,7 @@ function SkillsSnapshot({ data, onSelect }: { data: SourceData['skills']; onSele
               {data[scope].slice(0, 4).map((skill) => <li key={skill.name}>{skill.name}</li>)}
             </ul>
           )}
-          {data[scope].length === 0 && <p className="knowledge-record-empty" role="status">No {label.toLowerCase()} are recorded.</p>}
+          {data[scope].length === 0 && <p className={RECORD_TEXT_CLASS} role="status">No {label.toLowerCase()} are recorded.</p>}
         </div>
       ))}
       {routeLink('skills', 'Browse generated skills', onSelect)}
@@ -265,11 +277,11 @@ function SkillsSnapshot({ data, onSelect }: { data: SourceData['skills']; onSele
 function PreferencesSnapshot({ preferences, onSelect }: { preferences: PreferenceRecord[]; onSelect?: SelectRoute }) {
   return (
     <>
-      <p className="knowledge-ledger-total"><strong>{preferences.length}</strong> active global {preferences.length === 1 ? 'preference' : 'preferences'}</p>
+      <p className={LEDGER_TOTAL_CLASS}><strong>{preferences.length}</strong> active global {preferences.length === 1 ? 'preference' : 'preferences'}</p>
       {preferences.length === 0 ? (
-        <p className="knowledge-record-empty" role="status">No active global preferences.</p>
+        <p className={RECORD_TEXT_CLASS} role="status">No active global preferences.</p>
       ) : (
-        <ul className="knowledge-preference-list">
+        <ul className={RECORD_LIST_CLASS}>
           {preferences.slice(0, 3).map((preference, index) => (
             <li key={preference.id || `${preference.intent || 'preference'}-${index}`}>
               {preference.intent || 'Untitled preference'}
@@ -277,7 +289,7 @@ function PreferencesSnapshot({ preferences, onSelect }: { preferences: Preferenc
           ))}
         </ul>
       )}
-      {preferences.length > 3 && <p className="knowledge-record-note">Showing 3 of {preferences.length} active preferences.</p>}
+      {preferences.length > 3 && <p className={RECORD_NOTE_CLASS}>Showing 3 of {preferences.length} active preferences.</p>}
       {routeLink('memory', 'Open User preferences', onSelect)}
     </>
   );
@@ -286,8 +298,8 @@ function PreferencesSnapshot({ preferences, onSelect }: { preferences: Preferenc
 export function KnowledgeAtAGlance({ sources = INITIAL_SOURCES, onSelect }: { sources?: KnowledgeSources; onSelect?: SelectRoute }) {
   return (
     <section className="knowledge-ledger" aria-label="Knowledge at a glance">
-      <div className="knowledge-project-ledger">
-        <KnowledgeSource id="tracker" title="Implementation tracker" scope="Selected project · Specs" state={sources.tracker} className="knowledge-record--tracker">
+      <div className="min-w-0 grid grid-cols-[repeat(2,minmax(0,1fr))] content-start gap-[0.75rem] [@media(max-width:520px)]:grid-cols-[minmax(0,1fr)]">
+        <KnowledgeSource id="tracker" title="Implementation tracker" scope="Selected project · Specs" state={sources.tracker} className="col-span-full border-t-2! bg-paper pt-[0.6rem]! px-[0.7rem]! pb-[0.7rem]! [@media(max-width:520px)]:col-auto">
           {(data) => <TrackerSnapshot data={data} onSelect={onSelect} />}
         </KnowledgeSource>
         <KnowledgeSource id="decisions" title="Pending decisions" scope="Selected project · Specs" state={sources.decisions}>
@@ -300,8 +312,8 @@ export function KnowledgeAtAGlance({ sources = INITIAL_SOURCES, onSelect }: { so
           {(data) => <ProjectMemorySnapshot data={data} onSelect={onSelect} />}
         </KnowledgeSource>
       </div>
-      <aside className="knowledge-scope-rail" aria-label="Global and project scope summaries">
-        <p className="knowledge-scope-rail-title">Scope ledger</p>
+      <aside className="min-w-0 border-l-2 border-l-ink bg-canvas py-[0.6rem] px-[0.7rem] [@media(max-width:520px)]:border-t-2 [@media(max-width:520px)]:border-t-ink [@media(max-width:520px)]:border-l-0 [&>section]:border-t-[color:var(--hairline)]" aria-label="Global and project scope summaries">
+        <p className="m-0 mb-[0.45rem] text-ink font-mono text-[0.56rem] leading-[normal] tracking-[0.04em] opacity-[0.68] uppercase">Scope ledger</p>
         <KnowledgeSource id="skills" title="Generated skills" scope="Global and selected project" state={sources.skills}>
           {(data) => <SkillsSnapshot data={data} onSelect={onSelect} />}
         </KnowledgeSource>
@@ -339,8 +351,8 @@ export function KnowledgeHome({ onSelect }: { onSelect?: SelectRoute }) {
   }, []);
 
   return (
-    <section className="knowledge-home" aria-labelledby="knowledge-title">
-      <header className="knowledge-home-head">
+    <section className="min-w-0" aria-labelledby="knowledge-title">
+      <header className="m-0 mb-[0.9rem] border-b border-[color:var(--hairline)] pb-[0.75rem] [&_h1]:m-0 [&_h1]:font-display [&_h1]:font-[650] [&_h1]:text-[clamp(1.3rem,2.4vw,1.7rem)] [&_h1]:leading-[1.15] [&_h1]:tracking-[-0.025em] [&>p]:m-0 [&>p]:mt-[0.35rem] [&>p]:max-w-[58ch] [&>p]:text-[0.8rem] [&>p]:opacity-[0.75]">
         <h1 id="knowledge-title">Knowledge</h1>
         <p>A working ledger for this project, with global preferences and reusable skills kept in their own scopes.</p>
       </header>
