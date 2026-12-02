@@ -4,15 +4,21 @@ function fail(message) {
   throw new Error(message);
 }
 
-function parseFlags(args, spec) {
+// spec maps options that take a value to output keys; switches lists boolean
+// options that take no value. Any other `--option` is rejected, so typos such
+// as `--limt` fail instead of being silently ignored. Positional values pass.
+function parseFlags(args, spec, switches = []) {
   const out = {};
   for (let i = 0; i < args.length; i++) {
+    if (switches.includes(args[i])) continue;
     const key = spec[args[i]];
     if (key !== undefined) {
       const value = args[++i];
       if (value === undefined) fail(`missing value for ${args[i - 1]}`);
       out[key] = value;
+      continue;
     }
+    if (args[i].startsWith('--')) fail(`unknown option: ${args[i]}`);
   }
   return out;
 }
@@ -117,7 +123,7 @@ function parseMemoryArgs(args) {
     const id = args[1] && !args[1].startsWith('--') ? args[1] : undefined;
     if (!id) fail('missing node id: guarana memory delete <id> --scope project|global --confirm');
     const rest = args.slice(2);
-    const flags = parseFlags(rest, { '--scope': 'scope' });
+    const flags = parseFlags(rest, { '--scope': 'scope' }, ['--confirm']);
     if (!flags.scope) fail('memory delete requires --scope project|global');
     if (flags.scope !== 'project' && flags.scope !== 'global') fail(`invalid --scope value: ${flags.scope}`);
     if (!rest.includes('--confirm')) fail('memory delete requires explicit --confirm');

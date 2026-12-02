@@ -4,6 +4,7 @@ const { VERSION, SKILLS } = require('./constants.js');
 const { HELP } = require('./help.js');
 const COMMANDS = require('./commands/registry.js');
 const { parseArgs } = require('./lib/args.js');
+const { findUnknownOption } = require('./lib/flags.js');
 const { isTTY, formatHelp } = require('./lib/terminal.js');
 const { stderrLine } = require('./lib/io.js');
 
@@ -41,6 +42,14 @@ async function main(args, { stdout = process.stdout, stderr = process.stderr } =
   if (!handler) {
     stderrLine({ stderr }, `unknown command: ${command}`);
     writeHelp(stdout);
+    return 1;
+  }
+
+  // Reject typos before any handler runs; otherwise e.g. `install --projct`
+  // would silently perform a global install.
+  const optionError = findUnknownOption(command, commandArgs);
+  if (optionError) {
+    stderrLine({ stderr }, optionError);
     return 1;
   }
 

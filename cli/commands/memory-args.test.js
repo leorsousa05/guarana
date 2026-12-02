@@ -33,8 +33,8 @@ describe('parseMemoryArgs', () => {
       term: undefined,
       options: { query: undefined, type: 'bug', project: 'HASH' },
     }],
-    ['search treats unknown flags and later positional values leniently', [
-      'search', '--ignored', 'value', '--limit', '2', 'later', '--limit', '3', '--project', 'HASH',
+    ['search ignores later positional values', [
+      'search', '--limit', '2', 'later', '--limit', '3', '--project', 'HASH',
     ], {
       command: 'search',
       term: undefined,
@@ -58,7 +58,7 @@ describe('parseMemoryArgs', () => {
     ['compact threshold and duplicate flag', ['compact', '--threshold', '0', '--threshold', '2'], {
       command: 'compact', options: { threshold: 2 },
     }],
-    ['compact ignores unknown flags', ['compact', '--other', 'value', '--threshold', '7'], {
+    ['compact threshold', ['compact', '--threshold', '7'], {
       command: 'compact', options: { threshold: 7 },
     }],
     ['prune keep', ['prune', '--keep', '0'], { command: 'prune', keep: 0 }],
@@ -73,7 +73,7 @@ describe('parseMemoryArgs', () => {
       command: 'proposals', action: 'reject', id: 'proposal-1',
     }],
     ['review confirm intent and trimmed tags', [
-      'review', 'node-1', '--tags', ' alpha, ,beta ', '--confirm', '--type', 'solution', '--intent', 'accepted', '--other', 'value',
+      'review', 'node-1', '--tags', ' alpha, ,beta ', '--confirm', '--type', 'solution', '--intent', 'accepted',
     ], {
       command: 'review', mode: 'edit', id: 'node-1', action: 'confirm',
       edits: { type: 'solution', intent: 'accepted', tags: ['alpha', 'beta'] },
@@ -86,6 +86,9 @@ describe('parseMemoryArgs', () => {
     }],
     ['delete requires exact scope and confirmation', ['delete', 'node-1', '--scope', 'global', '--confirm'], {
       command: 'delete', id: 'node-1', scope: 'global', confirm: true,
+    }],
+    ['delete accepts --confirm before --scope', ['delete', 'node-1', '--confirm', '--scope', 'project'], {
+      command: 'delete', id: 'node-1', scope: 'project', confirm: true,
     }],
     ['unknown subcommand', ['custom', 'arguments'], { command: 'custom' }],
   ];
@@ -105,6 +108,13 @@ describe('parseMemoryArgs', () => {
     [['search', '--limit', '0'], 'invalid --limit value: 0'],
     [['search', '--limit', '1.5'], 'invalid --limit value: 1.5'],
     [['search', '--limit'], 'missing value for --limit'],
+    [['search', '--limt', '5'], 'unknown option: --limt'],
+    [['search', '--ignored', 'value', '--limit', '2'], 'unknown option: --ignored'],
+    [['compact', '--other', 'value', '--threshold', '7'], 'unknown option: --other'],
+    [['prune', '--keep', '1', '--force'], 'unknown option: --force'],
+    [['review', 'node-1', '--confirm', '--other', 'value'], 'unknown option: --other'],
+    [['delete', 'node-1', '--scope', 'project', '--confirm', '--force'], 'unknown option: --force'],
+    [['delete', 'node-1', '--scope', 'project', '--yes'], 'unknown option: --yes'],
     [['export'], 'missing file: guarana memory export <file>'],
     [['import'], 'missing file: guarana memory import <file>'],
     [['index'], 'usage: guarana memory index status|check|rebuild|diagnose'],
