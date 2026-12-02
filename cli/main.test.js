@@ -487,14 +487,21 @@ describe('cli/main dispatch characterization', () => {
 
   it('returns integer contract statuses from real handlers on success and handled paths', async () => {
     const os = require('node:os');
-    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-handler-contract-'));
-    const specsFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-specs-fixture-'));
+    let project;
+    let specsFixture;
     const writeSpec = (rel, content) => {
       const file = path.join(specsFixture, '.specs', rel);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, content, 'utf8');
     };
-    writeSpec('README.md', `# Project specs
+    const originalCwd = process.cwd();
+    const streams = createStreams();
+    const context = { useProject: true, stdout: streams.stdout, stderr: streams.stderr };
+
+    try {
+      project = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-handler-contract-'));
+      specsFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-specs-fixture-'));
+      writeSpec('README.md', `# Project specs
 
 ## Master tracker
 | Name | Status | Proof | Change |
@@ -505,7 +512,7 @@ describe('cli/main dispatch characterization', () => {
 **NEXT:** next.
 **BLOCKED:** nothing.
 `);
-    writeSpec('state/project-state.md', `# Project State
+      writeSpec('state/project-state.md', `# Project State
 
 ## Current step
 Ready.
@@ -514,14 +521,14 @@ Ready.
 - Goal: Validate the API spec.
 - Pending writes: none.
 `);
-    writeSpec('decisions/ADR-001-api-shape.md', `# ADR-001 — API shape
+      writeSpec('decisions/ADR-001-api-shape.md', `# ADR-001 — API shape
 
 **Status:** Accepted
 
 ## Decision
 Use a JSON API.
 `);
-    writeSpec('features/api/api.md', `# Feature spec: API
+      writeSpec('features/api/api.md', `# Feature spec: API
 
 ## Goal
 Expose a JSON API.
@@ -531,11 +538,6 @@ Expose a JSON API.
 
 See [ADR-001](../../decisions/ADR-001-api-shape.md).
 `);
-    const originalCwd = process.cwd();
-    const streams = createStreams();
-    const context = { useProject: true, stdout: streams.stdout, stderr: streams.stderr };
-
-    try {
       process.chdir(project);
       assert.equal(await REGISTRY.list.run([], context), 0);
       assert.equal(await REGISTRY.install.run([], context), 0);
@@ -552,8 +554,8 @@ See [ADR-001](../../decisions/ADR-001-api-shape.md).
       assert.equal(streams.output().stderr, '');
     } finally {
       process.chdir(originalCwd);
-      fs.rmSync(project, { recursive: true, force: true });
-      fs.rmSync(specsFixture, { recursive: true, force: true });
+      if (project) fs.rmSync(project, { recursive: true, force: true });
+      if (specsFixture) fs.rmSync(specsFixture, { recursive: true, force: true });
     }
   });
 });
