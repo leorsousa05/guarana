@@ -22,7 +22,7 @@ async function loadMemory(t) {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
   const memory = await vite.ssrLoadModule('/src/components/Memory.tsx');
-  const graph = await vite.ssrLoadModule('/src/components/MemoryGraph.jsx');
+  const graph = await vite.ssrLoadModule('/src/components/MemoryGraph.tsx');
   const injections = await vite.ssrLoadModule('/src/components/MemoryInjections.tsx');
   const preferences = await vite.ssrLoadModule('/src/components/MemoryPreferences.tsx');
   const common = await vite.ssrLoadModule('/src/components/common.tsx');
@@ -677,7 +677,7 @@ test('Text suggestions exclude self and linked nodes, expose rationale, and neve
 });
 
 test('Graph uses native focused controls and contains the index without drag, reset, or storage behavior', async () => {
-  const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/MemoryGraph.jsx'), 'utf8');
+  const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/MemoryGraph.tsx'), 'utf8');
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
   const start = css.indexOf('/* ---------- memory view ----------');
   const end = css.indexOf('/* ---------- rendered markdown ----------', start);

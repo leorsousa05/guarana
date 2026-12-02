@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useProjectFetch } from '../lib/projectApi.ts';
-import { fmtTs } from '../lib/format.ts';
+import { fmtTs, type Timestamp } from '../lib/format.ts';
 import { buildLineage } from '../lib/lineage.ts';
 import {
   clampMemoryCamera,
@@ -12,13 +12,41 @@ import {
   qualifyMemoryGraph,
   zoomMemoryCamera,
 } from '../lib/memoryBubbleLayout.ts';
+import type { Camera, MemoryBubbleMode, Point, PositionedMemoryNode, QualifiedMemoryEdge, QualifiedMemoryNode } from '../lib/memoryBubbleLayout.ts';
 
-const TYPE_CLASS = (t) => `mem-type mem-type--${t}`;
+export interface MemoryGraphNode {
+  id: string;
+  scope?: string;
+  memoryId?: string;
+  type?: string;
+  intent?: string;
+  summary?: string;
+  decision?: string;
+  rejectedAlternatives?: string[];
+  tags?: string[];
+  ts?: Timestamp;
+}
+export interface MemoryGraphEdge {
+  from: string;
+  to: string;
+  rel: string;
+  scope?: string;
+  ts?: Timestamp;
+  memoryFrom?: string;
+  memoryTo?: string;
+}
+type MemoryFilters = { query?: string; type?: string; scope?: string; rel?: string };
+type RelationshipCandidate = MemoryGraphNode & { score: number | null; intent: string; summary: string };
+type Neighbor = { other: MemoryGraphNode | undefined; rel: string; direction: 'out' | 'in'; edge: MemoryGraphEdge };
+type CameraState = { initialized: boolean; selected?: string | null; viewMode?: MemoryBubbleMode; signature?: string; width?: number; height?: number };
+type NoticeState = { kind: 'error' | 'success'; text: string } | null;
+
+const TYPE_CLASS = (t: string | undefined) => `mem-type mem-type--${t}`;
 const NODE_TYPES = ['decision', 'bug', 'solution', 'refactor', 'preference', 'supernode', 'atom'];
 const noop = () => {};
 export const MEMORY_RELATIONS = ['caused-by', 'depends-on', 'supersedes', 'summarizes', 'fixes', 'relates-to'];
 
-export const RELATION_LABEL = {
+export const RELATION_LABEL: Record<string, string> = {
   'caused-by': 'was caused by',
   'depends-on': 'depends on',
   supersedes: 'supersedes',
@@ -27,7 +55,7 @@ export const RELATION_LABEL = {
   'relates-to': 'is related to',
 };
 
-export function filterMemoryGraph(nodes, edges, filters = {}) {
+export function filterMemoryGraph<N extends MemoryGraphNode, E extends MemoryGraphEdge>(nodes: N[], edges: E[], filters: MemoryFilters = {}): { nodes: N[]; edges: E[] } {
   const query = String(filters.query || '').trim().toLocaleLowerCase();
   const visibleNodes = nodes.filter((node) => {
     const scope = node.scope || 'project';
@@ -43,7 +71,7 @@ export function filterMemoryGraph(nodes, edges, filters = {}) {
   return { nodes: visibleNodes, edges: visibleEdges };
 }
 
-export function filterGlobalPreferenceGraph(nodes, edges) {
+export function filterGlobalPreferenceGraph(nodes: MemoryGraphNode[] | null | undefined, edges: MemoryGraphEdge[] | null | undefined): { nodes: MemoryGraphNode[]; edges: MemoryGraphEdge[] } {
   const preferences = (Array.isArray(nodes) ? nodes : [])
     .filter((node) => node && node.scope === 'global' && node.type === 'preference');
   const ids = new Set(preferences.map((node) => node.id));
@@ -52,12 +80,17 @@ export function filterGlobalPreferenceGraph(nodes, edges) {
   return { nodes: preferences, edges: relationships };
 }
 
-export function resolveMemorySelection(visibleNodes, selected) {
+export function resolveMemorySelection(visibleNodes: MemoryGraphNode[], selected: string | null): string | null {
   if (visibleNodes.some((node) => node.id === selected)) return selected;
   return visibleNodes[0]?.id ?? null;
 }
 
-export function relationshipSuggestions(selectedId, results, edges, nodesById) {
+export function relationshipSuggestions(
+  selectedId: string | null,
+  results: { id: string; score?: number; intent?: string; summary?: string }[] | null | undefined,
+  edges: MemoryGraphEdge[],
+  nodesById: Map<string, MemoryGraphNode>,
+): RelationshipCandidate[] {
   const linked = new Set();
   for (const edge of edges) {
     if (edge.from === selectedId) linked.add(edge.to);
@@ -78,12 +111,12 @@ export function relationshipSuggestions(selectedId, results, edges, nodesById) {
   });
 }
 
-export function createRelationshipPayload(source, target, rel) {
+export function createRelationshipPayload(source: MemoryGraphNode | null | undefined, target: MemoryGraphNode | null | undefined, rel: string) {
   if (source?.scope !== 'project' || target?.scope !== 'project' || source.id === target.id || !MEMORY_RELATIONS.includes(rel)) return null;
   return { from: source.memoryId || source.id, to: target.memoryId || target.id, rel, scope: 'project' };
 }
 
-export function deleteRelationshipPayload(edge) {
+export function deleteRelationshipPayload(edge: MemoryGraphEdge | null | undefined) {
   if (edge?.scope !== 'project' || !Number.isFinite(edge.ts) || !MEMORY_RELATIONS.includes(edge.rel)) return null;
   return {
     from: edge.memoryFrom,
@@ -94,21 +127,25 @@ export function deleteRelationshipPayload(edge) {
   };
 }
 
-export async function sendMemoryRelationship(method, payload, request = (...args) => globalThis.fetch(...args)) {
+export async function sendMemoryRelationship(
+  method: string,
+  payload: unknown,
+  request: (input: string, init?: RequestInit) => Promise<Response> = (...args) => globalThis.fetch(...args),
+): Promise<unknown> {
   const response = await request('/api/memory/relationships', {
     method,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    const error = new Error('relationship request failed');
+    const error: Error & { status?: number } = new Error('relationship request failed');
     error.status = response.status;
     throw error;
   }
   return response.json?.().catch?.(() => null) ?? null;
 }
 
-export function MemoryRelationshipSuggestions({ candidates, onChoose }) {
+export function MemoryRelationshipSuggestions({ candidates, onChoose }: { candidates: RelationshipCandidate[] | null | undefined; onChoose: (id: string) => void }) {
   if (!candidates?.length) return <p className="mem-graph-muted">No unlinked text matches found.</p>;
   return (
     <ol className="mem-suggestion-list" aria-label="Local text-match candidates">
@@ -128,7 +165,7 @@ export function MemoryRelationshipSuggestions({ candidates, onChoose }) {
   );
 }
 
-export function MemoryCreateConfirmation({ source, target, rel, onConfirm, onCancel, disabled = false }) {
+export function MemoryCreateConfirmation({ source, target, rel, onConfirm, onCancel, disabled = false }: { source: MemoryGraphNode | null | undefined; target: MemoryGraphNode | null | undefined; rel: string | null | undefined; onConfirm: () => void; onCancel: () => void; disabled?: boolean }) {
   if (!source || !target || !rel) return null;
   return (
     <div className="mem-confirmation" role="group" aria-label="Confirm relationship save">
@@ -139,7 +176,7 @@ export function MemoryCreateConfirmation({ source, target, rel, onConfirm, onCan
   );
 }
 
-export function MemoryDeleteConfirmation({ edge, source, target, onConfirm, onCancel, disabled = false }) {
+export function MemoryDeleteConfirmation({ edge, source, target, onConfirm, onCancel, disabled = false }: { edge: MemoryGraphEdge | null | undefined; source: MemoryGraphNode | null | undefined; target: MemoryGraphNode | null | undefined; onConfirm: () => void; onCancel: () => void; disabled?: boolean }) {
   if (!edge) return null;
   return (
     <div className="mem-confirmation" role="group" aria-label="Confirm relationship removal">
@@ -153,7 +190,20 @@ export function MemoryDeleteConfirmation({ edge, source, target, onConfirm, onCa
   );
 }
 
-export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange = noop, projectOnly = false, globalPreferencesOnly = false }) {
+// Memory.tsx and MemoryPreferences.tsx pass the graph payload as loosely typed arrays; they are narrowed here.
+export interface MemoryGraphProps {
+  nodes: unknown[] | undefined;
+  edges: unknown[] | undefined;
+  selected: unknown;
+  onSelect?: (id: string | null) => void;
+  onChange?: () => void;
+  projectOnly?: boolean;
+  globalPreferencesOnly?: boolean;
+}
+
+export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSelect = noop, onChange = noop, projectOnly = false, globalPreferencesOnly = false }: MemoryGraphProps) {
+  const nodes = rawNodes as MemoryGraphNode[];
+  const edges = rawEdges as MemoryGraphEdge[];
   const projectFetch = useProjectFetch();
   const { nodes: graphNodes, edges: graphEdges } = useMemo(() => {
     if (globalPreferencesOnly) {
@@ -167,14 +217,14 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
       && projectIds.has(edge.from) && projectIds.has(edge.to));
     return qualifyMemoryGraph(projectNodes, projectEdges);
   }, [nodes, edges, projectOnly, globalPreferencesOnly]);
-  const nodesById = useMemo(() => new Map(graphNodes.map((n) => [n.id, n])), [graphNodes]);
+  const nodesById = useMemo(() => new Map(graphNodes.map((n) => [n.id, n] as const)), [graphNodes]);
   const projectNodes = useMemo(() => graphNodes.filter((node) => node.scope === 'project'), [graphNodes]);
-  const bubbleRefs = useRef(new Map());
-  const bubbleViewportRef = useRef(null);
-  const wheelHandlerRef = useRef(null);
-  const panStartRef = useRef(null);
-  const cameraRef = useRef({ scale: 1, x: 0, y: 0 });
-  const cameraStateRef = useRef({ initialized: false });
+  const bubbleRefs = useRef(new Map<string, HTMLButtonElement>());
+  const bubbleViewportRef = useRef<HTMLDivElement>(null);
+  const wheelHandlerRef = useRef<((event: WheelEvent) => void) | null>(null);
+  const panStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const cameraRef = useRef<Camera>({ scale: 1, x: 0, y: 0 });
+  const cameraStateRef = useRef<CameraState>({ initialized: false });
   const [camera, setCamera] = useState(cameraRef.current);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [panning, setPanning] = useState(false);
@@ -183,16 +233,16 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
   const [scopeFilter, setScopeFilter] = useState('');
   const [relFilter, setRelFilter] = useState('');
   const [displayMode, setDisplayMode] = useState('map');
-  const [viewMode, setViewMode] = useState('network');
-  const [focusedBubble, setFocusedBubble] = useState(null);
+  const [viewMode, setViewMode] = useState<MemoryBubbleMode>('network');
+  const [focusedBubble, setFocusedBubble] = useState<string | null>(null);
   const [targetId, setTargetId] = useState('');
   const [relation, setRelation] = useState('');
   const [pendingCreate, setPendingCreate] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState(null);
-  const [suggestions, setSuggestions] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState<MemoryGraphEdge | null>(null);
+  const [suggestions, setSuggestions] = useState<RelationshipCandidate[] | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState(null);
+  const [notice, setNotice] = useState<NoticeState>(null);
 
   useEffect(() => {
     setTargetId('');
@@ -209,23 +259,23 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
     scope: projectOnly ? 'project' : globalPreferencesOnly ? 'global' : scopeFilter,
     rel: relFilter,
   }), [graphNodes, graphEdges, query, typeFilter, scopeFilter, relFilter, projectOnly, globalPreferencesOnly]);
-  const effectiveSelected = resolveMemorySelection(visible.nodes, selected);
+  const effectiveSelected = resolveMemorySelection(visible.nodes, selected as string | null);
   useEffect(() => {
     if (selected !== effectiveSelected) onSelect(effectiveSelected);
   }, [selected, effectiveSelected, onSelect]);
-  const selectedNode = nodesById.get(effectiveSelected);
+  const selectedNode = nodesById.get(effectiveSelected as string);
   const bubbleView = useMemo(
     () => layoutMemoryBubbles(visible.nodes, visible.edges, effectiveSelected, viewMode),
     [visible.nodes, visible.edges, effectiveSelected, viewMode],
   );
   const bubblesById = useMemo(() => new Map(bubbleView.nodes.map((node) => [node.id, node])), [bubbleView.nodes]);
-  const selectedBubble = bubblesById.get(effectiveSelected);
+  const selectedBubble = bubblesById.get(effectiveSelected as string);
   const layoutSignature = `${bubbleView.width}x${bubbleView.height}:${bubbleView.nodes.map((node) => node.id).join('\u0000')}`;
   const bubbleFocusId = bubbleView.nodes.some((node) => node.id === focusedBubble) ? focusedBubble : bubbleView.selected;
   const focusedEdges = bubbleView.edges.filter((edge) => edge.from === bubbleView.selected || edge.to === bubbleView.selected);
   useEffect(() => {
     if (!focusedBubble || bubbleView.nodes.some((node) => node.id === focusedBubble)) return;
-    const activeId = typeof document === 'undefined' ? null : document.activeElement?.dataset?.memoryId;
+    const activeId = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)?.dataset?.memoryId;
     setFocusedBubble(bubbleView.selected);
     if (activeId === focusedBubble && bubbleView.selected) bubbleRefs.current.get(bubbleView.selected)?.focus();
   }, [focusedBubble, bubbleView.nodes, bubbleView.selected]);
@@ -272,7 +322,7 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
       height: viewportSize.height,
     };
   }, [viewportSize.width, viewportSize.height, layoutSignature, effectiveSelected, viewMode, bubbleView, selectedBubble]);
-  const focusMemory = (id) => {
+  const focusMemory = (id: string) => {
     if (!visible.nodes.some((node) => node.id === id)) {
       setQuery('');
       setTypeFilter('');
@@ -283,11 +333,11 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
   };
   const neighbors = useMemo(() => {
     if (!effectiveSelected) return [];
-    return visible.edges.flatMap((edge) => {
+    return visible.edges.flatMap((edge): Neighbor[] => {
       if (edge.from === effectiveSelected) return [{ other: nodesById.get(edge.to), rel: edge.rel, direction: 'out', edge }];
       if (edge.to === effectiveSelected) return [{ other: nodesById.get(edge.from), rel: edge.rel, direction: 'in', edge }];
       return [];
-    }).filter(({ other }) => Boolean(other));
+    }).filter((neighbor): neighbor is Neighbor & { other: MemoryGraphNode } => Boolean(neighbor.other));
   }, [effectiveSelected, visible.edges, nodesById]);
   const source = selectedNode?.scope === 'project' ? selectedNode : null;
   const target = nodesById.get(targetId);
@@ -312,7 +362,7 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
       if (data?.error) throw Object.assign(new Error('request failed'), { status: response.status });
       setSuggestions(relationshipSuggestions(effectiveSelected, data?.results, graphEdges, nodesById));
     } catch (error) {
-      setNotice({ kind: 'error', text: `Could not load text matches (HTTP ${Number(error.status) || 0}).` });
+      setNotice({ kind: 'error', text: `Could not load text matches (HTTP ${Number((error as { status?: number }).status) || 0}).` });
     } finally {
       setSuggesting(false);
     }
@@ -331,7 +381,7 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
       setSuggestions(null);
       onChange();
     } catch (error) {
-      setNotice({ kind: 'error', text: `Could not save this link (HTTP ${Number(error.status) || 0}).` });
+      setNotice({ kind: 'error', text: `Could not save this link (HTTP ${Number((error as { status?: number }).status) || 0}).` });
     } finally {
       setBusy(false);
     }
@@ -348,13 +398,13 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
       setPendingDelete(null);
       onChange();
     } catch (error) {
-      setNotice({ kind: 'error', text: `Could not remove this link (HTTP ${Number(error.status) || 0}).` });
+      setNotice({ kind: 'error', text: `Could not remove this link (HTTP ${Number((error as { status?: number }).status) || 0}).` });
     } finally {
       setBusy(false);
     }
   };
 
-  const applyCamera = (next) => {
+  const applyCamera = (next: Camera) => {
     const clamped = clampMemoryCamera(next, bubbleView, viewportSize);
     cameraRef.current = clamped;
     setCamera(clamped);
@@ -364,40 +414,40 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
   const focusSelected = () => {
     if (selectedBubble) applyCamera(focusMemoryCamera(cameraRef.current, selectedBubble, bubbleView, viewportSize));
   };
-  const zoomMap = (factor, anchor) => applyCamera(zoomMemoryCamera(cameraRef.current, factor, bubbleView, viewportSize, anchor));
-  const handleMapWheel = (event) => {
+  const zoomMap = (factor: number, anchor?: Point) => applyCamera(zoomMemoryCamera(cameraRef.current, factor, bubbleView, viewportSize, anchor));
+  const handleMapWheel = (event: WheelEvent) => {
     if (event.cancelable) event.preventDefault();
     event.stopPropagation();
-    const rect = event.currentTarget.getBoundingClientRect();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     zoomMap(Math.exp(-event.deltaY * 0.001), { x: event.clientX - rect.left, y: event.clientY - rect.top });
   };
   wheelHandlerRef.current = handleMapWheel;
   useEffect(() => {
     const viewport = bubbleViewportRef.current;
     if (!viewport) return undefined;
-    const listener = (event) => wheelHandlerRef.current?.(event);
+    const listener = (event: WheelEvent) => wheelHandlerRef.current?.(event);
     viewport.addEventListener('wheel', listener, { passive: false });
     return () => viewport.removeEventListener('wheel', listener);
   }, []);
-  const handleMapPointerDown = (event) => {
-    if (event.button !== 0 || event.target.closest?.('.mem-bubble-button')) return;
+  const handleMapPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || (event.target as Element).closest?.('.mem-bubble-button')) return;
     event.preventDefault();
     panStartRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     event.currentTarget.setPointerCapture?.(event.pointerId);
     setPanning(true);
   };
-  const handleMapPointerMove = (event) => {
+  const handleMapPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = panStartRef.current;
     if (!start || start.pointerId !== event.pointerId) return;
     applyCamera(panMemoryCamera(cameraRef.current, event.clientX - start.x, event.clientY - start.y, bubbleView, viewportSize));
     panStartRef.current = { ...start, x: event.clientX, y: event.clientY };
   };
-  const stopMapPan = (event) => {
+  const stopMapPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!panStartRef.current || panStartRef.current.pointerId !== event.pointerId) return;
     panStartRef.current = null;
     setPanning(false);
   };
-  const handleViewportKeyDown = (event) => {
+  const handleViewportKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
       event.preventDefault();
     }
@@ -603,14 +653,14 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
               <div className="mem-detail-meta">
                 <span className={`memory-scope memory-scope--${selectedNode.scope}`}>Scope: {selectedNode.scope}</span>{' · '}
                 <span>Type: {selectedNode.type}</span> · <span>ID: {selectedNode.id}</span> · {fmtTs(selectedNode.ts)}
-                {selectedNode.tags?.length > 0 && <> · {selectedNode.tags.join(', ')}</>}
+                {(selectedNode.tags?.length ?? 0) > 0 && <> · {selectedNode.tags?.join(', ')}</>}
               </div>
             </div>
           </div>
           <h5 className="mem-detail-sub">Summary</h5>
           <p className="mem-detail-text">{selectedNode.summary || 'No summary recorded.'}</p>
           {selectedNode.decision && <><h5 className="mem-detail-sub">Decision</h5><p className="mem-detail-text">{selectedNode.decision}</p></>}
-          {selectedNode.rejectedAlternatives?.length > 0 && <p className="mem-detail-text"><strong>rejected:</strong> {selectedNode.rejectedAlternatives.join(' · ')}</p>}
+          {selectedNode.rejectedAlternatives && selectedNode.rejectedAlternatives.length > 0 && <p className="mem-detail-text"><strong>rejected:</strong> {selectedNode.rejectedAlternatives.join(' · ')}</p>}
 
           <h5 className="mem-detail-sub">Connected neighborhood</h5>
           {neighbors.length === 0 && <p className="mem-graph-muted">No matching links to this memory.</p>}
@@ -642,9 +692,9 @@ export function MemoryGraph({ nodes, edges, selected, onSelect = noop, onChange 
           </ul>
 
           {(() => {
-            const { older, newer } = buildLineage(effectiveSelected, graphEdges, nodesById);
+            const { older, newer } = buildLineage(effectiveSelected, graphEdges, nodesById) as { older: MemoryGraphNode[]; newer: MemoryGraphNode[] };
             if (older.length === 0 && newer.length === 0) return null;
-            const row = (node, tag) => (
+            const row = (node: MemoryGraphNode, tag: string) => (
               <li key={node.id} className="mem-lineage-row">
                 <span className="mem-lineage-tag">{tag}</span>
                 <button type="button" className="mem-detail-neighbor" onClick={() => focusMemory(node.id)}>

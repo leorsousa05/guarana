@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { fmtTs, type Timestamp } from '../lib/format.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
-import { MemoryGraph } from './MemoryGraph.jsx';
+import { MemoryGraph } from './MemoryGraph.tsx';
 import { MemoryInjections } from './MemoryInjections.tsx';
 
 type PreferenceFilters = { query?: string; category?: string; status?: string };
@@ -27,14 +27,7 @@ const PREFERENCE_TABS = [
 ];
 const noop: (tab: string) => void = () => {};
 
-// MemoryGraph and MemoryInjections are untyped or loosely typed modules; these adapters declare the props this file passes.
-const PreferenceGraph = MemoryGraph as unknown as (props: {
-  nodes: unknown[];
-  edges: unknown[];
-  selected: string | null;
-  onSelect: (id: string) => void;
-  globalPreferencesOnly: boolean;
-}) => ReactNode;
+// MemoryInjections is an untyped or loosely typed module; this adapter declares the props this file passes.
 const GlobalMemoryInjections = MemoryInjections as unknown as (props: { scope: string }) => ReactNode;
 
 export function memoryPreferencesUrl({ query = '', category = '', status = 'active' }: PreferenceFilters = {}): string {
@@ -214,7 +207,7 @@ export function MemoryPreferences({ tab = 'library', setTab = noop }: MemoryPref
           </header>
           {graphLoading && <p className="loading" role="status">loading global preference graph…</p>}
           {graphError && <ErrorBanner text={`Global preference graph failed: ${graphError}`} />}
-          {graph && !graphError && <PreferenceGraph
+          {graph && !graphError && <MemoryGraph
             nodes={graph.nodes}
             edges={graph.edges}
             selected={graphSelected}

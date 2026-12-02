@@ -3,7 +3,7 @@ import { fmtTs, type Timestamp } from '../lib/format.ts';
 import { usePoll, type PollState } from '../hooks/usePoll.ts';
 import { useProjectFetch } from '../lib/projectApi.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
-import { MemoryGraph } from './MemoryGraph.jsx';
+import { MemoryGraph } from './MemoryGraph.tsx';
 import { MemoryInjections } from './MemoryInjections.tsx';
 import { MemoryPreferences } from './MemoryPreferences.tsx';
 
