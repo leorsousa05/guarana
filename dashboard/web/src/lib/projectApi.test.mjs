@@ -81,7 +81,7 @@ test('project selector exposes accessible names, safe project names, and remove 
   assert.match(html, /Current checkout/);
   assert.match(html, /Other checkout/);
   assert.match(html, /role="status"/);
-  assert.match(fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8'), /Remove only this project[’']s registry entry\? Project files and settings will remain untouched\./);
+  assert.match(fs.readFileSync(path.join(webRoot, 'src/App.tsx'), 'utf8'), /Remove only this project[’']s registry entry\? Project files and settings will remain untouched\./);
   assert.match(fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8'), /@media \(max-width: 560px\)[\s\S]*project-picker-field select/);
   assert.doesNotMatch(html, /\/home\//);
   assert.doesNotMatch(html, /<option[^>]*>[^<]*prj_/);
@@ -101,7 +101,7 @@ test('dashboard binds every polling/live stream and remounts project state on se
   const read = (file) => fs.readFileSync(path.join(webRoot, file), 'utf8');
   const polling = read('src/hooks/usePoll.ts');
   const streaming = read('src/hooks/useLiveTick.ts');
-  const app = read('src/App.jsx');
+  const app = read('src/App.tsx');
   assert.match(polling, /projectApiUrl\(url, projectId\)/);
   assert.match(streaming, /new EventSource\(projectApiUrl\(url, projectId\)\)/);
   assert.match(app, /<ProjectDashboard\s+key=\{selectedProjectId\}/);

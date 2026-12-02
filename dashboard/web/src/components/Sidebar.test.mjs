@@ -18,7 +18,7 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   });
   t.after(() => vite.close());
 
-  const { viewFromHash } = await vite.ssrLoadModule('/src/App.jsx');
+  const { viewFromHash } = await vite.ssrLoadModule('/src/App.tsx');
   const { Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.tsx');
   const { KnowledgeHome } = await vite.ssrLoadModule('/src/components/KnowledgeHome.tsx');
   const legacyRoutes = [
@@ -96,7 +96,7 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   for (const [route, label] of destinations) {
     assert.match(topbarHtml, new RegExp(`data-route="${route}"[^>]*>${label}<\\/button>`));
   }
-  const appSource = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
+  const appSource = fs.readFileSync(path.join(webRoot, 'src/App.tsx'), 'utf8');
   assert.match(appSource, /active === 'agent-memory' && <Sidebar[^>]+variant="topbar"/);
   assert.match(appSource, /active !== 'agent-memory' && <Sidebar/);
   const sidebarSource = fs.readFileSync(path.join(webRoot, 'src/components/Sidebar.tsx'), 'utf8');

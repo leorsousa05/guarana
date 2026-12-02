@@ -1,48 +1,65 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { PollIntervalContext, usePoll } from './hooks/usePoll.ts';
 import { addCurrentProject, ProjectIdContext, readSavedProjectId, removeRegisteredProject, resolveProjectSelection, saveProjectId } from './lib/projectApi.ts';
+import type { ProjectsResponse } from './lib/projectApi.ts';
 import { Header } from './components/Header.tsx';
 import { ProjectSelector } from './components/ProjectSelector.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { ErrorBanner } from './components/common.tsx';
 import { Activity, activitySessionIDs } from './components/Activity.tsx';
+import type { TelemetrySummary } from './components/activity/types.ts';
 import { Runs } from './components/Runs.tsx';
 import { Specs } from './components/Specs.tsx';
+import type { SpecsState, SpecsTracker } from './components/specs/types.ts';
 import { Memory } from './components/Memory.tsx';
 import { Workflow } from './components/Workflow.tsx';
 import { Overview } from './components/Overview.tsx';
 import { OperationPulse } from './components/OperationPulse.tsx';
 import { Skills } from './components/Skills.tsx';
 import { Settings } from './components/Settings.tsx';
+import type { SettingsScopeResponse } from './components/settings/types.ts';
 import { KnowledgeHome } from './components/KnowledgeHome.tsx';
 import { AgentMemory } from './components/AgentMemory.tsx';
+import type { SessionActivityEvent } from './components/agent-memory/types.ts';
 
 const VIEWS = ['overview', 'operation', 'now', 'runs', 'knowledge', 'specs', 'workflow', 'agent-memory', 'memory', 'skills', 'settings'];
 
+const WEB_SETTINGS_POLL_MS = 15000;
+const DASHBOARD_POLL_MS = 5000;
+const WORKFLOW_SETTINGS_POLL_MS = 15000;
+const DEFAULT_REFRESH_SECONDS = 5;
+const STALE_PROJECT_NOTICE = 'The saved project is no longer available. Showing the current project instead.';
+
+type WorkflowPayload = NonNullable<ComponentProps<typeof Workflow>['data']>;
+type ProjectNotice = { type: 'error' | 'status'; text: string };
+type ApiErrorBody = { error?: string };
+type RecentEventsPayload = { events?: SessionActivityEvent[] };
+
 // Read a valid deep link first, then use the saved start page when the URL has
 // no recognized route. A malformed saved value falls back to Overview.
-export function viewFromHash(startPage = 'overview') {
+export function viewFromHash(startPage = 'overview'): string {
   const m = window.location.hash.match(/^#\/?([a-z-]+)$/);
   if (m && VIEWS.includes(m[1])) return m[1];
   return VIEWS.includes(startPage) ? startPage : 'overview';
 }
 
 export default function App() {
-  const [projectList, setProjectList] = useState(null);
-  const [selectedProjectId, setSelectedProjectId] = useState(null);
-  const [projectNotice, setProjectNotice] = useState(null);
+  const [projectList, setProjectList] = useState<ProjectsResponse | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null | undefined>(null);
+  const [projectNotice, setProjectNotice] = useState<ProjectNotice | null>(null);
   const [projectBusy, setProjectBusy] = useState(false);
 
-  const reloadProjects = useCallback(async (preferredId, successText = null) => {
+  const reloadProjects = useCallback(async (preferredId?: string | null, successText: string | null = null) => {
     const response = await fetch('/api/projects');
-    const body = await response.json();
+    const body = (await response.json()) as ProjectsResponse & ApiErrorBody;
     if (!response.ok) throw new Error(body?.error || `${response.status} ${response.statusText}`);
     const choice = resolveProjectSelection(body, preferredId);
     setProjectList(body);
     setSelectedProjectId(choice.projectId);
     if (choice.projectId) saveProjectId(choice.projectId);
     setProjectNotice(choice.stale
-      ? { type: 'status', text: 'The saved project is no longer available. Showing the current project instead.' }
+      ? { type: 'status', text: STALE_PROJECT_NOTICE }
       : successText ? { type: 'status', text: successText } : null);
     return choice.projectId;
   }, []);
@@ -51,7 +68,7 @@ export default function App() {
     let cancelled = false;
     fetch('/api/projects')
       .then(async (response) => {
-        const body = await response.json();
+        const body = (await response.json()) as ProjectsResponse & ApiErrorBody;
         if (!response.ok) throw new Error(body?.error || `${response.status} ${response.statusText}`);
         if (cancelled) return;
         const savedId = readSavedProjectId();
@@ -59,16 +76,16 @@ export default function App() {
         setProjectList(body);
         setSelectedProjectId(choice.projectId);
         if (choice.projectId) saveProjectId(choice.projectId);
-        if (choice.stale) setProjectNotice({ type: 'status', text: 'The saved project is no longer available. Showing the current project instead.' });
+        if (choice.stale) setProjectNotice({ type: 'status', text: STALE_PROJECT_NOTICE });
       })
-      .catch((error) => {
+      .catch((error: Error) => {
         if (!cancelled) setProjectNotice({ type: 'error', text: `Unable to load projects: ${error.message}` });
       });
     return () => { cancelled = true; };
   }, []);
 
-  const selectProject = (id) => {
-    if (!projectList?.projects.some((project) => project.id === id)) return;
+  const selectProject = (id: string) => {
+    if (!(projectList as Required<ProjectsResponse> | null)?.projects.some((project) => project.id === id)) return;
     saveProjectId(id);
     setSelectedProjectId(id);
     setProjectNotice(null);
@@ -80,7 +97,7 @@ export default function App() {
       const project = await addCurrentProject();
       await reloadProjects(project?.id, 'Current project added to the project list.');
     } catch (error) {
-      setProjectNotice({ type: 'error', text: `Unable to add this project: ${error.message}` });
+      setProjectNotice({ type: 'error', text: `Unable to add this project: ${(error as Error).message}` });
     } finally { setProjectBusy(false); }
   };
 
@@ -91,7 +108,7 @@ export default function App() {
       await removeRegisteredProject(selectedProjectId);
       await reloadProjects(selectedProjectId, 'Project registry entry removed. Project files and settings were left untouched.');
     } catch (error) {
-      setProjectNotice({ type: 'error', text: `Unable to remove this project: ${error.message}` });
+      setProjectNotice({ type: 'error', text: `Unable to remove this project: ${(error as Error).message}` });
     } finally { setProjectBusy(false); }
   };
 
@@ -101,7 +118,7 @@ export default function App() {
 
   const projectSelector = (
     <ProjectSelector
-      projects={projectList.projects}
+      projects={projectList.projects as ComponentProps<typeof ProjectSelector>['projects']}
       selectedProjectId={selectedProjectId}
       notice={projectNotice}
       busy={projectBusy}
@@ -120,9 +137,9 @@ export default function App() {
   );
 }
 
-function ProjectDashboard({ projectSelector }) {
-  const webSettingsPoll = usePoll('/api/web/settings', 15000);
-  const [webSettings, setWebSettings] = useState(null);
+function ProjectDashboard({ projectSelector }: { projectSelector: ReactNode }) {
+  const webSettingsPoll = usePoll<SettingsScopeResponse>('/api/web/settings', WEB_SETTINGS_POLL_MS);
+  const [webSettings, setWebSettings] = useState<SettingsScopeResponse | null>(null);
 
   useEffect(() => {
     if (webSettingsPoll.data) setWebSettings(webSettingsPoll.data);
@@ -132,7 +149,7 @@ function ProjectDashboard({ projectSelector }) {
     document.documentElement.dataset.theme = webSettings?.effective?.appearance?.theme || 'light';
   }, [webSettings]);
 
-  const pollIntervalMs = (webSettings?.effective?.refresh?.intervalSeconds || 5) * 1000;
+  const pollIntervalMs = (webSettings?.effective?.refresh?.intervalSeconds || DEFAULT_REFRESH_SECONDS) * 1000;
   return (
     <PollIntervalContext.Provider value={pollIntervalMs}>
       <Dashboard
@@ -146,13 +163,21 @@ function ProjectDashboard({ projectSelector }) {
   );
 }
 
-function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIntervalMs, projectSelector }) {
-  const summary = usePoll('/api/telemetry/summary', 5000);
-  const state = usePoll('/api/specs/state', 5000);
-  const tracker = usePoll('/api/specs/tracker', 5000);
-  const workflow = usePoll('/api/workflow/current', 5000);
-  const workflowSettings = usePoll('/api/workflow/settings', 15000);
-  const [active, setActive] = useState(() => viewFromHash());
+interface DashboardProps {
+  webSettings: SettingsScopeResponse | null;
+  webSettingsError: string | null;
+  onWebSettingsUpdated: (settings: SettingsScopeResponse) => void;
+  pollIntervalMs: number;
+  projectSelector: ReactNode;
+}
+
+function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIntervalMs, projectSelector }: DashboardProps) {
+  const summary = usePoll<TelemetrySummary>('/api/telemetry/summary', DASHBOARD_POLL_MS);
+  const state = usePoll<SpecsState>('/api/specs/state', DASHBOARD_POLL_MS);
+  const tracker = usePoll<SpecsTracker>('/api/specs/tracker', DASHBOARD_POLL_MS);
+  const workflow = usePoll<WorkflowPayload>('/api/workflow/current', DASHBOARD_POLL_MS);
+  const workflowSettings = usePoll<SettingsScopeResponse>('/api/workflow/settings', WORKFLOW_SETTINGS_POLL_MS);
+  const [active, setActive] = useState<string>(() => viewFromHash());
   const startupApplied = useRef(false);
   const startPage = webSettings?.effective?.appearance?.startPage || 'overview';
   const startupReady = Boolean(webSettings);
@@ -173,7 +198,7 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
     startupApplied.current = true;
   }, [startupReady, startPage]);
 
-  const selectView = (id) => {
+  const selectView = (id: string) => {
     setActive(id);
     window.location.hash = `#/${id}`;
     const main = document.getElementById('main-content');
@@ -185,8 +210,8 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
   const recentEventsUrl = recentIDs
     ? `/api/telemetry/events?${recentIDs.split(',').map((id) => `session=${encodeURIComponent(id)}`).join('&')}`
     : null;
-  const recentEvents = usePoll(recentEventsUrl, pollIntervalMs);
-  const mergedEvents = useMemo(
+  const recentEvents = usePoll<RecentEventsPayload>(recentEventsUrl, pollIntervalMs);
+  const mergedEvents = useMemo<SessionActivityEvent[]>(
     () => recentIDs
       ? [...(recentEvents.data?.events || [])].sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0))
       : [],
@@ -223,7 +248,7 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
                 </nav>
               </header>
               <OperationPulse
-                summary={summary.data}
+                summary={summary.data as ComponentProps<typeof OperationPulse>['summary']}
                 summaryError={summary.error}
                 summaryLoading={!summary.data && !summary.error}
                 events={mergedEvents}
@@ -231,7 +256,7 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
                 eventsLoading={Boolean(recentEventsUrl) && !recentEvents.data && !recentEvents.error}
               />
               <Overview
-                summary={summary.data}
+                summary={summary.data as ComponentProps<typeof Overview>['summary']}
                 summaryError={summary.error}
                 summaryLoading={!summary.data && !summary.error}
                 state={state.data}
@@ -246,11 +271,11 @@ function Dashboard({ webSettings, webSettingsError, onWebSettingsUpdated, pollIn
             <Activity summary={summary.data} workflow={workflow.data} />
           )}
           {active === 'runs' && summary.data && (
-            <Runs summary={summary.data} mergedEvents={mergedEvents} />
+            <Runs summary={summary.data as ComponentProps<typeof Runs>['summary']} mergedEvents={mergedEvents} />
           )}
           {active === 'specs' && <Specs tracker={tracker.data} state={state.data} />}
-          {active === 'workflow' && <Workflow data={workflow.data} />}
-          {active === 'agent-memory' && <AgentMemory summary={summary.data} summaryError={summary.error} summaryLoading={!summary.data && !summary.error} events={mergedEvents} eventQueryKey={recentIDs} eventsReady={!recentIDs || Boolean(recentEvents.lastUpdated && summary.lastUpdated && recentEvents.lastUpdated >= summary.lastUpdated)} />}
+          {active === 'workflow' && <Workflow data={workflow.data as ComponentProps<typeof Workflow>['data']} />}
+          {active === 'agent-memory' && <AgentMemory summary={summary.data as ComponentProps<typeof AgentMemory>['summary']} summaryError={summary.error} summaryLoading={!summary.data && !summary.error} events={mergedEvents} eventQueryKey={recentIDs} eventsReady={!recentIDs || Boolean(recentEvents.lastUpdated && summary.lastUpdated && recentEvents.lastUpdated >= summary.lastUpdated)} />}
           {active === 'memory' && <Memory />}
           {active === 'skills' && <Skills />}
           {active === 'settings' && (

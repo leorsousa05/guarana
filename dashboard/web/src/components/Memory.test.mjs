@@ -222,7 +222,7 @@ test('Draft review requires an allowed conversion, confirms discard, and posts t
 
 test('Draft loads and review requests stay on the current project fetch boundary', async () => {
   const source = fs.readFileSync(path.join(webRoot, 'src/components/Memory.tsx'), 'utf8');
-  const app = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
+  const app = fs.readFileSync(path.join(webRoot, 'src/App.tsx'), 'utf8');
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
   const memoryCss = css.slice(css.indexOf('/* ---------- memory view ----------'), css.indexOf('/* ---------- rendered markdown ----------'));
   assert.match(source, /const projectFetch = useProjectFetch\(\)/);

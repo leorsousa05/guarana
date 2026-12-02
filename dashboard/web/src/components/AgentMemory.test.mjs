@@ -293,7 +293,7 @@ test('initial event hydration never pulses historical entries regardless of summ
 });
 
 test('App marks events ready only after the latest summary query has a matching event result', async () => {
-  const source = await readFile(new URL('../App.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(source, /eventsReady=\{!recentIDs \|\| Boolean\(recentEvents\.lastUpdated && summary\.lastUpdated && recentEvents\.lastUpdated >= summary\.lastUpdated\)\}/);
   assert.match(source, /eventQueryKey=\{recentIDs\}/);
 });
