@@ -1,7 +1,7 @@
 import { memoryScopeClass } from '../memory/memoryGraphModel.ts';
+import { STATE_CLASS } from './classes.ts';
 import type { MemoryEdgeView, MemoryView } from './types.ts';
 
-const STATE_CLASS = 'my-[0.15rem] text-[0.7rem] leading-[1.4] [overflow-wrap:anywhere] [@media(max-width:420px)]:text-[0.63rem]';
 const DETAIL_CLASS = 'flex-[1_1_0] min-h-0 mt-[0.4rem] pt-[0.35rem] border-t border-[color:var(--hairline)] overflow-auto overscroll-contain [scrollbar-width:thin] [&_h3]:my-[0.25rem] [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[0.63rem] [&_h3]:leading-[normal] [&_h3]:uppercase [&_h3]:tracking-[0.05em]';
 const TITLE_CLASS = 'flex flex-wrap items-baseline gap-[0.25rem_0.55rem] text-[0.68rem] [overflow-wrap:anywhere]';
 const INJECTED_TAG_CLASS = 'text-[color:var(--amber)] font-mono font-[600] text-[0.58rem] leading-[normal] uppercase';

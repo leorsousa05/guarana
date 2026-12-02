@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { fmtTs } from '../lib/format.ts';
 import type { Timestamp } from '../lib/format.ts';
-import { META_CELL_CLASS, META_LABEL_CLASS, META_VALUE_CLASS } from './activity/SessionDetail.tsx';
+import { META_CELL_CLASS, META_LABEL_CLASS, META_VALUE_CLASS } from './activity/classes.ts';
 
 type AdvisorHistoryRow = {
   ts?: Timestamp;

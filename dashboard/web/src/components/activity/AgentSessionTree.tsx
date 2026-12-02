@@ -5,7 +5,7 @@ import { safeAgentLabel } from './privacy.ts';
 import { sessionLabel, terminalTimeLabel } from './sessionStatus.ts';
 import { eventActivity, latestEventForSession } from './telemetryEvents.ts';
 import type { SessionNode, TelemetryEvent } from './types.ts';
-import { ACTIVITY_STATUS_TEXT_CLASS } from './ActivityEvents.tsx';
+import { ACTIVITY_STATUS_TEXT_CLASS } from './classes.ts';
 
 // Row-button pattern shared with the worker list and the completed-subagents modal.
 export const AGENT_LIST_CLASS = 'list-none m-0 p-0 border-t border-ink';

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from './common.tsx';
 import { buildGroups, filterDocumentGroups } from './documentsTaxonomy.ts';
-import { SPEC_KICKER_CLASS, SPEC_READ_BUTTON_CLASS, SPEC_SECTION_HEAD_CLASS } from './specs/LedgerPage.tsx';
+import { SPEC_KICKER_CLASS, SPEC_READ_BUTTON_CLASS, SPEC_SECTION_HEAD_CLASS } from './specs/classes.ts';
 
 export { buildGroups, filterDocumentGroups };
 

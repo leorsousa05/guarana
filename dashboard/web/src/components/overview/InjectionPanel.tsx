@@ -1,5 +1,6 @@
 import { memoryScopeClass } from '../memory/memoryGraphModel.ts';
 import { MEMORY_TYPES } from './constants.ts';
+import { PANEL_HEAD_CLASS, STATE_CLASS } from './classes.ts';
 import { activeRootFromTelemetry } from './telemetry.ts';
 import type { GraphData, GraphModel, InjectionEntry, InjectionsData, Poll, TelemetrySummary } from './types.ts';
 
@@ -10,8 +11,6 @@ const INJECTION_REASON_LABELS: Record<string, string> = {
 };
 
 const PANEL_CLASS = 'flex flex-col min-w-0 min-h-0 border-t border-[color:var(--hairline)] pt-[0.4rem] pb-[0.25rem] overflow-hidden [@media(max-width:840px)]:col-span-full';
-const PANEL_HEAD_CLASS = 'flex items-baseline justify-between flex-none gap-2 mb-[0.28rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[650] [&_h2]:text-[0.76rem] [&_h2]:leading-[normal] [&_h2]:tracking-[0.06em] [&_h2]:uppercase [&>span]:text-ink [&>span]:opacity-[0.65] [&>span]:text-[0.64rem] [&>span]:whitespace-nowrap [@media(max-width:420px)]:[&_h2]:text-[0.68rem] [@media(max-width:420px)]:[&>span]:text-[0.57rem]';
-const STATE_CLASS = 'my-[0.15rem] text-[0.7rem] leading-[1.4] [overflow-wrap:anywhere] [@media(max-width:420px)]:text-[0.63rem]';
 const LIST_CLASS = 'flex-[1_1_0] min-h-0 max-h-full overflow-y-auto overscroll-contain [scrollbar-width:thin] list-none m-0 p-0 border-t border-[color:var(--hairline)] [&>li]:min-w-0 [&>li]:border-b [&>li]:border-[color:var(--hairline)]';
 const RECORD_CLASS = 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-[0.08rem_0.45rem] w-full border-0 bg-transparent text-ink py-[0.2rem] px-[0.12rem] text-left [font:inherit] cursor-pointer disabled:cursor-not-allowed disabled:opacity-[0.65] focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-[-2px] [&:not(:disabled):hover_strong]:text-[color:var(--guarana)] [@media(max-width:420px)]:gap-[0.06rem_0.3rem] [@media(max-width:420px)]:py-[0.14rem] [@media(max-width:420px)]:px-[0.1rem]';
 const RECORD_SCOPE_FALLBACK_CLASS = 'text-[0.55rem] leading-[1.2] uppercase';

@@ -1,4 +1,4 @@
-import { SPEC_KICKER_CLASS } from './LedgerPage.tsx';
+import { SPEC_KICKER_CLASS } from './classes.ts';
 import type { SpecsTracker } from './types.ts';
 
 const LIFECYCLE_STAGES = ['SPECIFIED', 'TASKED', 'IMPLEMENTED', 'VALIDATED', 'SHIPPED'];

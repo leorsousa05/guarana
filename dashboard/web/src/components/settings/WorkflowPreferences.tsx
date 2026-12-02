@@ -17,8 +17,8 @@ import {
   SETTINGS_SECTION_HEAD_CLASS,
   SETTINGS_SOURCE_CLASS,
   SETTINGS_TOGGLE_CLASS,
-  ScopePicker,
-} from './ScopePicker.tsx';
+} from './classes.ts';
+import { ScopePicker } from './ScopePicker.tsx';
 import { WorkflowAdvancedSettings } from './WorkflowAdvancedSettings.tsx';
 import {
   clearWorkflowBudgetField,

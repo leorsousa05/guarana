@@ -1,0 +1,3 @@
+// Panel chrome shared by the Overview panels (injection, workers, learning review, memory graphs).
+export const PANEL_HEAD_CLASS = 'flex items-baseline justify-between flex-none gap-2 mb-[0.28rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[650] [&_h2]:text-[0.76rem] [&_h2]:leading-[normal] [&_h2]:tracking-[0.06em] [&_h2]:uppercase [&>span]:text-ink [&>span]:opacity-[0.65] [&>span]:text-[0.64rem] [&>span]:whitespace-nowrap [@media(max-width:420px)]:[&_h2]:text-[0.68rem] [@media(max-width:420px)]:[&>span]:text-[0.57rem]';
+export const STATE_CLASS = 'my-[0.15rem] text-[0.7rem] leading-[1.4] [overflow-wrap:anywhere] [@media(max-width:420px)]:text-[0.63rem]';

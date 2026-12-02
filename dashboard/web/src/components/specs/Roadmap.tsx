@@ -1,6 +1,6 @@
 import { Stamp } from '../common.tsx';
 import { excerpt } from './text.ts';
-import { SPEC_KICKER_CLASS, SPEC_READ_BUTTON_CLASS, SPEC_SECTION_HEAD_CLASS, SPEC_TEXT_PREVIEW_CLASS } from './LedgerPage.tsx';
+import { SPEC_KICKER_CLASS, SPEC_SECTION_HEAD_CLASS, SPEC_TEXT_PREVIEW_CLASS } from './classes.ts';
 import type { OpenText, SpecsTracker } from './types.ts';
 
 const COUNT_CLASS = 'text-ink font-mono font-medium text-[0.72rem] leading-[normal] tabular-nums opacity-[0.68]';

@@ -3,6 +3,7 @@ import { fmtTs, type Timestamp } from '../lib/format.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.tsx';
 import { MemoryInjections } from './MemoryInjections.tsx';
+import { LOCAL_TABS_CLASS, LOCAL_TAB_CLASS, PANEL_HEADING_CLASS, WORKSPACE_HEADING_CLASS } from './memory/memoryClasses.ts';
 
 type PreferenceFilters = { query?: string; category?: string; status?: string };
 type MemoryPreference = {
@@ -27,11 +28,7 @@ const PREFERENCE_TABS = [
 ];
 const noop: (tab: string) => void = () => {};
 
-const WORKSPACE_HEADING_CLASS = 'm-0 mb-[0.65rem] border-b border-[color:var(--hairline)] pb-[0.55rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[1.02rem] [&_h3]:leading-[normal] [&_p]:max-w-[48rem] [&_p]:mt-[0.2rem] [&_p]:mb-0 [&_p]:text-ink [&_p]:text-[0.74rem] [&_p]:opacity-[0.72]';
-const LOCAL_TABS_CLASS = 'flex flex-wrap gap-[0.1rem_0.65rem] m-0 mb-[0.9rem] border-b border-[color:var(--hairline)]';
-const LOCAL_TAB_CLASS = 'min-w-0 border-0 border-b-2 border-b-transparent mb-[-1px] pt-[0.38rem] px-[0.25rem] pb-[0.48rem] bg-transparent text-ink [font:0.69rem_var(--mono)] text-left cursor-pointer hover:border-b-ink focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-2 focus-visible:z-[1]';
 const LOCAL_TAB_ACTIVE_CLASS = 'min-w-0 border-0 border-b-2 border-b-[color:var(--global-accent)] mb-[-1px] pt-[0.38rem] px-[0.25rem] pb-[0.48rem] bg-transparent text-[color:var(--global-accent)] [font:0.69rem_var(--mono)] text-left cursor-pointer hover:border-b-ink focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-2 focus-visible:z-[1]';
-const PANEL_HEADING_CLASS = 'm-0 mb-[0.8rem] border-b border-[color:var(--hairline)] pb-[0.55rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[1.12rem] [&_h3]:leading-[normal] [&_h3]:tracking-[-0.02em] [&_h4]:m-0 [&_h4]:font-display [&_h4]:font-[600] [&_h4]:text-[1.12rem] [&_h4]:leading-[normal] [&_h4]:tracking-[-0.02em] [&_p]:max-w-[46rem] [&_p]:mt-[0.2rem] [&_p]:mb-0 [&_p]:text-ink [&_p]:text-[0.76rem] [&_p]:opacity-[0.74]';
 const FILTERS_CLASS = 'flex flex-wrap items-end gap-[0.55rem_0.8rem] min-w-0 m-0 mb-[0.8rem] border-b border-[color:var(--hairline)] p-0 pb-[0.7rem] [&_label]:grid [&_label]:flex-[1_1_11rem] [&_label]:min-w-0 [&_label]:gap-[0.2rem] [&_label]:text-[color:var(--global-accent)] [&_label]:[font:0.66rem_var(--mono)] [&_input]:w-full [&_input]:min-w-0 [&_input]:max-w-full [&_input]:border [&_input]:border-[color:var(--global-accent)] [&_input]:rounded-none [&_input]:py-[0.3rem] [&_input]:px-[0.4rem] [&_input]:bg-transparent [&_input]:text-ink [&_input]:[font:0.72rem_var(--mono)] [&_select]:w-full [&_select]:min-w-0 [&_select]:max-w-full [&_select]:border [&_select]:border-[color:var(--global-accent)] [&_select]:rounded-none [&_select]:py-[0.3rem] [&_select]:px-[0.4rem] [&_select]:bg-transparent [&_select]:text-ink [&_select]:[font:0.72rem_var(--mono)] [&_input:focus-visible]:[outline:2px_solid_var(--guarana)] [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:z-[1] [&_select:focus-visible]:[outline:2px_solid_var(--guarana)] [&_select:focus-visible]:outline-offset-2 [&_select:focus-visible]:z-[1]';
 const GROUP_CLASS = 'min-w-0 mt-4 mb-0 mx-0';
 const GROUP_HEADING_CLASS = 'flex flex-wrap items-baseline justify-between gap-[0.25rem_1rem] border-b border-[color:var(--global-accent)] pt-[0.2rem] px-[0.25rem] pb-[0.4rem] text-[color:var(--global-accent)] [&_h5]:m-0 [&_h5]:font-display [&_h5]:font-[600] [&_h5]:text-[0.83rem] [&_h5]:leading-[normal] [&_h5]:capitalize [&>span]:font-mono [&>span]:text-[0.63rem] [&>span]:leading-[normal]';

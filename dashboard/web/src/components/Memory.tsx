@@ -11,6 +11,7 @@ import { MemorySearchForm, MemorySearchResults, memorySearchUrl } from './memory
 import { MemorySummary, memorySummaryRows } from './memory/MemorySummary.tsx';
 import { RecallObservability } from './memory/RecallObservability.tsx';
 import { PROJECT_TABS, WORKSPACES } from './memory/memoryConstants.ts';
+import { LOCAL_TABS_CLASS, LOCAL_TAB_CLASS, PANEL_HEADING_CLASS, WORKSPACE_HEADING_CLASS } from './memory/memoryClasses.ts';
 import type { DraftAction, GraphPayload, LearningProposalEntry, MemoryDraft, MemorySearchPayload, MemorySummaryData, RecallPayload } from './memory/memoryTypes.ts';
 
 export { MEMORY_DRAFT_DISCARD_WARNING, MEMORY_PROJECT_TYPES } from './memory/memoryConstants.ts';
@@ -25,11 +26,7 @@ const SECTION_TITLE_CLASS = 'mt-6 mb-3 mx-0 border-b border-[color:var(--hairlin
 const WORKSPACE_SWITCH_CLASS = 'grid grid-cols-[repeat(2,minmax(0,1fr))] m-0 mb-4 border-t-2 border-t-ink border-b border-b-ink';
 const WORKSPACE_TAB_CLASS = 'grid content-start gap-[0.32rem] min-w-0 border-0 border-b-4 border-b-transparent pt-[0.75rem] px-[0.65rem] pb-[0.8rem] bg-transparent text-ink text-left cursor-pointer hover:bg-hover [&+&]:border-l [&+&]:border-l-[color:var(--hairline)] focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-2 focus-visible:z-[1]';
 const WORKSPACE_TAB_ACTIVE_CLASS = 'grid content-start gap-[0.32rem] min-w-0 border-0 border-b-4 border-b-[color:var(--guarana)] [&:last-child]:border-b-[color:var(--global-accent)] pt-[0.75rem] px-[0.65rem] pb-[0.8rem] bg-transparent text-ink text-left cursor-pointer hover:bg-hover [&+&]:border-l [&+&]:border-l-[color:var(--hairline)] [&>span:first-child]:text-[color:var(--guarana)] [&:last-child>span:first-child]:text-[color:var(--global-accent)] focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-2 focus-visible:z-[1]';
-const WORKSPACE_HEADING_CLASS = 'm-0 mb-[0.65rem] border-b border-[color:var(--hairline)] pb-[0.55rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[1.02rem] [&_h3]:leading-[normal] [&_p]:max-w-[48rem] [&_p]:mt-[0.2rem] [&_p]:mb-0 [&_p]:text-ink [&_p]:text-[0.74rem] [&_p]:opacity-[0.72]';
-const LOCAL_TABS_CLASS = 'flex flex-wrap gap-[0.1rem_0.65rem] m-0 mb-[0.9rem] border-b border-[color:var(--hairline)]';
-const LOCAL_TAB_CLASS = 'min-w-0 border-0 border-b-2 border-b-transparent mb-[-1px] pt-[0.38rem] px-[0.25rem] pb-[0.48rem] bg-transparent text-ink [font:0.69rem_var(--mono)] text-left cursor-pointer hover:border-b-ink focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-2 focus-visible:z-[1]';
 const LOCAL_TAB_ACTIVE_CLASS = 'min-w-0 border-0 border-b-2 border-b-[color:var(--guarana)] mb-[-1px] pt-[0.38rem] px-[0.25rem] pb-[0.48rem] bg-transparent text-[color:var(--guarana)] [font:0.69rem_var(--mono)] text-left cursor-pointer hover:border-b-ink focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-2 focus-visible:z-[1]';
-const PANEL_HEADING_CLASS = 'm-0 mb-[0.8rem] border-b border-[color:var(--hairline)] pb-[0.55rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[1.12rem] [&_h3]:leading-[normal] [&_h3]:tracking-[-0.02em] [&_h4]:m-0 [&_h4]:font-display [&_h4]:font-[600] [&_h4]:text-[1.12rem] [&_h4]:leading-[normal] [&_h4]:tracking-[-0.02em] [&_p]:max-w-[46rem] [&_p]:mt-[0.2rem] [&_p]:mb-0 [&_p]:text-ink [&_p]:text-[0.76rem] [&_p]:opacity-[0.74]';
 
 const DRAFT_NOTICE_CLASS = 'text-[color:var(--leaf)] font-mono text-[0.72rem] leading-[normal]';
 const APPROVALS_CLASS = 'min-w-0';

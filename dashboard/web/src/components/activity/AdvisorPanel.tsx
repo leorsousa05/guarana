@@ -3,15 +3,8 @@ import { fmtTs } from '../../lib/format.ts';
 import { Stamp } from '../common.tsx';
 import { advisorComparisons } from './advisor.ts';
 import type { AdvisorConfig, AdvisorEntry, AdvisorHistoryPayload } from './types.ts';
-import {
-  AREA_HEAD_CLASS,
-  AREA_TITLE_CLASS,
-  HISTORY_BUTTON_CLASS,
-  META_CELL_CLASS,
-  META_GRID_CLASS,
-  META_LABEL_CLASS,
-  META_VALUE_CLASS,
-} from './SessionDetail.tsx';
+import { AREA_HEAD_CLASS, AREA_TITLE_CLASS, META_CELL_CLASS, META_GRID_CLASS, META_LABEL_CLASS, META_VALUE_CLASS } from './classes.ts';
+import { HISTORY_BUTTON_CLASS } from './SessionDetail.tsx';
 
 const ADVISOR_SECTION_CLASS = 'min-w-0 [overflow-wrap:anywhere] border-l border-[color:var(--hairline)] pl-[clamp(1rem,2.5vw,1.8rem)] [@media(max-width:700px)]:border-l-0 [@media(max-width:700px)]:border-t [@media(max-width:700px)]:border-[color:var(--hairline)] [@media(max-width:700px)]:pt-4 [@media(max-width:700px)]:pr-0 [@media(max-width:700px)]:pb-0 [@media(max-width:700px)]:pl-0';
 

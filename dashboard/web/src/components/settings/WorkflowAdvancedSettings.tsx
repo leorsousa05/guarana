@@ -10,7 +10,7 @@ import {
   SETTINGS_SCOPE_NOTE_CLASS,
   SETTINGS_SOURCE_CLASS,
   SETTINGS_TOGGLE_CLASS,
-} from './ScopePicker.tsx';
+} from './classes.ts';
 import type { SetSettingsDraft, SettingsDocument, SettingsScope, SettingsScopeResponse } from './types.ts';
 
 interface WorkflowAdvancedSettingsProps {

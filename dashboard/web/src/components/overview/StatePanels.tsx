@@ -1,11 +1,10 @@
 import { ACTIVE_STATUSES } from './constants.ts';
+import { PANEL_HEAD_CLASS, STATE_CLASS } from './classes.ts';
 import { activeRootFromTelemetry, latestAdvisorForRoot, mostRecentRootFromTelemetry } from './telemetry.ts';
 import type { AdvisorHistoryData, LearningReviewData, Poll, TelemetrySummary, WorkersData } from './types.ts';
 import { projectOverviewWorkers } from './workers.ts';
 
 const PANEL_CLASS = 'flex flex-col min-w-0 min-h-0 border-t border-[color:var(--hairline)] pt-[0.4rem] pb-[0.25rem]';
-const PANEL_HEAD_CLASS = 'flex items-baseline justify-between flex-none gap-2 mb-[0.28rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[650] [&_h2]:text-[0.76rem] [&_h2]:leading-[normal] [&_h2]:tracking-[0.06em] [&_h2]:uppercase [&>span]:text-ink [&>span]:opacity-[0.65] [&>span]:text-[0.64rem] [&>span]:whitespace-nowrap [@media(max-width:420px)]:[&_h2]:text-[0.68rem] [@media(max-width:420px)]:[&>span]:text-[0.57rem]';
-const STATE_CLASS = 'my-[0.15rem] text-[0.7rem] leading-[1.4] [overflow-wrap:anywhere] [@media(max-width:420px)]:text-[0.63rem]';
 const WORKER_LIST_CLASS = 'flex-[1_1_0] min-h-0 max-h-full overflow-y-auto overscroll-contain [scrollbar-width:thin] list-none m-0 p-0 border-t border-[color:var(--hairline)] [&>li]:grid [&>li]:grid-cols-[minmax(0,1fr)_auto] [&>li]:items-baseline [&>li]:gap-[0.1rem_0.5rem] [&>li]:min-w-0 [&>li]:border-b [&>li]:border-[color:var(--hairline)] [&>li]:py-[0.28rem] [&>li]:px-[0.15rem] [&>li]:text-[0.68rem] [@media(max-width:420px)]:[&>li]:py-[0.2rem] [@media(max-width:420px)]:[&>li]:px-[0.1rem]';
 const WORKER_STATUS_CLASS = 'col-start-2 row-start-1 lowercase text-[color:var(--leaf)]';
 const WORKER_STATUS_BUSY_CLASS = 'col-start-2 row-start-1 lowercase text-[color:var(--amber)]';

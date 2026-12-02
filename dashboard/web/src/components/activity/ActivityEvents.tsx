@@ -3,17 +3,11 @@ import { fmtTs } from '../../lib/format.ts';
 import { EVENT_LABELS } from './constants.ts';
 import { safeToolName } from './privacy.ts';
 import type { EventsPayload, TelemetryEvent } from './types.ts';
+import { ACTIVITY_STATUS_TEXT_CLASS, EVENT_LIST_CLASS, EVENT_NAME_CLASS, EVENT_ROW_CLASS, EVENT_TIME_CLASS } from './classes.ts';
 
 const ERROR_EVENT_TYPES = new Set(['telemetry-error', 'memory-error', 'orchestrator-error', 'error']);
 const PAGE_SIZE = 12;
 const MAX_EVENTS = 100;
-
-// Shared with the agent-row and worker-detail status pills, which keep their activity-status--* colour hooks.
-export const ACTIVITY_STATUS_TEXT_CLASS = 'text-[0.68rem] uppercase tracking-[0.04em]';
-export const EVENT_LIST_CLASS = 'list-none p-0 m-0';
-export const EVENT_ROW_CLASS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-[0.6rem] border-b border-[color:var(--hairline)] py-[0.5rem] text-[0.76rem] [@media(max-width:375px)]:grid-cols-[minmax(0,1fr)_auto]';
-export const EVENT_NAME_CLASS = 'min-w-0 [overflow-wrap:anywhere]';
-export const EVENT_TIME_CLASS = 'opacity-70 [@media(max-width:375px)]:col-[1/-1]';
 
 const MORE_CLASS = 'border-t border-[color:var(--hairline)] py-[0.65rem]';
 const MORE_SUMMARY_CLASS = 'min-h-[2.4rem] flex items-center cursor-pointer font-display font-semibold text-[0.76rem] leading-[normal]';

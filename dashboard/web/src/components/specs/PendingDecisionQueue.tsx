@@ -1,6 +1,6 @@
 import { ErrorBanner } from '../common.tsx';
 import { excerpt } from './text.ts';
-import { SPEC_DECISION_HEAD_CLASS, SPEC_KICKER_CLASS, SPEC_READ_BUTTON_CLASS } from './LedgerPage.tsx';
+import { SPEC_DECISION_HEAD_CLASS, SPEC_KICKER_CLASS } from './classes.ts';
 import type { DecisionRecord, ResolveDecision, Resolution } from './types.ts';
 
 const DECISION_BUTTON_CLASS = 'border border-[color:var(--hairline)] bg-transparent text-ink min-h-8 px-2 py-[0.25rem] font-display font-semibold text-[0.68rem] leading-[normal] tracking-[0.04em] uppercase cursor-pointer hover:border-ink hover:bg-hover disabled:cursor-wait disabled:opacity-[0.55]';

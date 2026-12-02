@@ -1,9 +1,7 @@
 import { fmtTs } from '../../lib/format.ts';
 import { Stamp } from '../common.tsx';
 import { EVENT_LABELS } from './constants.ts';
-import { ACTIVITY_STATUS_TEXT_CLASS, EVENT_LIST_CLASS, EVENT_NAME_CLASS, EVENT_ROW_CLASS, EVENT_TIME_CLASS } from './ActivityEvents.tsx';
-import { AREA_HEAD_CLASS, AREA_TITLE_CLASS, META_CELL_CLASS, META_GRID_CLASS, META_LABEL_CLASS, META_VALUE_CLASS } from './SessionDetail.tsx';
-import { TIMELINE_HEADING_CLASS, TIMELINE_SECTION_CLASS } from './SessionTimeline.tsx';
+import { ACTIVITY_STATUS_TEXT_CLASS, AREA_HEAD_CLASS, AREA_TITLE_CLASS, EVENT_LIST_CLASS, EVENT_NAME_CLASS, EVENT_ROW_CLASS, EVENT_TIME_CLASS, META_CELL_CLASS, META_GRID_CLASS, META_LABEL_CLASS, META_VALUE_CLASS, TIMELINE_HEADING_CLASS, TIMELINE_SECTION_CLASS } from './classes.ts';
 import type { OpenCodeWorker } from './types.ts';
 
 export function OpenCodeWorkerDetail({ worker }: { worker: OpenCodeWorker }) {

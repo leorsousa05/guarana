@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { handleMemoryBubbleKeyDown, layoutMemoryBubbles } from '../../lib/memoryBubbleLayout.ts';
 import { TYPE_CLASS } from '../memory/memoryGraphModel.ts';
+import { STATE_CLASS } from './classes.ts';
 import { SelectedMemory } from './SelectedMemory.tsx';
 import type { GraphData, GraphModel, Poll } from './types.ts';
 
 const PANEL_CLASS = 'flex flex-col min-w-0 min-h-0 border-t border-[color:var(--hairline)] pt-[0.4rem] pb-[0.25rem] overflow-hidden';
 const GRAPH_HEAD_CLASS = 'flex items-start! justify-between flex-none gap-2 mb-[0.28rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[650] [&_h2]:text-[0.76rem] [&_h2]:leading-[normal] [&_h2]:tracking-[0.06em] [&_h2]:uppercase [&_h2]:min-w-0 [&_h2]:[overflow-wrap:anywhere] [&>span]:text-ink [&>span]:opacity-[0.65] [&>span]:text-[0.64rem] [&>span]:whitespace-normal! [&>span]:text-right [@media(max-width:420px)]:[&_h2]:text-[0.61rem]! [@media(max-width:420px)]:[&>span]:text-[0.57rem]';
-const STATE_CLASS = 'my-[0.15rem] text-[0.7rem] leading-[1.4] [overflow-wrap:anywhere] [@media(max-width:420px)]:text-[0.63rem]';
 const SCOPE_ACCENT_CLASS: Record<string, string> = {
   project: '[--ov-scope-accent:var(--leaf)]',
   global: '[--ov-scope-accent:var(--global-accent)]',

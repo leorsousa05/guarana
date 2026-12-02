@@ -9,14 +9,8 @@ import { sessionLabel, terminalTimeLabel } from './sessionStatus.ts';
 import { SessionMemoryHistory } from './SessionMemoryHistory.tsx';
 import { SessionTimeline } from './SessionTimeline.tsx';
 import type { EventsPayload, TelemetryRun } from './types.ts';
+import { AREA_HEAD_CLASS, AREA_TITLE_CLASS, META_CELL_CLASS, META_GRID_CLASS, META_LABEL_CLASS, META_VALUE_CLASS } from './classes.ts';
 
-// Detail-panel primitives shared with AdvisorPanel, OpenCodeWorkerDetail, and the advisor history modal.
-export const AREA_HEAD_CLASS = 'flex items-center justify-between gap-[0.6rem] mb-[0.65rem]';
-export const AREA_TITLE_CLASS = 'm-0 font-display font-bold text-[0.9rem] leading-[normal] uppercase tracking-[0.045em]';
-export const META_GRID_CLASS = 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.7rem_1.1rem] m-0 text-[0.78rem] tabular-nums';
-export const META_CELL_CLASS = 'min-w-0';
-export const META_LABEL_CLASS = 'mb-[0.12rem] text-ink opacity-[0.65] uppercase tracking-[0.045em] text-[0.65rem]';
-export const META_VALUE_CLASS = 'm-0 [overflow-wrap:anywhere]';
 export const HISTORY_BUTTON_CLASS = 'mt-[0.4rem] border border-ink bg-transparent text-ink py-[0.35rem] px-[0.65rem] [font:inherit] cursor-pointer [&:hover]:bg-hover';
 
 export function SessionDetail({ run }: { run: TelemetryRun }) {
