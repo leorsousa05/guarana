@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createParallelTools } from '../orchestrator/parallel-tools.js';
 import { createSpecsRecordTool } from '../orchestrator/specs-record-tool.js';
 import { createSessionRecall } from '../orchestrator/session-recall.js';
+import specsValidator from '../orchestrator/specs-validator.cjs';
 import {
   claimMemoryReferences, contextForReferences, getSessionInjectionState, memoryNodeKey,
   referencesForContext, resetPersistentMemoryReferences, storeSessionInjectionState,
@@ -25,6 +26,9 @@ const ORCHESTRATOR_INJECTION_MARKER = '<!-- guarana orchestrator injection -->';
 const ADVISOR_OPT_IN_MARKER = '<!-- guarana-advisor-opt-in -->';
 const PROJECT_PREFERENCE_CATEGORIES = new Set(['agent_behavior', 'workflow', 'communication']);
 const WORKER_AGENT_NAMES = new Set(['worker-code', 'worker-verify', 'worker-debug', 'worker-specs', 'worker-research', 'guarana-advisor']);
+// File-editing tools the primary may not call directly; only worker sessions may.
+const PRIMARY_REFUSED_EDIT_TOOLS = new Set(['write', 'edit', 'apply_patch']);
+const VERIFIER_RETURN_NOTICE = 'worker-verify has returned for the active task. Record the verdict now: call workflow_tick with verify_pass if the verdict is PASS, or verify_fail with the verdict if FAIL, before any other action.';
 const WORKFLOW_MESSAGE_CACHE_SYMBOL = Symbol.for('guarana.orchestrator.workflow-message-cache');
 const processedWorkflowMessages = globalThis[WORKFLOW_MESSAGE_CACHE_SYMBOL] || new Map();
 globalThis[WORKFLOW_MESSAGE_CACHE_SYMBOL] = processedWorkflowMessages;
@@ -35,7 +39,6 @@ const ADVISOR_DISPATCH_HOOK_INPUTS_SYMBOL = Symbol.for('guarana.orchestrator.adv
 const advisorDispatchHookInputs = globalThis[ADVISOR_DISPATCH_HOOK_INPUTS_SYMBOL] || new WeakSet();
 globalThis[ADVISOR_DISPATCH_HOOK_INPUTS_SYMBOL] = advisorDispatchHookInputs;
 const ADVISOR_ARTIFACT_MARKER = '<!-- guarana-managed-advisor-artifact -->';
-const dispatchedWorkerContexts = new Map();
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
 }
@@ -110,6 +113,10 @@ function sessionInfoFrom(event) {
   const props = event?.properties || event || {};
   const info = data?.info || data?.session || props.info || props.session;
   return info || (data && Object.keys(data).length ? data : props);
+}
+
+function sessionDirectoryFrom(info) {
+  return info?.location?.directory ?? info?.directory;
 }
 
 function sessionFingerprint(sessionID) {
@@ -312,7 +319,60 @@ function resultText(output) {
   return '';
 }
 
-export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersion = 'v1' }) => {
+// One isolated orchestrator per project directory. All mutable state (latest,
+// memory, verifier returns, child sessions, dispatch contexts) lives in this
+// closure, so it is never shared across projects. See GuaranaOrchestrator below.
+// Reads session metadata; throws on SDK failure. Shared by the router and each
+// directory instance so one session is looked up once.
+async function readSessionInfo({ client, session, sdkVersion, directory, sessionID }) {
+  let response;
+  if (sdkVersion === 'v2') {
+    if (typeof session?.get !== 'function') return null;
+    response = await session.get({ sessionID, directory });
+  } else {
+    if (typeof client?.session?.get !== 'function') return null;
+    response = await client.session.get({ path: { id: sessionID }, query: { directory } });
+  }
+  const directResponse = sdkVersion === 'v2' && response?.id === sessionID;
+  const info = sdkVersion === 'v2' ? (directResponse ? response : response?.data) : response?.data;
+  if (!info || typeof info !== 'object') return null;
+  if (sdkVersion === 'v2' && info.id !== sessionID) return null;
+  return info;
+}
+
+// Warning used when the router itself cannot act for a session. It goes to stderr
+// only: nothing is persisted to the setup project. Never throws.
+function writePluginWarning(obj) {
+  try {
+    process.stderr.write(JSON.stringify({ project: 'guarana', ...obj }) + '\n');
+  } catch (_) {
+    /* swallow: a warning must never throw */
+  }
+}
+
+const SPECS_GATE_SKIPPED_NOTE = 'specs gate skipped: no .specs/ directory';
+
+// A project has specs when .specs/ holds anything besides state/. The plugin
+// itself writes .specs/state/ (telemetry, workflow.json), so that alone must
+// not turn a project without specs into one that is validated.
+function hasSpecsDirectory(directory) {
+  const specsDir = path.join(directory, '.specs');
+  try {
+    return fs.statSync(specsDir).isDirectory()
+      && fs.readdirSync(specsDir).some((name) => name !== 'state');
+  } catch {
+    return false;
+  }
+}
+
+function specsValidationErrors(directory) {
+  const result = specsValidator.validateSpecs(directory);
+  return result.issues
+    .filter((issue) => issue.severity === 'error')
+    .map((issue) => `${issue.file}: ${issue.message}`);
+}
+
+const createDirectoryOrchestrator = ({ directory, client, session, sdkVersion = 'v1', lookupSessionInfo = null }) => {
   const telemetryDir = path.join(directory, '.specs', 'state', 'telemetry');
   const eventsFile = path.join(telemetryDir, 'events.jsonl');
   const project = path.basename(directory);
@@ -378,6 +438,7 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
 
   // Latest workflow, recomputed on chat.message / workflow_tick, used to build
   // the injection on the next system transform.
+  const dispatchedWorkerContexts = new Map();
   let latest = null;
   let pendingWorkflowTransitionNotice = null;
   let memoryContext = null;
@@ -392,6 +453,12 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
     },
     append,
   });
+  // In-memory, per primary session: set when a worker-verify Task has returned.
+  // Cleared whenever the workflow enters 'verifying' (a new code_complete).
+  const verifierReturnedSessions = new Set();
+  const clearVerifierReturnsOnEnter = (from, to) => {
+    if (to?.state === 'verifying' && from?.state !== 'verifying') verifierReturnedSessions.clear();
+  };
   const childSessions = new Set();
   const sessionRoleCache = new Map();
   const markChildSession = (sessionID) => {
@@ -405,20 +472,10 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
     if (!sessionID) return false;
     if (sessionRoleCache.has(sessionID)) return sessionRoleCache.get(sessionID);
     try {
-      let response;
-      if (sdkVersion === 'v2') {
-        if (typeof session?.get !== 'function') return false;
-        response = await session.get({ sessionID, directory });
-      } else {
-        if (typeof client?.session?.get !== 'function') return false;
-        response = await client.session.get({ path: { id: sessionID }, query: { directory } });
-      }
-      const directResponse = sdkVersion === 'v2' && response?.id === sessionID;
-      const info = sdkVersion === 'v2'
-        ? (directResponse ? response : response?.data)
-        : response?.data;
-      if (!info || typeof info !== 'object') return false;
-      if (sdkVersion === 'v2' && info.id !== sessionID) return false;
+      const info = lookupSessionInfo
+        ? await lookupSessionInfo(sessionID)
+        : await readSessionInfo({ client, session, sdkVersion, directory, sessionID });
+      if (!info) return false;
       const isChild = Boolean(info.parentID) || WORKER_AGENT_NAMES.has(info.agent);
       sessionRoleCache.set(sessionID, isChild);
       while (sessionRoleCache.size > 256) sessionRoleCache.delete(sessionRoleCache.keys().next().value);
@@ -559,6 +616,7 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
           }
           pendingWorkflowTransitionNotice = null;
           next = applied;
+          clearVerifierReturnsOnEnter(wf, next);
           c.state.save(directory, next);
           appendWorkflowEvent({
             source: 'chat.message',
@@ -686,15 +744,32 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
               || typeof args.condition !== 'string' || !args.condition.trim())) {
             return { ok: false, error: 'start_task requires explicit nonempty goal and condition', state: wf.state };
           }
-          const applied = c.state.apply(wf, action, {
+          const transitionOptions = (note) => ({
             skill: args.skill || undefined,
             goal: args.goal != null ? args.goal : wf.goal,
             condition: args.condition != null ? args.condition : action === 'new_task' ? undefined : wf.condition,
             activeTask: args.goal != null ? args.goal : wf.activeTask,
-            note: args.note || '',
+            note,
           });
+          let applied = c.state.apply(wf, action, transitionOptions(args.note || ''));
           if (!applied) {
             return { ok: false, error: `illegal transition ${action} from ${wf.state}`, state: wf.state };
+          }
+          if (action === 'verify_pass' || action === 'verify_fail') {
+            if (!hasSpecsDirectory(directory)) {
+              const note = [args.note, SPECS_GATE_SKIPPED_NOTE].filter((part) => typeof part === 'string' && part.trim()).join(' ');
+              applied = c.state.apply(wf, action, transitionOptions(note));
+            } else if (action === 'verify_pass') {
+              const errors = specsValidationErrors(directory);
+              if (errors.length > 0) {
+                return {
+                  ok: false,
+                  error: `verify_pass refused: .specs validation failed: ${errors.join('; ')}`,
+                  state: wf.state,
+                  specsErrors: errors,
+                };
+              }
+            }
           }
           const rejected = await parallelTransitionRejection(wf, applied);
           if (rejected) {
@@ -703,6 +778,7 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
             return rejected;
           }
           pendingWorkflowTransitionNotice = null;
+          clearVerifierReturnsOnEnter(wf, applied);
           c.state.save(directory, applied);
           latest = applied;
           stageRecall(context.sessionID, { task: applied.goal || applied.activeTask || '' }, 'workflowTransition');
@@ -853,13 +929,18 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
           : preferences.advisor?.consultationPolicy === 'manual'
             ? '\n\n## Advisor consultation policy\nAdvisor consultation is manual: do not proactively encourage or initiate consultation. An explicit user request to consult the Advisor remains possible, subject to advisor.enabled, configuration, and runtime limits.'
             : '\n\n## Advisor consultation policy\nAdvisor consultation is recommended when it would materially help on substantial or ambiguous work; retain judgment, do not consult unconditionally, and respect advisor.enabled, configuration, and runtime limits.';
+        // Verdict reminder: the plugin only adds this prompt text; it never advances or saves state.
+        // Shown only in 'verifying' AND after a worker-verify Task has returned (in-memory marker).
+        const verifierNotice = wf.state === 'verifying' && verifierReturnedSessions.has(sessionID)
+          ? `\n\n## Verification verdict required\n${VERIFIER_RETURN_NOTICE}`
+          : '';
         const injection = `${ORCHESTRATOR_INJECTION_MARKER}\n${c.prompt.buildInjection(wf, {
           memoryContext: pendingMemory.context,
           memoryNotice,
           workflowTransitionNotice: transitionNotice,
           directory,
           preferences,
-        })}${advisorPolicy}`;
+        })}${advisorPolicy}${verifierNotice}`;
         if (!Array.isArray(output.system)) output.system = [];
         if (output.system.length > 0) {
           output.system[output.system.length - 1] += '\n\n' + injection;
@@ -922,8 +1003,24 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
           while (dispatchedWorkerContexts.size > 128) dispatchedWorkerContexts.delete(dispatchedWorkerContexts.keys().next().value);
         }
       }
-      if (String(input?.tool || '').toLowerCase() !== 'task') return;
+      // Refuse direct file edits from the primary session; workers are released.
+      // Shell and other tools are untouched. Unresolved sessions never reach here.
+      const toolName = String(input?.tool || '').toLowerCase();
+      if (PRIMARY_REFUSED_EDIT_TOOLS.has(toolName) && input?.sessionID
+        && !isWorkerContext(input.sessionID, input?.agent) && !(await isMetadataChildSession(input.sessionID))) {
+        throw new Error('primary may not edit files directly; dispatch worker-code');
+      }
+      if (toolName !== 'task') return;
       const args = output?.args || input?.args || {};
+      // Gate worker-code dispatch on an active coding workflow with a condition.
+      // Fail open only when the agent field is absent from the Task input.
+      if (args.subagent_type === 'worker-code') {
+        const c = await core();
+        const wf = c?.state.load(directory);
+        if (!wf || wf.state !== 'coding' || typeof wf.condition !== 'string' || !wf.condition.trim()) {
+          throw new Error('worker-code dispatch blocked: call workflow_tick start_task with goal and condition first');
+        }
+      }
       if (args.subagent_type !== 'guarana-advisor') return;
       const settings = effectiveAdvisorSettings(directory);
       if (settings.advisor.enabled !== true) throw new Error('Guarana Advisor consultation is disabled. Enable it with `guarana advisor set advisor.enabled true`.');
@@ -952,6 +1049,10 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
       try {
         const sessionID = input?.sessionID;
         if (sessionID) {
+          if (String(input?.tool || '').toLowerCase() === 'task') {
+            const taskArgs = input?.args || output?.args || {};
+            if (taskArgs.subagent_type === 'worker-verify') verifierReturnedSessions.add(sessionID);
+          }
           const result = resultText(output && (output.output != null ? output.output : output));
           if (result && /error|fail/i.test(result.slice(0, 512))) {
             const c = await core();
@@ -973,6 +1074,155 @@ export const GuaranaOrchestrator = async ({ directory, client, session, sdkVersi
         append({ ts: Date.now(), type: 'orchestrator-error', error: String(err && err.message ? err.message : err) });
       }
     },
+  };
+};
+
+// Routes every hook to the orchestrator of the session's own directory.
+// Session metadata and event hints identify the directory. Unknown sessions
+// skip dispatch; sessionless hooks use the setup instance.
+const ROUTED_HOOKS = [
+  'chat.message',
+  'experimental.chat.system.transform',
+  'tool.execute.before',
+  'tool.execute.after',
+  'session.created',
+  'session.compacted',
+  'session.compaction.ended',
+];
+const SESSION_DIRECTORY_CACHE_LIMIT = 1024;
+
+export const GuaranaOrchestrator = async (options = {}) => {
+  const { client, session, sdkVersion = 'v1' } = options;
+  const setupDirectory = path.resolve(options.directory || process.cwd());
+  const instances = new Map();
+  const sessionDirectories = new Map();
+  const sessionInfos = new Map();
+
+  // Metadata is looked up once per session and shared by the router and every
+  // directory instance. Successes are cached. Concurrent callers share the pending
+  // promise only while it is in flight; a failed lookup (resolved as null) is not
+  // cached, so the next hook call retries it.
+  const lookupSessionInfo = (sessionID) => {
+    if (sessionInfos.has(sessionID)) return sessionInfos.get(sessionID);
+    const pending = readSessionInfo({ client, session, sdkVersion, directory: setupDirectory, sessionID })
+      .catch(() => null)
+      .then((info) => {
+        if (!info && sessionInfos.get(sessionID) === pending) sessionInfos.delete(sessionID);
+        return info;
+      });
+    sessionInfos.set(sessionID, pending);
+    while (sessionInfos.size > SESSION_DIRECTORY_CACHE_LIMIT) sessionInfos.delete(sessionInfos.keys().next().value);
+    return pending;
+  };
+
+  const instanceFor = (directory) => {
+    const key = path.resolve(directory);
+    if (!instances.has(key)) {
+      instances.set(key, createDirectoryOrchestrator({ ...options, directory: key, lookupSessionInfo }));
+    }
+    return instances.get(key);
+  };
+
+  const rememberSessionDirectory = (sessionID, directory) => {
+    sessionDirectories.delete(sessionID);
+    sessionDirectories.set(sessionID, directory);
+    while (sessionDirectories.size > SESSION_DIRECTORY_CACHE_LIMIT) {
+      sessionDirectories.delete(sessionDirectories.keys().next().value);
+    }
+  };
+
+  const canLookupSessions = () => (sdkVersion === 'v2'
+    ? typeof session?.get === 'function'
+    : typeof client?.session?.get === 'function');
+
+  // Resolves a session's project directory. A lookup that fails, finds no session,
+  // or finds a session without a valid absolute `directory` resolves to null: the
+  // session is unknown, so it is never applied to the setup project. Nothing is
+  // remembered for it, so a later hook retries.
+  const discoverSessionDirectory = async (sessionID) => {
+    const info = await lookupSessionInfo(sessionID);
+    const directory = sessionDirectoryFrom(info);
+    const found = typeof directory === 'string' && path.isAbsolute(directory)
+      ? path.resolve(directory)
+      : null;
+    if (!found) {
+      writePluginWarning({
+        ts: Date.now(),
+        type: 'orchestrator-warning',
+        sessionID,
+        reason: 'session-directory-unresolved',
+      });
+      return null;
+    }
+    rememberSessionDirectory(sessionID, found);
+    return found;
+  };
+
+  // Returns the directory (or null when unresolved) synchronously when it is
+  // already known, so hook timing matches a single-directory orchestrator;
+  // otherwise a Promise of it.
+  const directoryFor = (sessionID, hint) => {
+    if (typeof hint === 'string' && path.isAbsolute(hint)) {
+      if (sessionID) rememberSessionDirectory(sessionID, path.resolve(hint));
+      return path.resolve(hint);
+    }
+    if (!sessionID) return setupDirectory;
+    if (sessionDirectories.has(sessionID)) return sessionDirectories.get(sessionID);
+    // SDK without session.get: the session's directory cannot be read, so the
+    // session is unresolved (null) and never applied to the setup project.
+    if (!canLookupSessions()) return null;
+    return discoverSessionDirectory(sessionID);
+  };
+
+  // `unresolvedResult` is what an unresolved session gets: undefined for hooks
+  // (no-op), so nothing is injected, transitioned, or written for that session.
+  // A function is invoked for an unresolved session instead of returned as-is.
+  const withDirectory = (sessionID, hint, run, unresolvedResult = undefined) => {
+    const directory = directoryFor(sessionID, hint);
+    const dispatch = (resolved) => (resolved
+      ? run(instanceFor(resolved))
+      : (typeof unresolvedResult === 'function' ? unresolvedResult() : unresolvedResult));
+    return typeof directory === 'string' || directory === null
+      ? dispatch(directory)
+      : directory.then(dispatch);
+  };
+
+  const setupHooks = instanceFor(setupDirectory);
+  // An unresolved session is otherwise a no-op, but a worker-code dispatch must
+  // stay closed: it can never be released without a resolved workflow.
+  const blockUnresolvedWorkerDispatch = async (input, output) => {
+    if (String(input?.tool || '').toLowerCase() !== 'task') return;
+    const args = output?.args || input?.args || {};
+    if (args.subagent_type === 'worker-code') {
+      throw new Error('worker-code dispatch blocked: call workflow_tick start_task with goal and condition first');
+    }
+  };
+  const routed = {};
+  for (const name of ROUTED_HOOKS) {
+    routed[name] = (input, output) => {
+      const payload = input?.event ?? input;
+      return withDirectory(input?.sessionID || sessionIdFrom(payload), sessionDirectoryFrom(sessionInfoFrom(payload)),
+        (hooks) => hooks[name](input, output),
+        name === 'tool.execute.before' ? () => blockUnresolvedWorkerDispatch(input, output) : undefined);
+    };
+  }
+
+  const tool = {};
+  for (const [name, definition] of Object.entries(setupHooks.tool)) {
+    tool[name] = {
+      ...definition,
+      execute: (args, context) => withDirectory(context?.sessionID, undefined,
+        (hooks) => hooks.tool[name].execute(args, context),
+        { content: JSON.stringify({ ok: false, error: 'session directory is unknown; no workflow action applied' }) }),
+    };
+  }
+
+  return {
+    ...setupHooks,
+    ...routed,
+    tool,
+    event: ({ event } = {}) => withDirectory(sessionIdFrom(event), sessionDirectoryFrom(sessionInfoFrom(event)),
+      (hooks) => hooks.event({ event })),
   };
 };
 
@@ -1001,9 +1251,10 @@ async function setupGuaranaOrchestrator(ctx) {
           properties: definition.args,
           additionalProperties: false,
         },
-        execute: async (input, context) => ({
-          content: await definition.execute(input, context),
-        }),
+        execute: async (input, context) => {
+          const result = await definition.execute(input, context);
+          return typeof result === 'string' ? { content: result } : result;
+        },
       });
     }
   });

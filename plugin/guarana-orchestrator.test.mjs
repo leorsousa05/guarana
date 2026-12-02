@@ -19,6 +19,12 @@ import { GuaranaMemory } from './guarana-memory.js';
 import { serializeMemoryPayload } from '../orchestrator/prompt.js';
 import { createServer } from 'node:http';
 
+// V1 fixture: the SDK can look up sessions, and every session belongs to `directory`.
+// Without it, sessionID hooks are unresolved and are a no-op by design.
+const v1Client = (directory) => ({
+  session: { get: async ({ path: { id } }) => ({ data: { id, directory } }) },
+});
+
 describe('GuaranaOrchestrator', () => {
   let tmpDir;
   let eventsFile;
@@ -32,7 +38,7 @@ describe('GuaranaOrchestrator', () => {
     oldXdg = process.env.XDG_CONFIG_HOME;
     process.env.HOME = path.join(tmpDir, 'home');
     process.env.XDG_CONFIG_HOME = path.join(tmpDir, 'xdg');
-    api = await GuaranaOrchestrator({ directory: tmpDir });
+    api = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     eventsFile = path.join(tmpDir, '.specs', 'state', 'telemetry', 'events.jsonl');
   });
 
@@ -62,6 +68,13 @@ describe('GuaranaOrchestrator', () => {
 
   function parts(text) {
     return [{ type: 'text', text }];
+  }
+
+  // worker-code dispatch requires a coding workflow with a condition (start_task).
+  async function startCodingWorkflow(hooks, goal = 'Test goal', condition = 'Test condition') {
+    await hooks.tool.workflow_tick.execute({ action: 'new_task', goal }, primaryContext());
+    const started = JSON.parse(await hooks.tool.workflow_tick.execute({ action: 'start_task', goal, condition }, primaryContext()));
+    assert.equal(started.ok, true, 'start_task should move the workflow into coding');
   }
 
   function preferencePayloadFrom(injection) {
@@ -172,7 +185,7 @@ describe('GuaranaOrchestrator', () => {
     writeSettings('project', { primary: { variant: 'low' } });
     writePrimaryProfile('project');
     for (const plugin of [GuaranaOrchestrator, BundledOrchestrator]) {
-      const hooks = await plugin({ directory: tmpDir });
+      const hooks = await plugin({ directory: tmpDir, client: v1Client(tmpDir) });
       assert.equal(Object.hasOwn(hooks, 'chat.params'), false);
       for (const id of ['gpt-6-luna', 'session-selected-model']) {
         const input = {
@@ -243,7 +256,7 @@ describe('GuaranaOrchestrator', () => {
   it('workflow_tick rejects missing caller identity and recognized workers without changing the workflow file', async () => {
     for (const [plugin, directory] of [
       [api, tmpDir],
-      [await BundledOrchestrator({ directory: path.join(tmpDir, 'bundled') }), path.join(tmpDir, 'bundled')],
+      [await BundledOrchestrator({ directory: path.join(tmpDir, 'bundled'), client: v1Client(path.join(tmpDir, 'bundled')) }), path.join(tmpDir, 'bundled')],
     ]) {
       const planned = apply(createWorkflow(), 'new_task', { goal: 'Identity guard test' });
       assert.ok(save(directory, planned));
@@ -296,7 +309,7 @@ describe('GuaranaOrchestrator', () => {
     assert.deepEqual(fs.readFileSync(workflowFile(tmpDir)), before);
 
     const idleDir = path.join(tmpDir, 'illegal-kickoff');
-    const idleHooks = await GuaranaOrchestrator({ directory: idleDir });
+    const idleHooks = await GuaranaOrchestrator({ directory: idleDir, client: v1Client(idleDir) });
     const illegal = JSON.parse(await idleHooks.tool.workflow_tick.execute({
       action: 'start_task', goal: 'goal', condition: 'condition',
     }, primaryContext()));
@@ -338,7 +351,7 @@ describe('GuaranaOrchestrator', () => {
   it('workflow_tick new_task clears a prior condition unless a replacement is supplied', async () => {
     for (const [index, plugin] of [GuaranaOrchestrator, BundledOrchestrator].entries()) {
       const directory = index === 0 ? tmpDir : path.join(tmpDir, `new-task-condition-${index}`);
-      const hooks = index === 0 ? api : await plugin({ directory });
+      const hooks = index === 0 ? api : await plugin({ directory, client: v1Client(directory) });
       const previous = apply(createWorkflow(), 'new_task', {
         goal: 'Previous task', condition: 'Previous verification condition',
       });
@@ -413,7 +426,7 @@ describe('GuaranaOrchestrator', () => {
 
       for (const entry of entries) {
         const projectDir = path.join(tmpDir, `empty-entry-${pluginIndex}-${entry.name}`);
-        const hooks = await plugin({ directory: projectDir });
+        const hooks = await plugin({ directory: projectDir, client: v1Client(projectDir) });
         assertNoHumanReadableSpecs(projectDir, `${entry.name} startup`);
         await entry.run(hooks, `${pluginIndex}-${entry.name}`);
         assertNoHumanReadableSpecs(projectDir, entry.name);
@@ -444,7 +457,7 @@ describe('GuaranaOrchestrator', () => {
       const projectDir = path.join(tmpDir, `workflow-preferences-${index}`);
       // Project specs overrides the global false; verify inherits global false.
       writeWorkflowSettings('project', { specs: { enabled: true } }, projectDir);
-      const hooks = await plugin({ directory: projectDir });
+      const hooks = await plugin({ directory: projectDir, client: v1Client(projectDir) });
       await hooks['chat.message'](
         { sessionID: `workflow-preferences-${index}` },
         { parts: parts('Implement a preference-aware workflow') },
@@ -511,7 +524,7 @@ describe('GuaranaOrchestrator', () => {
           fs.writeFileSync(file, bytes);
         }
 
-        const hooks = await plugin({ directory: projectDir });
+        const hooks = await plugin({ directory: projectDir, client: v1Client(projectDir) });
         const id = `${pluginIndex}-${scenario.name}`;
         await scenario.run(hooks, id);
 
@@ -554,7 +567,7 @@ describe('GuaranaOrchestrator', () => {
       specs: { enabled: false },
       verify: { enabled: 'false' },
     });
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await hooks['chat.message'](
       { sessionID: 'malformed-workflow-settings' },
       { parts: parts('Implement with malformed preferences') },
@@ -646,7 +659,7 @@ describe('GuaranaOrchestrator', () => {
         'Escreva um teste de integração',
       ].entries()) {
         const projectDir = path.join(tmpDir, `targeted-update-${pluginIndex}-${index}`);
-        const hooks = await plugin({ directory: projectDir });
+        const hooks = await plugin({ directory: projectDir, client: v1Client(projectDir) });
         await hooks['chat.message']({ sessionID: 's1', messageID: `targeted-update-${pluginIndex}-${index}` }, { parts: parts(text) });
 
         const wf = load(projectDir);
@@ -666,7 +679,7 @@ describe('GuaranaOrchestrator', () => {
   });
 
   it('same user message is processed once when global and project plugin instances are both loaded', async () => {
-    const duplicate = await GuaranaOrchestrator({ directory: tmpDir });
+    const duplicate = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     const input = { sessionID: 's1', messageID: 'same-user-message', agent: 'build' };
     const output = { message: { id: 'same-user-message', agent: 'build' }, parts: parts('Implement one exact task') };
     await api['chat.message'](input, output);
@@ -809,7 +822,7 @@ describe('GuaranaOrchestrator', () => {
       intent: 'OAuth authentication PKCE', summary: 'Use PKCE for OAuth authentication.',
     });
     writeWorkflowSettings('project', { memory: { autoInject: false } });
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await hooks['chat.message'](
       { sessionID: 'proactive-recall-session', messageID: 'proactive-recall-task' },
       { parts: parts('Implement OAuth authentication with PKCE') },
@@ -830,7 +843,8 @@ describe('GuaranaOrchestrator', () => {
       id: 'worker-oauth-recall', type: 'solution', status: 'confirmed', scope: 'project',
       intent: 'OAuth worker PKCE integration', summary: 'The OAuth worker should preserve PKCE verifier handling.',
     });
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
+    await startCodingWorkflow(hooks);
     await hooks['tool.execute.before'](
       { tool: 'task', sessionID: 'worker-recall-parent' },
       { args: { subagent_type: 'worker-code', prompt: 'Implement OAuth worker PKCE integration' } },
@@ -856,7 +870,7 @@ describe('GuaranaOrchestrator', () => {
       id: 'resume-oauth-recall', type: 'solution', status: 'confirmed', scope: 'project',
       intent: 'Resume OAuth PKCE implementation', summary: 'Keep the OAuth PKCE verifier between authorization and callback.',
     });
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await hooks.event({ event: { type: 'session.created', properties: {
       sessionID: 'resume-recall-session', info: { id: 'resume-recall-session', title: 'Resume OAuth PKCE implementation' },
     } } });
@@ -1016,7 +1030,7 @@ describe('GuaranaOrchestrator', () => {
     globalThis.fetch = async () => { requests++; throw new Error('offline'); };
     try {
       for (const [dir, sessionID] of [[tmpDir, 'cooldown-one'], [tmpDir, 'cooldown-two'], [secondRoot, 'cooldown-other-project']]) {
-        const hooks = dir === tmpDir ? api : await GuaranaOrchestrator({ directory: dir });
+        const hooks = dir === tmpDir ? api : await GuaranaOrchestrator({ directory: dir, client: v1Client(dir) });
         await hooks.event({ event: { type: 'session.created', properties: {
           sessionID, info: { id: sessionID, title: 'Resume OAuth PKCE implementation' },
         } } });
@@ -1059,7 +1073,7 @@ describe('GuaranaOrchestrator', () => {
           id: `ollama-project-${index}`, type: 'solution', status: 'confirmed', scope: 'project',
           intent: 'Resume OAuth PKCE implementation', summary: 'Preserve the PKCE verifier.',
         });
-        const hooks = index === 0 ? api : await GuaranaOrchestrator({ directory: dir });
+        const hooks = index === 0 ? api : await GuaranaOrchestrator({ directory: dir, client: v1Client(dir) });
         const sessionID = `ollama-project-${index}`;
         await hooks.event({ event: { type: 'session.created', properties: {
           sessionID, info: { id: sessionID, title: 'Resume OAuth PKCE implementation' },
@@ -1108,7 +1122,7 @@ describe('GuaranaOrchestrator', () => {
     const secret = 'FILE-CONTENT-MUST-NEVER-BE-READ-OR-PERSISTED';
     const file = path.join(tmpDir, 'oauth-callback.js');
     fs.writeFileSync(file, secret);
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await hooks['tool.execute.after'](
       { tool: 'read', sessionID: 'file-access-recall-session', args: { filePath: 'oauth-callback.js' } },
       {},
@@ -1150,7 +1164,7 @@ describe('GuaranaOrchestrator', () => {
       id: 'workflow-oauth-recall', type: 'decision', status: 'confirmed', scope: 'project',
       intent: 'OAuth workflow callback implementation', summary: 'The OAuth callback must validate state before exchanging the code.',
     });
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     let currentWorkflow = createWorkflow();
     for (const event of ['new_task', 'plan_complete', 'run_start']) {
       currentWorkflow = apply(currentWorkflow, event, {
@@ -1175,7 +1189,7 @@ describe('GuaranaOrchestrator', () => {
       id: 'compaction-oauth-recall', type: 'solution', status: 'confirmed', scope: 'project',
       intent: 'OAuth compaction context', summary: 'Preserve the OAuth nonce when restoring compacted context.',
     });
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await hooks.event({ event: { type: 'session.updated', properties: { sessionID: 'compaction-recall-session' } } });
     const unsupported = { system: [] };
     await hooks['experimental.chat.system.transform']({ sessionID: 'compaction-recall-session' }, unsupported);
@@ -1202,7 +1216,7 @@ describe('GuaranaOrchestrator', () => {
       id: 'implementation-recall-record', type: 'bug', status: 'confirmed', scope: 'project',
       intent: 'Build failure', summary: 'Build failures can be caused by a stale verifier.',
     });
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     writeWorkflowSettings('project', { memory: { recall: { triggers: { verificationFailure: false, toolError: false } } } });
     await hooks['tool.execute.after'](
       { tool: 'bash', sessionID: 'recall-telemetry-session', args: { command: 'npm test' } },
@@ -1253,7 +1267,7 @@ describe('GuaranaOrchestrator', () => {
         summary: `Private telemetry summary ${suffix}`,
       });
     }
-    const hooks = await GuaranaOrchestrator({ directory: tmpDir });
+    const hooks = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     writeWorkflowSettings('project', { memory: { recall: {
       maxMemoriesPerEvent: 1, maxTokensPerInjection: 1000,
     } } });
@@ -1405,7 +1419,7 @@ describe('GuaranaOrchestrator', () => {
 
     globalThis[Symbol.for('guarana.orchestrator.memory-injection-cache')]
       ?.delete(`${path.resolve(tmpDir)}::${sessionID}`);
-    api = await GuaranaOrchestrator({ directory: tmpDir });
+    api = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await chat('Continue the active session after plugin restart');
     const afterRestart = { system: [] };
     await api['experimental.chat.system.transform']({ sessionID }, afterRestart);
@@ -1450,7 +1464,7 @@ describe('GuaranaOrchestrator', () => {
 
     globalThis[Symbol.for('guarana.orchestrator.memory-injection-cache')]
       ?.delete(`${path.resolve(tmpDir)}::${sessionID}`);
-    api = await GuaranaOrchestrator({ directory: tmpDir });
+    api = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await chat('Continue after compaction and plugin restart');
     const afterCompact = { system: [] };
     await api['experimental.chat.system.transform']({ sessionID }, afterCompact);
@@ -2242,7 +2256,7 @@ describe('GuaranaOrchestrator', () => {
       type: 'preference', status: 'confirmed', scope: 'global', category: 'communication',
       intent: 'response format', summary: 'Use concise bullet points.',
     });
-    const duplicate = await GuaranaOrchestrator({ directory: tmpDir });
+    const duplicate = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await chat('Implement a dashboard filter');
     await duplicate['chat.message']({ sessionID: 's1' }, { parts: parts('Implement a dashboard filter') });
     const out = { system: [] };
@@ -2299,6 +2313,90 @@ describe('GuaranaOrchestrator', () => {
     assert.equal(workflow().state, 'verifying');
   });
 
+  describe('verifier return reminder', () => {
+    const REMINDER = /worker-verify has returned for the active task\. Record the verdict now: call workflow_tick with verify_pass if the verdict is PASS, or verify_fail with the verdict if FAIL, before any other action\./;
+
+    const PRIMARY = 'workflow-tick-primary-test';
+
+    async function systemFor(sessionID) {
+      const out = { system: [] };
+      await api['experimental.chat.system.transform']({ sessionID }, out);
+      return out.system.join('\n');
+    }
+
+    async function verifierReturned(sessionID = PRIMARY) {
+      await api['tool.execute.after'](
+        { tool: 'task', sessionID, args: { subagent_type: 'worker-verify', prompt: 'verify' } },
+        { output: 'PASS' },
+      );
+    }
+
+    it('omits the verdict reminder in verifying before worker-verify has returned', async () => {
+      await startCodingWorkflow(api, 'Verifier reminder pending', 'Verifier reminder pending condition');
+      await api.tool.workflow_tick.execute({ action: 'code_complete' }, primaryContext());
+      assert.equal(workflow().state, 'verifying');
+
+      const system = await systemFor(PRIMARY);
+
+      assert.doesNotMatch(system, REMINDER);
+      assert.doesNotMatch(system, /Verification verdict required/);
+    });
+
+    it('adds the verdict reminder after worker-verify returns and leaves workflow state bytes unchanged', async () => {
+      await startCodingWorkflow(api, 'Verifier reminder goal', 'Verifier reminder condition');
+      await api.tool.workflow_tick.execute({ action: 'code_complete' }, primaryContext());
+      assert.equal(workflow().state, 'verifying');
+      const before = fs.readFileSync(workflowFile(tmpDir));
+
+      await verifierReturned();
+      const system = await systemFor(PRIMARY);
+
+      assert.match(system, REMINDER);
+      assert.deepEqual(fs.readFileSync(workflowFile(tmpDir)), before);
+      assert.equal(workflow().state, 'verifying');
+    });
+
+    it('ignores non-verifier Task returns and clears the marker when verifying is entered again', async () => {
+      await startCodingWorkflow(api, 'Verifier reminder reentry', 'Verifier reminder reentry condition');
+      await api.tool.workflow_tick.execute({ action: 'code_complete' }, primaryContext());
+      await api['tool.execute.after'](
+        { tool: 'task', sessionID: PRIMARY, args: { subagent_type: 'worker-code', prompt: 'code' } },
+        { output: 'done' },
+      );
+      assert.doesNotMatch(await systemFor(PRIMARY), REMINDER);
+
+      await verifierReturned();
+      assert.match(await systemFor(PRIMARY), REMINDER);
+
+      await api.tool.workflow_tick.execute({ action: 'verify_fail' }, primaryContext());
+      await api.tool.workflow_tick.execute({ action: 'fix_start' }, primaryContext());
+      await api.tool.workflow_tick.execute({ action: 'code_complete' }, primaryContext());
+      assert.equal(workflow().state, 'verifying');
+      assert.doesNotMatch(await systemFor(PRIMARY), REMINDER);
+    });
+
+    it('omits the verdict reminder while coding', async () => {
+      await startCodingWorkflow(api, 'Verifier reminder coding', 'Verifier reminder coding condition');
+      assert.equal(workflow().state, 'coding');
+
+      const system = await systemFor('verifier-reminder-coding');
+
+      assert.doesNotMatch(system, REMINDER);
+      assert.doesNotMatch(system, /Verification verdict required/);
+    });
+
+    it('omits the verdict reminder once completed', async () => {
+      await startCodingWorkflow(api, 'Verifier reminder completed', 'Verifier reminder completed condition');
+      await api.tool.workflow_tick.execute({ action: 'code_complete' }, primaryContext());
+      await api.tool.workflow_tick.execute({ action: 'verify_pass' }, primaryContext());
+      assert.equal(workflow().state, 'completed');
+
+      const system = await systemFor('verifier-reminder-completed');
+
+      assert.doesNotMatch(system, REMINDER);
+    });
+  });
+
   it('system transform injects the active skill full body', async () => {
     await chat('Implement OAuth authentication'); // -> planning
     const out = { system: [] };
@@ -2345,6 +2443,105 @@ describe('GuaranaOrchestrator', () => {
     assert.equal(persisted.history.at(-1).from, 'coding');
     assert.equal(persisted.history.at(-1).to, 'completed');
     assert.notEqual(persisted.history.at(-1).event, 'verify_pass');
+  });
+
+  describe('verify_pass specs gate', () => {
+    function writeSpec(rel, content) {
+      const file = path.join(tmpDir, '.specs', rel);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, content, 'utf8');
+    }
+
+    function writeValidSpecs() {
+      writeSpec('README.md', `# Project specs
+
+## Master tracker
+| Name | Status | Proof | Change |
+|---|---|---|---|
+| api | VALIDATED | | |
+
+**DONE:** done.
+**NEXT:** next.
+**BLOCKED:** nothing.
+`);
+      writeSpec('state/project-state.md', `# Project State
+
+## Current step
+Ready.
+
+## Checkpoint
+- Goal: Validate the API spec.
+- Pending writes: none.
+`);
+      writeSpec('decisions/ADR-001-api-shape.md', `# ADR-001 — API shape
+
+**Status:** Accepted
+
+## Decision
+Use a JSON API.
+`);
+      writeSpec('features/api/api.md', `# Feature spec: API
+
+## Goal
+Expose a JSON API.
+
+## Acceptance criteria
+1. GET /health returns 200.
+
+See [ADR-001](../../decisions/ADR-001-api-shape.md).
+`);
+    }
+
+    async function reachVerifying(goal) {
+      await startCodingWorkflow(api, goal, `${goal} condition`);
+      await api.tool.workflow_tick.execute({ action: 'code_complete' }, primaryContext());
+      assert.equal(workflow().state, 'verifying');
+    }
+
+    it('accepts verify_pass without a .specs project and records that the gate was skipped', async () => {
+      await reachVerifying('Specs gate absent');
+      assert.equal(fs.existsSync(path.join(tmpDir, '.specs', 'README.md')), false);
+
+      const result = JSON.parse(await api.tool.workflow_tick.execute({ action: 'verify_pass' }, primaryContext()));
+
+      assert.equal(result.ok, true, JSON.stringify(result));
+      assert.equal(result.state, 'completed');
+      const last = workflow().history.at(-1);
+      assert.equal(last.event, 'verify_pass');
+      assert.match(last.note, /specs gate skipped: no \.specs\/ directory/);
+    });
+
+    it('refuses verify_pass with invalid .specs, lists the errors, and leaves the state unchanged', async () => {
+      await reachVerifying('Specs gate invalid');
+      writeSpec('README.md', '# Project specs\n');
+      const before = fs.readFileSync(workflowFile(tmpDir));
+
+      const result = JSON.parse(await api.tool.workflow_tick.execute({ action: 'verify_pass' }, primaryContext()));
+
+      assert.equal(result.ok, false);
+      assert.match(result.error, /verify_pass refused: \.specs validation failed/);
+      assert.ok(Array.isArray(result.specsErrors) && result.specsErrors.length > 0);
+      assert.equal(result.state, 'verifying');
+      assert.equal(workflow().state, 'verifying');
+      assert.deepEqual(fs.readFileSync(workflowFile(tmpDir)), before);
+
+      const failed = JSON.parse(await api.tool.workflow_tick.execute({ action: 'verify_fail' }, primaryContext()));
+      assert.equal(failed.ok, true, 'verify_fail stays allowed when .specs is invalid');
+      assert.equal(workflow().state, 'debugging');
+    });
+
+    it('accepts verify_pass when .specs validates', async () => {
+      await reachVerifying('Specs gate valid');
+      writeValidSpecs();
+
+      const result = JSON.parse(await api.tool.workflow_tick.execute({ action: 'verify_pass' }, primaryContext()));
+
+      assert.equal(result.ok, true, JSON.stringify(result));
+      assert.equal(result.state, 'completed');
+      const last = workflow().history.at(-1);
+      assert.equal(last.event, 'verify_pass');
+      assert.doesNotMatch(last.note, /specs gate skipped/);
+    });
   });
 
   it('Task child sessions cannot re-plan, inject the parent workflow, or advance its state', async () => {
@@ -2424,7 +2621,7 @@ describe('GuaranaOrchestrator', () => {
     assert.equal(readEvents().filter((event) => event.type === 'workflow').length, 0);
   });
 
-  it('agentless primary sessions keep classifying with metadata and gracefully fall back when lookup is unavailable', async () => {
+  it('agentless primary sessions keep classifying with metadata and are a no-op when lookup is unavailable', async () => {
     const primaryLookups = [];
     const primaryHooks = await GuaranaOrchestrator({
       directory: tmpDir,
@@ -2432,7 +2629,7 @@ describe('GuaranaOrchestrator', () => {
         session: {
           get: async (params) => {
             primaryLookups.push(params);
-            return { data: { id: params.path.id, agent: 'guarana' } };
+            return { data: { id: params.path.id, agent: 'guarana', directory: tmpDir } };
           },
         },
       },
@@ -2464,11 +2661,39 @@ describe('GuaranaOrchestrator', () => {
         { sessionID: `metadata-primary-${suffix}`, messageID: `fallback-${suffix}` },
         { parts: parts(prompt) },
       );
-      assert.equal(load(directory).state, 'planning');
-      const events = fs.readFileSync(path.join(directory, '.specs', 'state', 'telemetry', 'events.jsonl'), 'utf8');
+      // An unresolved session is a no-op: the prompt is not applied to the setup
+      // project, so the workflow stays idle rather than planning.
+      assert.equal(load(directory).state, 'idle');
+      assert.equal(fs.existsSync(path.join(directory, '.specs')), false, 'nothing written to the unresolved project');
+      const telemetry = path.join(directory, '.specs', 'state', 'telemetry', 'events.jsonl');
+      const events = fs.existsSync(telemetry) ? fs.readFileSync(telemetry, 'utf8') : '';
       assert.equal(events.includes('LOOKUP_PROMPT_SECRET'), false);
       assert.equal(events.includes('LOOKUP_TOOL_SECRET'), false);
     }
+  });
+
+  it('a session without session.get is unresolved: hooks no-op, nothing is written to setup, and worker-code stays blocked', async () => {
+    const noLookup = await GuaranaOrchestrator({ directory: tmpDir });
+    const sessionID = 'no-get-session';
+    await noLookup['chat.message'](
+      { sessionID, messageID: 'no-get-message' },
+      { parts: parts('Implement a task without session lookup NO_GET_SECRET') },
+    );
+    const system = { system: [] };
+    await noLookup['experimental.chat.system.transform']({ sessionID }, system);
+    assert.deepEqual(system.system, []);
+    assert.equal(workflow().state, 'idle');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.specs')), false, 'nothing written to the setup project');
+    assert.equal(readEvents().length, 0);
+
+    await assert.rejects(
+      noLookup['tool.execute.before'](
+        { tool: 'task', sessionID },
+        { args: { subagent_type: 'worker-code', prompt: 'dispatch' } },
+      ),
+      /worker-code dispatch blocked/,
+    );
+    assert.equal(workflow().state, 'idle');
   });
 
   it('worker-specs is recognized as an isolated Task child', async () => {
@@ -2529,8 +2754,9 @@ describe('GuaranaOrchestrator', () => {
 
   it('runtime advisor Task gate blocks repeated unchanged context across plugin copies and resets on new evidence or opt-in', async () => {
     writeSettings('project', { advisor: { enabled: true, provider: 'advisor-provider', model: 'advisor-model' } });
-    const globalPlugin = await BundledOrchestrator({ directory: tmpDir });
+    const globalPlugin = await BundledOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     const parentSession = 'advisor-guard-parent';
+    await startCodingWorkflow(api, 'Advisor guard goal', 'Advisor guard condition');
     const originalArgs = {
       description: 'Diagnose blocked implementation',
       subagent_type: 'guarana-advisor',
@@ -2579,6 +2805,53 @@ describe('GuaranaOrchestrator', () => {
       runBefore(api, parentSession, originalArgs, 'task', 'call-advisor-after-opt-in-repeat'),
       /unchanged blocker has already used its advisor consultation/i,
     );
+  });
+
+  it('blocks worker-code Task dispatch unless the workflow is coding with a condition', async () => {
+    const dispatch = (subagent_type) => api['tool.execute.before'](
+      { tool: 'task', sessionID: 'worker-code-gate' },
+      { args: { subagent_type, prompt: 'Implement the assigned condition' } },
+    );
+    const blocked = /worker-code dispatch blocked: call workflow_tick start_task with goal and condition first/;
+
+    await assert.rejects(dispatch('worker-code'), blocked);
+
+    await api.tool.workflow_tick.execute({ action: 'new_task', goal: 'Gate goal' }, primaryContext());
+    assert.equal(workflow().state, 'planning');
+    await assert.rejects(dispatch('worker-code'), blocked);
+    await dispatch('worker-verify');
+
+    const started = JSON.parse(await api.tool.workflow_tick.execute({
+      action: 'start_task', goal: 'Gate goal', condition: 'Gate condition',
+    }, primaryContext()));
+    assert.equal(started.ok, true);
+    assert.equal(workflow().state, 'coding');
+    await dispatch('worker-code');
+
+    // Fail open only when the Task input carries no agent field.
+    await api['tool.execute.before']({ tool: 'task', sessionID: 'worker-code-gate' }, { args: { prompt: 'no agent field' } });
+  });
+
+  it('refuses direct file edits from a primary session but releases worker sessions and shell', async () => {
+    const refusal = /primary may not edit files directly; dispatch worker-code/;
+    const before = (input) => api['tool.execute.before'](input, { args: {} });
+
+    // (a) primary write is refused (tool name matched case-insensitively).
+    await assert.rejects(before({ tool: 'write', sessionID: 'primary-write-session' }), refusal);
+    await assert.rejects(before({ tool: 'Write', sessionID: 'primary-write-session' }), refusal);
+
+    // (b) primary edit and apply_patch are refused.
+    await assert.rejects(before({ tool: 'edit', sessionID: 'primary-write-session' }), refusal);
+    await assert.rejects(before({ tool: 'apply_patch', sessionID: 'primary-write-session' }), refusal);
+
+    // (c) a worker-code session stays released for write, edit and apply_patch.
+    await api.event({ event: { type: 'session.created', properties: { sessionID: 'worker-code-write', info: { id: 'worker-code-write', parentID: 'primary-write-session', agent: 'worker-code' } } } });
+    await before({ tool: 'write', sessionID: 'worker-code-write' });
+    await before({ tool: 'edit', sessionID: 'worker-code-write' });
+    await before({ tool: 'apply_patch', sessionID: 'worker-code-write' });
+
+    // (d) primary shell is not blocked by this rule.
+    await before({ tool: 'shell', sessionID: 'primary-write-session' });
   });
 
   it('refuses Advisor Task dispatch when disabled or not configured, and accepts enabled configured dispatch', async () => {
@@ -2811,7 +3084,7 @@ describe('GuaranaOrchestrator', () => {
     assert.equal(load(tmpDir).state, 'planning');
     assert.ok(fs.existsSync(workflowFile(tmpDir)));
 
-    const restartedPlugin = await GuaranaOrchestrator({ directory: tmpDir });
+    const restartedPlugin = await GuaranaOrchestrator({ directory: tmpDir, client: v1Client(tmpDir) });
     await restartedPlugin['chat.message'](
       { sessionID: 'second-session', messageID: 'resume-shared', agent: 'guarana' },
       { parts: parts('Como funciona a etapa atual?') },
@@ -2826,7 +3099,7 @@ describe('GuaranaOrchestrator', () => {
   it('refuses to leave a workflow while a DAG has active or unintegrated work', async () => {
     const repository = path.join(tmpDir, 'parallel-abort-repo');
     initGitRepo(repository);
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const { runId } = setCodingWorkflow(repository);
     const created = await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [{ id: 'audit', mode: 'read-only', ownedPaths: [], goal: 'Inspect safely', condition: 'Evidence returned' }],
@@ -2858,7 +3131,7 @@ describe('GuaranaOrchestrator', () => {
   it('surfaces a blocked new-task request while a DAG worker is in flight', async () => {
     const repository = path.join(tmpDir, 'parallel-replan-repo');
     initGitRepo(repository);
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const { runId } = setCodingWorkflow(repository);
     const created = await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [{ id: 'audit', mode: 'read-only', ownedPaths: [], goal: 'Inspect safely', condition: 'Evidence returned' }],
@@ -2887,7 +3160,7 @@ describe('GuaranaOrchestrator', () => {
   it('primary parallel tools create and inspect a deterministic DAG without persisting task instructions or changing workflow v1', async () => {
     const repository = path.join(tmpDir, 'parallel-primary-repo');
     initGitRepo(repository);
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const { runId } = setCodingWorkflow(repository);
     const workflowPath = workflowFile(repository);
     const workflowBefore = fs.readFileSync(workflowPath);
@@ -3049,7 +3322,7 @@ describe('GuaranaOrchestrator', () => {
 
     const codeWorktree = path.join(tmpDir, 'parallel-conflict-worktree');
     addGitWorktree(repository, codeWorktree);
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const { runId } = setCodingWorkflow(repository, 1700000000360);
     const created = await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [
@@ -3111,7 +3384,7 @@ describe('GuaranaOrchestrator', () => {
     const directory = path.join(tmpDir, 'parallel-lock-tools-repo');
     fs.mkdirSync(directory, { recursive: true });
     const { runId } = setCodingWorkflow(directory, 1700000000350);
-    const hooks = await GuaranaOrchestrator({ directory });
+    const hooks = await GuaranaOrchestrator({ directory, client: v1Client(directory) });
     const created = await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [{ id: 'read', mode: 'read-only', ownedPaths: [], goal: 'Read', condition: 'Report' }],
     });
@@ -3216,7 +3489,7 @@ describe('GuaranaOrchestrator', () => {
   it('binds exactly one DAG to the current run_start workflow and rejects historical or caller-chosen run IDs', async () => {
     const repository = path.join(tmpDir, 'parallel-binding-repo');
     fs.mkdirSync(repository, { recursive: true });
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const planning = apply(createWorkflow(), 'new_task', { goal: 'Not coding yet', ts: 1699999999990 });
     assert.ok(save(repository, planning));
     const outsideCoding = await parallelCall(hooks, 'parallel_run_create', {
@@ -3314,7 +3587,7 @@ describe('GuaranaOrchestrator', () => {
       fs.mkdirSync(directory, { recursive: true });
       const timestamp = 1700000000600 + index * 100;
       const { runId } = setCodingWorkflow(directory, timestamp);
-      const hooks = await GuaranaOrchestrator({ directory });
+      const hooks = await GuaranaOrchestrator({ directory, client: v1Client(directory) });
       const manifest = scenario.manifest(runId, timestamp + 10);
       assert.equal(manifest.status, scenario.expectedStatus);
       saveRunManifest(directory, manifest);
@@ -3331,7 +3604,7 @@ describe('GuaranaOrchestrator', () => {
     fs.mkdirSync(completedDirectory, { recursive: true });
     const completedTimestamp = 1700000001000;
     const { runId: completedRunId } = setCodingWorkflow(completedDirectory, completedTimestamp);
-    const completedHooks = await GuaranaOrchestrator({ directory: completedDirectory });
+    const completedHooks = await GuaranaOrchestrator({ directory: completedDirectory, client: v1Client(completedDirectory) });
     let completed = makeRunManifest(completedRunId, [
       { id: 'audit', mode: 'read-only', ownedPaths: [] },
       { id: 'code', mode: 'code', ownedPaths: ['src/change.js'] },
@@ -3353,7 +3626,7 @@ describe('GuaranaOrchestrator', () => {
     const ordinaryDirectory = path.join(tmpDir, 'normal-code-complete-without-dag');
     fs.mkdirSync(ordinaryDirectory, { recursive: true });
     setCodingWorkflow(ordinaryDirectory, 1700000001200);
-    const ordinaryHooks = await GuaranaOrchestrator({ directory: ordinaryDirectory });
+    const ordinaryHooks = await GuaranaOrchestrator({ directory: ordinaryDirectory, client: v1Client(ordinaryDirectory) });
     const ordinary = await parallelCall(ordinaryHooks, 'workflow_tick', { action: 'code_complete' });
     assert.equal(ordinary.ok, true);
     assert.equal(ordinary.state, 'verifying');
@@ -3363,7 +3636,7 @@ describe('GuaranaOrchestrator', () => {
     const directory = path.join(tmpDir, 'parallel-force-binding');
     fs.mkdirSync(directory, { recursive: true });
     const { runId } = setCodingWorkflow(directory, 1700000001300);
-    const hooks = await GuaranaOrchestrator({ directory });
+    const hooks = await GuaranaOrchestrator({ directory, client: v1Client(directory) });
     assert.equal((await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [{ id: 'active-read', mode: 'read-only', ownedPaths: [], goal: 'Read', condition: 'Report' }],
     })).ok, true);
@@ -3414,7 +3687,7 @@ describe('GuaranaOrchestrator', () => {
         assert.ok(save(directory, workflow));
       }
 
-      const hooks = await GuaranaOrchestrator({ directory });
+      const hooks = await GuaranaOrchestrator({ directory, client: v1Client(directory) });
       saveRunManifest(directory, makeRunManifest(runId, [
         { id: 'pending', mode: 'read-only', ownedPaths: [] },
       ], { now: timestamp + 20 }));
@@ -3457,7 +3730,7 @@ describe('GuaranaOrchestrator', () => {
       const directory = path.join(tmpDir, `parallel-transition-${mode}`);
       fs.mkdirSync(directory, { recursive: true });
       const { runId } = setCodingWorkflow(directory, 1700000002700 + index * 100);
-      const hooks = await GuaranaOrchestrator({ directory });
+      const hooks = await GuaranaOrchestrator({ directory, client: v1Client(directory) });
       const created = await parallelCall(hooks, 'parallel_run_create', {
         subtasks: [{ id: 'bound', mode: 'read-only', ownedPaths: [], goal: 'Read', condition: 'Report' }],
       });
@@ -3468,7 +3741,7 @@ describe('GuaranaOrchestrator', () => {
 
       const workflowPath = workflowFile(directory);
       const before = fs.readFileSync(workflowPath);
-      const afterRestart = await GuaranaOrchestrator({ directory });
+      const afterRestart = await GuaranaOrchestrator({ directory, client: v1Client(directory) });
       const rejected = await parallelCall(afterRestart, 'workflow_tick', { action: 'code_complete' });
       assert.equal(rejected.ok, false, mode);
       assert.equal(rejected.runStatus, mode === 'missing' ? 'missing' : 'unavailable', mode);
@@ -3482,7 +3755,7 @@ describe('GuaranaOrchestrator', () => {
     fs.mkdirSync(completedDirectory, { recursive: true });
     const completedTimestamp = 1700000002900;
     const { runId } = setCodingWorkflow(completedDirectory, completedTimestamp);
-    const completedHooks = await GuaranaOrchestrator({ directory: completedDirectory });
+    const completedHooks = await GuaranaOrchestrator({ directory: completedDirectory, client: v1Client(completedDirectory) });
     let manifest = makeRunManifest(runId, [
       { id: 'audit', mode: 'read-only', ownedPaths: [] },
       { id: 'code', mode: 'code', ownedPaths: ['src/change.js'] },
@@ -3509,7 +3782,7 @@ describe('GuaranaOrchestrator', () => {
     const ordinaryDirectory = path.join(tmpDir, 'ordinary-transition-no-dag');
     fs.mkdirSync(ordinaryDirectory, { recursive: true });
     setCodingWorkflow(ordinaryDirectory, 1700000003100);
-    const ordinaryHooks = await GuaranaOrchestrator({ directory: ordinaryDirectory });
+    const ordinaryHooks = await GuaranaOrchestrator({ directory: ordinaryDirectory, client: v1Client(ordinaryDirectory) });
     assert.equal((await parallelCall(ordinaryHooks, 'workflow_tick', { action: 'code_complete' })).state, 'verifying');
     assert.equal((await parallelCall(ordinaryHooks, 'workflow_tick', { action: 'verify_pass' })).state, 'completed');
 
@@ -3518,7 +3791,7 @@ describe('GuaranaOrchestrator', () => {
     const restartedTaskDirectory = path.join(tmpDir, 'parallel-transition-new-task');
     fs.mkdirSync(restartedTaskDirectory, { recursive: true });
     const oldRun = setCodingWorkflow(restartedTaskDirectory, 1700000003200);
-    const restartedHooks = await GuaranaOrchestrator({ directory: restartedTaskDirectory });
+    const restartedHooks = await GuaranaOrchestrator({ directory: restartedTaskDirectory, client: v1Client(restartedTaskDirectory) });
     assert.equal((await parallelCall(restartedHooks, 'parallel_run_create', {
       subtasks: [{ id: 'old', mode: 'read-only', ownedPaths: [], goal: 'Old', condition: 'Old report' }],
     })).ok, true);
@@ -3537,7 +3810,7 @@ describe('GuaranaOrchestrator', () => {
     fs.mkdirSync(directory, { recursive: true });
     const timestamp = 1700000003300;
     const { runId } = setCodingWorkflow(directory, timestamp);
-    const hooks = await GuaranaOrchestrator({ directory });
+    const hooks = await GuaranaOrchestrator({ directory, client: v1Client(directory) });
     const created = await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [{ id: 'legacy-pending', mode: 'read-only', ownedPaths: [], goal: 'Read', condition: 'Report' }],
     });
@@ -3589,7 +3862,7 @@ describe('GuaranaOrchestrator', () => {
   it('cancellation, restart reconciliation, and explicit outcome review retain active capacity without claiming host cancellation', async () => {
     const repository = path.join(tmpDir, 'parallel-cancel-repo');
     initGitRepo(repository);
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const { runId } = setCodingWorkflow(repository, 1700000000100);
     await parallelCall(hooks, 'parallel_run_create', {
       subtasks: ['alpha', 'beta', 'queued'].map((id) => ({
@@ -3615,7 +3888,7 @@ describe('GuaranaOrchestrator', () => {
     assert.equal((await parallelCall(hooks, 'parallel_run_get', { runId })).run.tasks
       .find((task) => task.id === 'alpha').status, 'cancel-requested');
 
-    const restarted = await GuaranaOrchestrator({ directory: repository });
+    const restarted = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const noReview = await parallelCall(restarted, 'parallel_run_reconcile', { runId, primaryReviewed: false });
     assert.equal(noReview.ok, false);
     const reconciledRun = await parallelCall(restarted, 'parallel_run_reconcile', { runId, primaryReviewed: true });
@@ -3639,7 +3912,7 @@ describe('GuaranaOrchestrator', () => {
     initGitRepo(repository);
     const worktree = path.join(tmpDir, 'parallel-retry-worktree');
     addGitWorktree(repository, worktree);
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const { runId } = setCodingWorkflow(repository, 1700000000200);
     await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [{ id: 'patch', mode: 'code', ownedPaths: ['src/patch.js'], goal: 'Patch it', condition: 'Patch passes' }],
@@ -3683,7 +3956,7 @@ describe('GuaranaOrchestrator', () => {
   it('worker-research is a native worker role and cannot mutate primary-owned parallel sidecars', async () => {
     const repository = path.join(tmpDir, 'parallel-worker-repo');
     initGitRepo(repository);
-    const hooks = await GuaranaOrchestrator({ directory: repository });
+    const hooks = await GuaranaOrchestrator({ directory: repository, client: v1Client(repository) });
     const { runId } = setCodingWorkflow(repository, 1700000000300);
     const create = await parallelCall(hooks, 'parallel_run_create', {
       subtasks: [{ id: 'read', mode: 'read-only', ownedPaths: [], goal: 'Read', condition: 'Report' }],
@@ -3720,5 +3993,216 @@ describe('GuaranaOrchestrator', () => {
     fs.writeFileSync(workflowFile(tmpDir), '{nope', 'utf8');
     await chat('Implement OAuth');
     assert.equal(workflow().state, 'planning');
+  });
+});
+
+describe('GuaranaOrchestrator session directory isolation', () => {
+  it('keeps each session on its own project directory state and verify notices', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-orch-isolation-'));
+    const dirA = path.join(root, 'project-a');
+    const dirB = path.join(root, 'project-b');
+    fs.mkdirSync(dirA, { recursive: true });
+    fs.mkdirSync(dirB, { recursive: true });
+    const oldHome = process.env.HOME;
+    const oldXdg = process.env.XDG_CONFIG_HOME;
+    process.env.HOME = path.join(root, 'home');
+    process.env.XDG_CONFIG_HOME = path.join(root, 'xdg');
+    try {
+      const sessionDirectory = { 'sess-a': dirA, 'sess-b': dirB };
+      const session = {
+        get: async ({ sessionID }) => ({ id: sessionID, location: { directory: sessionDirectory[sessionID] } }),
+      };
+      const hooks = await GuaranaOrchestrator({ directory: dirA, session, sdkVersion: 'v2' });
+      await hooks['chat.message']({ sessionID: 'sess-a' }, { parts: [{ type: 'text', text: 'Implement feature alpha' }] });
+      await hooks['chat.message']({ sessionID: 'sess-b' }, { parts: [{ type: 'text', text: 'Implement feature bravo' }] });
+      for (const action of ['plan_complete', 'run_start', 'code_complete']) {
+        await hooks.tool.workflow_tick.execute({ action }, { sessionID: 'sess-b', agent: 'guarana' });
+      }
+      assert.equal(load(dirB).state, 'verifying', 'workflow ticks must land in the session directory');
+      assert.notEqual(load(dirA).state, 'verifying', 'project A must not see project B transitions');
+
+      const outA = { system: [] };
+      await hooks['experimental.chat.system.transform']({ sessionID: 'sess-a' }, outA);
+      const outB = { system: [] };
+      await hooks['experimental.chat.system.transform']({ sessionID: 'sess-b' }, outB);
+      const verifyStep = /fresh native Task, call `worker-verify`/;
+      assert.doesNotMatch(outA.system.join('\n'), verifyStep, 'verify step must not leak into project A');
+      assert.match(outB.system.join('\n'), verifyStep);
+      assert.doesNotMatch(outB.system.join('\n'), /feature alpha/, 'project B must not receive project A goal');
+      assert.match(outA.system.join('\n'), /feature alpha/);
+    } finally {
+      if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+      if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = oldXdg;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('a session whose directory cannot be resolved is a no-op and never uses the setup project', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-unresolved-'));
+    const setupDir = path.join(root, 'setup');
+    fs.mkdirSync(setupDir, { recursive: true });
+    const oldHome = process.env.HOME;
+    const oldXdg = process.env.XDG_CONFIG_HOME;
+    process.env.HOME = path.join(root, 'home');
+    process.env.XDG_CONFIG_HOME = path.join(root, 'xdg');
+    const originalStderrWrite = process.stderr.write;
+    const stderrWrites = [];
+    process.stderr.write = (chunk) => { stderrWrites.push(String(chunk)); return true; };
+    try {
+      const lookups = [];
+      const session = {
+        get: async ({ sessionID }) => {
+          lookups.push(sessionID);
+          return { error: { name: 'NotFoundError' } };
+        },
+      };
+      const hooks = await GuaranaOrchestrator({ directory: setupDir, session, sdkVersion: 'v2' });
+      const lostSession = 'sess-unresolved';
+
+      const lookupCount = () => lookups.filter((id) => id === lostSession).length;
+      await hooks['chat.message']({ sessionID: lostSession }, { parts: [{ type: 'text', text: 'Implement lost task' }] });
+      assert.equal(lookupCount(), 1, 'one lookup per hook call');
+      const out = { system: [] };
+      await hooks['experimental.chat.system.transform']({ sessionID: lostSession }, out);
+      assert.deepEqual(out.system, [], 'no workflow injection for an unresolved session');
+      assert.equal(lookupCount(), 2, 'failed lookup is retried by the next hook call, once per call');
+      await hooks['tool.execute.after']({
+        tool: 'bash', sessionID: lostSession, input: {}, output: { output: 'Error: boom' },
+      });
+      const denied = await hooks.tool.workflow_tick.execute({ action: 'new_task' }, { sessionID: lostSession, agent: 'guarana' });
+      assert.equal(JSON.parse(denied.content).ok, false, 'workflow_tick must not act for an unresolved session');
+      assert.equal(lookupCount(), 4, 'each hook call performs exactly one lookup');
+
+      assert.equal(fs.existsSync(path.join(setupDir, '.specs', 'state', 'workflow.json')), false, 'nothing written to the setup project');
+      assert.equal(fs.existsSync(path.join(setupDir, '.specs', 'README.md')), false);
+      assert.equal(fs.existsSync(path.join(setupDir, '.specs')), false, 'no telemetry or state written to the setup project');
+
+      const warnings = stderrWrites.join('').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+      assert.ok(warnings.some((event) => event.type === 'orchestrator-warning'
+        && event.sessionID === lostSession && event.reason === 'session-directory-unresolved'),
+      'stderr records the unresolved session');
+    } finally {
+      process.stderr.write = originalStderrWrite;
+      if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+      if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = oldXdg;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps worker-code dispatch closed in a session whose directory cannot be resolved', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-unresolved-worker-'));
+    const setupDir = path.join(root, 'setup');
+    fs.mkdirSync(setupDir, { recursive: true });
+    const oldHome = process.env.HOME;
+    const oldXdg = process.env.XDG_CONFIG_HOME;
+    process.env.HOME = path.join(root, 'home');
+    process.env.XDG_CONFIG_HOME = path.join(root, 'xdg');
+    try {
+      const session = { get: async () => ({ error: { name: 'NotFoundError' } }) };
+      const hooks = await GuaranaOrchestrator({ directory: setupDir, session, sdkVersion: 'v2' });
+      const lostSession = 'sess-unresolved-worker';
+      const dispatch = (subagent_type) => hooks['tool.execute.before'](
+        { tool: 'task', sessionID: lostSession },
+        { args: { subagent_type, prompt: 'Implement the assigned condition' } },
+      );
+
+      await assert.rejects(dispatch('worker-code'),
+        /worker-code dispatch blocked: call workflow_tick start_task with goal and condition first/);
+      await dispatch('worker-verify');
+      await dispatch('guarana-advisor').catch((err) => assert.fail(`advisor guard must stay a no-op: ${err.message}`));
+      assert.equal(fs.existsSync(path.join(setupDir, '.specs', 'state', 'workflow.json')), false, 'nothing written to the setup project');
+    } finally {
+      if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+      if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = oldXdg;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('treats a session found without a valid absolute directory as unresolved, never the setup project', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-nodir-'));
+    const setupDir = path.join(root, 'setup');
+    fs.mkdirSync(setupDir, { recursive: true });
+    const oldHome = process.env.HOME;
+    const oldXdg = process.env.XDG_CONFIG_HOME;
+    process.env.HOME = path.join(root, 'home');
+    process.env.XDG_CONFIG_HOME = path.join(root, 'xdg');
+    const originalStderrWrite = process.stderr.write;
+    const stderrWrites = [];
+    process.stderr.write = (chunk) => { stderrWrites.push(String(chunk)); return true; };
+    try {
+      const noDirectory = 'sess-found-no-directory';
+      const relativeDirectory = 'sess-found-relative-directory';
+      const session = {
+        get: async ({ sessionID }) => (sessionID === relativeDirectory
+          ? { id: sessionID, directory: 'relative/project' }
+          : { id: sessionID }),
+      };
+      const hooks = await GuaranaOrchestrator({ directory: setupDir, session, sdkVersion: 'v2' });
+
+      for (const lostSession of [noDirectory, relativeDirectory]) {
+        await hooks['chat.message']({ sessionID: lostSession }, { parts: [{ type: 'text', text: 'Implement lost task' }] });
+        const out = { system: [] };
+        await hooks['experimental.chat.system.transform']({ sessionID: lostSession }, out);
+        assert.deepEqual(out.system, [], `no workflow injection for ${lostSession}`);
+        const denied = await hooks.tool.workflow_tick.execute({ action: 'new_task' }, { sessionID: lostSession, agent: 'guarana' });
+        assert.equal(JSON.parse(denied.content).ok, false, `workflow_tick must not act for ${lostSession}`);
+        await assert.rejects(hooks['tool.execute.before'](
+          { tool: 'task', sessionID: lostSession },
+          { args: { subagent_type: 'worker-code', prompt: 'Implement the assigned condition' } },
+        ), /worker-code dispatch blocked: call workflow_tick start_task with goal and condition first/);
+      }
+
+      assert.equal(fs.existsSync(path.join(setupDir, '.specs')), false, 'nothing written to the setup project');
+      const warnings = stderrWrites.join('').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+      assert.ok(warnings.some((event) => event.sessionID === noDirectory && event.reason === 'session-directory-unresolved'));
+      assert.ok(warnings.some((event) => event.sessionID === relativeDirectory && event.reason === 'session-directory-unresolved'));
+    } finally {
+      process.stderr.write = originalStderrWrite;
+      if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+      if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = oldXdg;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('retries a transient session lookup failure and applies the state on the next call', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-retry-'));
+    const projectDir = path.join(root, 'project');
+    fs.mkdirSync(projectDir, { recursive: true });
+    const oldHome = process.env.HOME;
+    const oldXdg = process.env.XDG_CONFIG_HOME;
+    process.env.HOME = path.join(root, 'home');
+    process.env.XDG_CONFIG_HOME = path.join(root, 'xdg');
+    try {
+      const retrySession = 'sess-transient-lookup';
+      let calls = 0;
+      const session = {
+        get: async ({ sessionID }) => {
+          calls += 1;
+          if (calls === 1) throw new Error('transient network failure');
+          return { id: sessionID, directory: projectDir };
+        },
+      };
+      const hooks = await GuaranaOrchestrator({ directory: root, session, sdkVersion: 'v2' });
+      // Unresolved calls return { content }; resolved calls return the JSON string directly.
+      const tick = async (args) => {
+        const result = await hooks.tool.workflow_tick.execute(args, { sessionID: retrySession, agent: 'guarana' });
+        return JSON.parse(typeof result === 'string' ? result : result.content);
+      };
+
+      const first = await tick({ action: 'new_task', goal: 'Retry goal' });
+      assert.equal(first.ok, false, 'the failed lookup does not act');
+      assert.equal(fs.existsSync(path.join(projectDir, '.specs', 'state', 'workflow.json')), false);
+
+      const second = await tick({ action: 'new_task', goal: 'Retry goal' });
+      assert.equal(second.ok, true, 'the next call resolves the session and acts');
+      assert.equal(calls, 2, 'exactly one lookup per call after the failure');
+      const saved = JSON.parse(fs.readFileSync(path.join(projectDir, '.specs', 'state', 'workflow.json'), 'utf8'));
+      assert.equal(saved.state, 'planning');
+      assert.equal(saved.goal, 'Retry goal');
+    } finally {
+      if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+      if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = oldXdg;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

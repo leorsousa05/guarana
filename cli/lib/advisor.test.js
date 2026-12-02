@@ -156,6 +156,7 @@ test('generated project/global native command and agents carry configured models
     assert.match(primary, /Never invent advice or claim a handoff succeeded/i);
     assert.match(primary, /workflow_tick/);
     assert.match(primary, /native Task worker dispatch/);
+    assert.match(primary, /Before any worker-code dispatch, call workflow_tick start_task with a nonempty goal and condition\. After worker-code returns, call code_complete\. After worker-verify returns, call verify_pass or verify_fail\. Do not skip these transitions\./);
     assert.match(advisor, /mode: subagent/);
     assert.match(advisor, /model: "openrouter\/anthropic\/claude-opus-4"/);
     assert.match(advisor, /variant: "max"/);

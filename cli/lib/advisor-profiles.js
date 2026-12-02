@@ -62,6 +62,7 @@ function artifacts(useProject, options = {}) {
     'The primary only coordinates: it never edits code, tests, configuration, or product documentation, including via edit, shell, or direct write tools.',
     'All implementation goes to `worker-code`, one verifiable condition per dispatch. Independent verification, when enabled, goes to `worker-verify` in a fresh session. `.specs` record writes go to `worker-specs` from a factual handoff.',
     'If Task fails or no worker is available, the primary stops and reports the blocker; it does not do the work itself.',
+    'Before any worker-code dispatch, call workflow_tick start_task with a nonempty goal and condition. After worker-code returns, call code_complete. After worker-verify returns, call verify_pass or verify_fail. Do not skip these transitions.',
     'The configured model and variant are agent/profile defaults only. Explicit or remembered OpenCode session model/variant selections prevail; do not override them to match this profile.',
     'Advisor consultation is permitted only when advisor.enabled is true and the configured read-only advisor is available. You remain responsible for decisions, edits, task dispatch, and every workflow_tick. Never delegate execution or workflow ownership to the advisor.',
     '',

@@ -103,16 +103,19 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
 
   it('memory setup registers V2 tools, context, and lifecycle event behavior', async () => {
     const directory = temporaryDirectory('guarana-v2-memory-');
+    const sessionID = 'memory-v2-session';
     const context = mockContext(directory, [
-      { type: 'session.created', properties: { info: { id: 'memory-v2-session' } } },
-    ]);
+      { type: 'session.created', properties: { info: { id: sessionID } } },
+    ], {
+      get: async ({ sessionID: id }) => ({ id, directory }),
+    });
     const cleanup = await MemoryPlugin.setup(context);
     await context.eventDrained;
 
     assert.ok(context.tools.has('memory_save_node'));
-    const result = await context.tools.get('memory_search').execute({ query: 'missing' }, {});
+    const result = await context.tools.get('memory_search').execute({ query: 'missing' }, { sessionID });
     assert.deepEqual(JSON.parse(result.content), { results: [], count: 0 });
-    const request = { system: [] };
+    const request = { sessionID, system: [] };
     await context.sessionHooks.get('context')(request);
     assert.match(request.system.map((item) => item.text).join('\n'), /Guarana automatic memory/);
     assert.ok(readEvents(directory).some((event) => event.type === 'memory-session' && event.status === 'created'));
@@ -132,7 +135,11 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
       fs.mkdirSync(path.join(directory, '.opencode', 'agents'), { recursive: true });
       fs.writeFileSync(path.join(directory, '.opencode', 'agents', 'guarana.md'), '<!-- guarana-managed-advisor-artifact -->');
 
-      const context = mockContext(directory);
+      // Session lookup resolves every session to the setup directory; without it the
+      // sessionID hooks below are unresolved and correctly no-op.
+      const context = mockContext(directory, [], {
+        get: async ({ sessionID }) => ({ id: sessionID, directory }),
+      });
       const cleanup = await OrchestratorPlugin.setup(context);
       await context.eventDrained;
       assert.equal(context.setDefaultAgent, 'guarana');
@@ -189,6 +196,43 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
     }
   });
 
+  it('returns V2 tool content as text when the session is unresolved', async () => {
+    const directory = temporaryDirectory('guarana-v2-orchestrator-unresolved-');
+    const context = mockContext(directory);
+    const cleanup = await OrchestratorPlugin.setup(context);
+    try {
+      const tick = context.tools.get('workflow_tick');
+      const result = await tick.execute({ action: 'new_task' }, { sessionID: 'unknown', agent: 'guarana' });
+      assert.deepEqual(JSON.parse(result.content), {
+        ok: false,
+        error: 'session directory is unknown; no workflow action applied',
+      });
+      assert.equal(fs.existsSync(workflowFile(directory)), false);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('persists V2 workflow_tick transitions in the directory from session.get location', async () => {
+    const setupDirectory = temporaryDirectory('guarana-v2-orchestrator-setup-');
+    const sessionDirectory = temporaryDirectory('guarana-v2-orchestrator-session-');
+    const context = mockContext(setupDirectory, [], {
+      get: async ({ sessionID }) => ({ id: sessionID, location: { directory: sessionDirectory } }),
+    });
+    const cleanup = await OrchestratorPlugin.setup(context);
+    try {
+      const tick = context.tools.get('workflow_tick');
+      const result = await tick.execute({ action: 'new_task', goal: 'Location routing' }, { sessionID: 'v2-location-session', agent: 'guarana' });
+      const parsed = JSON.parse(result.content);
+      assert.equal(parsed.ok, true, JSON.stringify(parsed));
+      assert.equal(parsed.state, 'planning');
+      assert.equal(load(sessionDirectory).state, 'planning');
+      assert.equal(fs.existsSync(workflowFile(setupDirectory)), false);
+    } finally {
+      cleanup();
+    }
+  });
+
   it('orchestrator V2 setup resolves agentless children using V2 session metadata before prompt processing', async () => {
     const directory = temporaryDirectory('guarana-v2-orchestrator-child-');
     const oldXdg = process.env.XDG_CONFIG_HOME;
@@ -214,7 +258,7 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
           return { data: { id: envelopedChildSessionID, parentID: 'v2-parent-session', agent: 'worker-code' } };
         }
         if (args.sessionID === primarySessionID) {
-          return { id: primarySessionID, agent: 'guarana' };
+          return { id: primarySessionID, agent: 'guarana', directory };
         }
         return { error: { name: 'NotFoundError' } };
       },
@@ -273,13 +317,17 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
       assert.equal(load(directory).state, 'planning');
       assert.equal(load(directory).goal, 'Implement a V2 primary metadata task');
 
+      // The lookup for this session fails (NotFoundError). The failure is not cached:
+      // the orchestrator drops the failed entry, so this hook call is a no-op and the
+      // prompt must not be applied to the setup project. The next hook call for this
+      // session retries the metadata lookup.
       await promptHook({
         sessionID: failedSessionID,
         messageID: 'v2-agentless-lookup-failure-message',
         prompt: { text: 'Implement after metadata lookup failure' },
       });
       assert.equal(load(directory).state, 'planning');
-      assert.equal(load(directory).goal, 'Implement after metadata lookup failure');
+      assert.equal(load(directory).goal, 'Implement a V2 primary metadata task');
       assert.deepEqual(sessionLookups, [
         { sessionID: childSessionID, directory },
         { sessionID: envelopedChildSessionID, directory },
@@ -353,7 +401,9 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
         type: 'session.idle',
         properties: { sessionID: idleChildSessionID },
       },
-    ]);
+    ], {
+      get: async ({ sessionID }) => ({ id: sessionID, location: { directory } }),
+    });
     const cleanup = await TelemetryPlugin.setup(context);
     await context.eventDrained;
     await context.toolHooks.get('execute.before')({
@@ -412,6 +462,7 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
     const context = {
       location: { directory },
       tool: { hook: async () => {} },
+      session: { get: async ({ sessionID }) => ({ id: sessionID, location: { directory } }) },
       event: {
         subscribe: () => {
           subscriptionCount += 1;
