@@ -73,7 +73,7 @@ test('Specs state readers forward their title and supplied text to the inline re
     assert.deepEqual(calls, [[title, text]]);
   }
 
-  const source = readSource('Specs.tsx');
+  const source = [readSource('Specs.tsx'), readSource('specs/useSpecsDocuments.ts')].join('\n');
   assert.match(source, /<LedgerPage title="project-state\.md"[^>]*onOpen=\{onOpenText\}/);
   assert.match(source, /<LedgerPage title="known-issues\.md"[^>]*onOpen=\{onOpenText\}/);
   assert.match(source, /const openText = \(title, text\) => setReader\(\{ title, text \}\)/);
@@ -250,7 +250,7 @@ test('Specs decision queue presents pending actions, states, and documents file-
     /409 Conflict/
   );
 
-  const specsSource = readSource('Specs.tsx');
+  const specsSource = [readSource('Specs.tsx'), readSource('specs/PendingDecisionQueue.tsx')].join('\n');
   assert.match(specsSource, /usePoll\('\/api\/decisions\/pending'/);
   assert.match(specsSource, /pending\.refetch\(\)/);
   assert.match(specsSource, /onResolve\(decision\.file, decision\.statement, 'accepted'\)/);
@@ -345,7 +345,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   }));
   assert.match(fallbackHtml, /<h3 id="spec-reading-title">guide<\/h3>/);
 
-  const specsSource = readSource('Specs.tsx');
+  const specsSource = [readSource('Specs.tsx'), readSource('specs/useSpecsDocuments.ts')].join('\n');
   assert.match(specsSource, /projectFetch\('\/api\/specs\/tree'\)/);
   assert.match(specsSource, /\/api\/specs\/file\?path=\$\{encodeURIComponent\(path\)\}/);
   assert.match(specsSource, /text\.match\(\/\^\\s\*#\\s\+\(\.\+\)\$\/m\)/);
