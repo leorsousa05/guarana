@@ -9,6 +9,16 @@ The implementation procedure loaded into the separate OpenCode Task subagent
 `worker-code`. The primary context delegates; this worker never approves its own
 work (ADR-003).
 
+This procedure is for the `worker-code` subagent only. The primary context must not
+follow these steps itself; it dispatches them and receives the contract.
+
+## Primary coordination boundary
+- The primary never edits code, tests, configuration, or product documentation, by edit, shell, or direct write tools. All implementation goes to `worker-code`, one verifiable condition per dispatch.
+- Independent verification goes to `worker-verify`, always in a fresh session.
+- `.specs` record changes go to `worker-specs` from a factual handoff.
+- If no worker is available or the Task call fails, the primary stops and reports the blocker; it does not do the work itself.
+- The primary only plans, dispatches, receives worker contracts, calls `workflow_tick`, and reports to the user.
+
 ## Intake
 From guarana:plan's dispatch: ONE verifiable condition, budget (default 8k tokens), state pointers. If the condition is missing or unfalsifiable, return `stop_reason: error` — do not start.
 

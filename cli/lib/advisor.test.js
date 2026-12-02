@@ -295,6 +295,13 @@ test('Primary-only settings generate the guarana primary profile but no Advisor 
     assert.match(fs.readFileSync(advisorAgentsTarget(true), 'utf8'), /mode: primary/);
     assert.match(fs.readFileSync(advisorAgentsTarget(true), 'utf8'), /Do not consult or encourage consultation while Advisor is disabled or unconfigured/i);
     assert.doesNotMatch(fs.readFileSync(advisorAgentsTarget(true), 'utf8'), /consider proactively consulting/i);
+    const primaryProfile = fs.readFileSync(advisorAgentsTarget(true), 'utf8');
+    assert.match(primaryProfile, /The primary only coordinates: it never edits code, tests, configuration, or product documentation, including via edit, shell, or direct write tools\./);
+    assert.match(primaryProfile, /All implementation goes to `worker-code`, one verifiable condition per dispatch\./);
+    assert.match(primaryProfile, /Independent verification, when enabled, goes to `worker-verify` in a fresh session\./);
+    assert.match(primaryProfile, /`\.specs` record writes go to `worker-specs` from a factual handoff\./);
+    assert.match(primaryProfile, /If Task fails or no worker is available, the primary stops and reports the blocker; it does not do the work itself\./);
+    assert.match(primaryProfile, /<!-- guarana-managed-advisor-artifact -->/);
     assert.equal(fs.existsSync(advisorSubagentTarget(true)), false);
     assert.deepEqual(profiles.advisorArtifactStatus(true).map(({ status }) => status), [
       'ok (up to date)', 'ok (up to date)', 'not installed',

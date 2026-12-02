@@ -15,6 +15,13 @@ blocked. A completed phase is not a completed task; planning completion is not
 task completion. After verification/final gates, the final update includes exact
 changed paths and checks/results.
 
+## Primary coordination boundary
+- The primary never edits code, tests, configuration, or product documentation, by edit, shell, or direct write tools. All implementation goes to `worker-code`, one verifiable condition per dispatch.
+- Independent verification goes to `worker-verify`, always in a fresh session.
+- `.specs` record changes go to `worker-specs` from a factual handoff.
+- If no worker is available or the Task call fails, the primary stops and reports the blocker; it does not do the work itself.
+- The primary only plans, dispatches, receives worker contracts, calls `workflow_tick`, and reports to the user.
+
 ## 0. Trigger classification (outer-loop entry)
 - **Heartbeat** — run once per turn/invocation.
 - **Cron / budget** — run on a schedule or when a budget threshold is reached.

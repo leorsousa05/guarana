@@ -15,6 +15,13 @@ remain an escape hatch.
 Skills are installed at either `project` or `global` scope. Scope is the install
 location and is independent of topical category.
 
+## Primary coordination boundary
+- The primary never edits code, tests, configuration, or product documentation, by edit, shell, or direct write tools. All implementation goes to `worker-code`, one verifiable condition per dispatch.
+- Independent verification goes to `worker-verify`, always in a fresh session.
+- `.specs` record changes go to `worker-specs` from a factual handoff.
+- If no worker is available or the Task call fails, the primary stops and reports the blocker; it does not do the work itself.
+- The primary only plans, dispatches, receives worker contracts, calls `workflow_tick`, and reports to the user.
+
 | Skill | Category | Scope | Description | Trigger | Body |
 |---|---|---|---|---|---|
 | guarana:plan | development | Same as suite installation | Restore state, resolve consequential requirement gaps, then dispatch | Starting any task; "where were we"; choosing next step | [skills/plan/SKILL.md](skills/plan/SKILL.md) |
