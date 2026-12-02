@@ -84,14 +84,15 @@ it('emits dependency-repair progress only to TTY stderr and respects color opt-o
     const output = streams({ stderrTTY: mode.tty });
     try {
       const progress = mode.color ? `\u001b[36m${message}\u001b[0m\n` : mode.tty ? `${message}\n` : '';
+      const expectedStderr = `${progress}${web.INSTALL_NETWORK_NOTICE}\n`;
       assert.equal(web.ensureDependencies(dir, () => {
-        assert.equal(output.output().stderr, progress, mode.name);
+        assert.equal(output.output().stderr, expectedStderr, mode.name);
         return { status: 1 };
       }, () => false, {
         ...output,
         env: mode.env,
       }), false, mode.name);
-      assert.equal(output.output().stderr, progress, mode.name);
+      assert.equal(output.output().stderr, expectedStderr, mode.name);
       assert.equal(output.output().stdout, 'dashboard server dependencies are missing or incomplete — running `npm ci --omit=dev`...\n', mode.name);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
@@ -111,6 +112,70 @@ it('allows startup after post-install repair passes the readiness probe', () => 
       return { status: 0 };
     }), true);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+it('passes a 5 minute timeout to npm ci', () => {
+  const dir = fixture(false);
+  try {
+    let timeout;
+    assert.equal(web.ensureDependencies(dir, (command, args, options) => {
+      timeout = options.timeout;
+      return { status: 0 };
+    }, () => false, streams()), false);
+    assert.equal(timeout, 5 * 60 * 1000);
+    assert.equal(web.INSTALL_TIMEOUT_MS, 5 * 60 * 1000);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+it('returns false when npm install times out or errors', () => {
+  for (const result of [
+    { error: Object.assign(new Error('spawnSync npm ETIMEDOUT'), { code: 'ETIMEDOUT' }), status: null },
+    { error: new Error('spawn npm ENOENT'), status: null },
+  ]) {
+    const dir = fixture(false);
+    try {
+      assert.equal(web.ensureDependencies(dir, () => result, () => true, streams()), true, 'ready short-circuits');
+      assert.equal(web.ensureDependencies(dir, () => result, () => false, streams()), false);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+it('prints the network and duration notice to stderr before running npm ci', () => {
+  const dir = fixture(false);
+  const output = streams();
+  try {
+    let stderrBeforeInstall;
+    assert.equal(web.ensureDependencies(dir, () => {
+      stderrBeforeInstall = output.output().stderr;
+      return { status: 0 };
+    }, () => false, output), false);
+    assert.equal(stderrBeforeInstall.includes(web.INSTALL_NETWORK_NOTICE), true);
+    assert.match(web.INSTALL_NETWORK_NOTICE, /network/);
+    assert.match(web.INSTALL_NETWORK_NOTICE, /minutes/);
+    assert.equal(output.output().stderr, `${web.INSTALL_NETWORK_NOTICE}\n`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+it('builds browser open commands per platform without a shell', () => {
+  const url = 'http://127.0.0.1:4321';
+  assert.deepEqual(web.browserOpenCommand(url, 'win32'), { command: 'cmd', args: ['/c', 'start', '', url] });
+  assert.deepEqual(web.browserOpenCommand(url, 'darwin'), { command: 'open', args: [url] });
+  assert.deepEqual(web.browserOpenCommand(url, 'linux'), { command: 'xdg-open', args: [url] });
+});
+
+it('openBrowser spawns cmd without shell on Windows and never throws', () => {
+  const url = 'http://127.0.0.1:4321';
+  const calls = [];
+  const child = new EventEmitter();
+  child.unref = () => { calls.push('unref'); };
+  web.openBrowser(url, 'win32', (command, args, options) => { calls.push([command, args, options]); return child; });
+  assert.deepEqual(calls, [
+    ['cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }],
+    'unref',
+  ]);
+  assert.equal(calls[0][2].shell, undefined);
+
+  assert.doesNotThrow(() => web.openBrowser(url, 'win32', () => { throw new Error('boom'); }));
 });
 
 it('returns failure when repair does not produce a healthy dependency tree', () => {
@@ -284,7 +349,7 @@ it('returns status 1 with one diagnostic for invalid port, missing server, and u
       dependenciesReady: () => false,
       spawnSync: () => ({ status: 1 }),
     }), 1);
-    assert.equal(unavailable.output().stderr, 'dashboard dependencies are unavailable or incomplete; run `npm ci --omit=dev` in the dashboard server directory and try again\n');
+    assert.equal(unavailable.output().stderr, `${web.INSTALL_NETWORK_NOTICE}\ndashboard dependencies are unavailable or incomplete; run \`npm ci --omit=dev\` in the dashboard server directory and try again\n`);
     assert.equal(unavailable.output().stdout, 'dashboard server dependencies are missing or incomplete — running `npm ci --omit=dev`...\n');
   } finally {
     fs.rmSync(serverDir, { recursive: true, force: true });

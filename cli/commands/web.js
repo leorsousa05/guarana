@@ -21,23 +21,33 @@ function dependenciesReady(serverDir) {
   }
 }
 
+const INSTALL_TIMEOUT_MS = 5 * 60 * 1000;
+const INSTALL_NETWORK_NOTICE = 'Installing dashboard server dependencies requires network access and may take a few minutes (timeout: 5 minutes).';
+
 function ensureDependencies(serverDir, install = spawnSync, ready = dependenciesReady, { stdout = process.stdout, stderr = process.stderr, env = process.env } = {}) {
   if (ready(serverDir)) return true;
   progressLine(stderr, 'Repairing dashboard server dependencies with `npm ci --omit=dev`...', env);
+  stderr.write(`${INSTALL_NETWORK_NOTICE}\n`);
   stdoutLine({ stdout }, 'dashboard server dependencies are missing or incomplete — running `npm ci --omit=dev`...');
   let res;
   try {
-    res = install('npm', ['ci', '--omit=dev'], { cwd: serverDir, stdio: ['inherit', stdout, stderr] });
+    res = install('npm', ['ci', '--omit=dev'], { cwd: serverDir, stdio: ['inherit', stdout, stderr], timeout: INSTALL_TIMEOUT_MS });
   } catch {
     return false;
   }
   return !res.error && res.status === 0 && ready(serverDir);
 }
 
-function openBrowser(url) {
-  const opener = process.platform === 'linux' ? 'xdg-open' : process.platform === 'darwin' ? 'open' : 'start';
+function browserOpenCommand(url, platform = process.platform) {
+  if (platform === 'win32') return { command: 'cmd', args: ['/c', 'start', '', url] };
+  if (platform === 'darwin') return { command: 'open', args: [url] };
+  return { command: 'xdg-open', args: [url] };
+}
+
+function openBrowser(url, platform = process.platform, spawnChild = spawn) {
   try {
-    const child = spawn(opener, [url], { detached: true, stdio: 'ignore', shell: process.platform === 'win32' });
+    const { command, args } = browserOpenCommand(url, platform);
+    const child = spawnChild(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
     child.on('error', () => {});
     child.unref();
   } catch {
@@ -128,4 +138,12 @@ function run(args, {
   return closed;
 }
 
-module.exports = { run, dependenciesReady, ensureDependencies };
+module.exports = {
+  run,
+  dependenciesReady,
+  ensureDependencies,
+  openBrowser,
+  browserOpenCommand,
+  INSTALL_TIMEOUT_MS,
+  INSTALL_NETWORK_NOTICE,
+};
