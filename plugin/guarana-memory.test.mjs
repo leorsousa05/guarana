@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { GuaranaMemory, formatSkillCatalog } from './guarana-memory.js';
+import { GuaranaMemory, GuaranaMemoryRouter, formatSkillCatalog } from './guarana-memory.js';
 import MemoryPlugin from './guarana-memory.js';
 import path from 'node:path';
 import os from 'node:os';
@@ -1232,5 +1232,90 @@ describe('GuaranaMemory', () => {
       content: '# Safe\n\nThis is a valid body.',
     }));
     assert.match(invalidScope.error, /scope/);
+  });
+});
+
+describe('GuaranaMemoryRouter per-session project routing', () => {
+  let dirA;
+  let dirB;
+  let setupDir;
+  let previousXdgConfigHome;
+  const sessions = () => ({
+    get: async ({ sessionID }) => {
+      const directory = { ses_a: dirA, ses_b: dirB }[sessionID];
+      return directory ? { id: sessionID, directory } : null;
+    },
+  });
+  const nodesText = (dir) => {
+    const file = path.join(dir, '.guarana', 'memory', 'nodes.jsonl');
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  };
+
+  beforeEach(() => {
+    dirA = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-mem-route-a-'));
+    dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-mem-route-b-'));
+    setupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-mem-route-setup-'));
+    previousXdgConfigHome = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = path.join(setupDir, 'test-xdg');
+  });
+
+  afterEach(() => {
+    if (previousXdgConfigHome === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previousXdgConfigHome;
+    for (const dir of [dirA, dirB, setupDir]) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('each session sees and writes only its own project memory', async () => {
+    const router = await GuaranaMemoryRouter({ sdkVersion: 'v2', session: sessions() });
+    const ctxA = { sessionID: 'ses_a' };
+    const ctxB = { sessionID: 'ses_b' };
+    await router.tool.memory_save_decision.execute({ intent: 'alpha', decision: 'alpha-unique-decision' }, ctxA);
+    await router.tool.memory_save_decision.execute({ intent: 'beta', decision: 'beta-unique-decision' }, ctxB);
+
+    const searchA = await router.tool.memory_search.execute({ query: 'unique-decision', scope: 'project' }, ctxA);
+    const searchB = await router.tool.memory_search.execute({ query: 'unique-decision', scope: 'project' }, ctxB);
+    assert.match(searchA, /alpha-unique-decision/);
+    assert.doesNotMatch(searchA, /beta-unique-decision/);
+    assert.match(searchB, /beta-unique-decision/);
+    assert.doesNotMatch(searchB, /alpha-unique-decision/);
+
+    assert.match(nodesText(dirA), /alpha-unique-decision/);
+    assert.doesNotMatch(nodesText(dirA), /beta-unique-decision/);
+    assert.match(nodesText(dirB), /beta-unique-decision/);
+    assert.doesNotMatch(nodesText(dirB), /alpha-unique-decision/);
+    assert.equal(nodesText(setupDir), '');
+  });
+
+  it('injected context for a session never contains another project memory', async () => {
+    const router = await GuaranaMemoryRouter({ sdkVersion: 'v2', session: sessions() });
+    await router.tool.memory_save_decision.execute({ intent: 'alpha', decision: 'alpha-unique-decision' }, { sessionID: 'ses_a' });
+    await router.tool.memory_save_decision.execute({ intent: 'beta', decision: 'beta-unique-decision' }, { sessionID: 'ses_b' });
+
+    const outA = { system: [] };
+    await router['experimental.chat.system.transform']({ sessionID: 'ses_a', agent: 'guarana' }, outA);
+    const outB = { system: [] };
+    await router['experimental.chat.system.transform']({ sessionID: 'ses_b', agent: 'guarana' }, outB);
+    assert.ok(outA.system.length > 0 && outB.system.length > 0);
+    assert.doesNotMatch(outA.system.join('\n'), /beta-unique-decision/);
+    assert.doesNotMatch(outB.system.join('\n'), /alpha-unique-decision/);
+  });
+
+  it('an unresolved session is a no-op: no injection, no writes, tools refuse', async () => {
+    const router = await GuaranaMemoryRouter({ sdkVersion: 'v2', session: sessions() });
+    const out = { system: [] };
+    await router['experimental.chat.system.transform']({ sessionID: 'ses_unknown', agent: 'guarana' }, out);
+    assert.deepEqual(out.system, []);
+    await router['chat.message']({ sessionID: 'ses_unknown' }, { parts: [{ type: 'text', text: 'hi' }] });
+    await router['session.created']({ type: 'session.created', data: { sessionID: 'ses_unknown' } });
+
+    const refused = JSON.parse(await router.tool.memory_save_decision.execute(
+      { intent: 'x', decision: 'unknown-session-decision' },
+      { sessionID: 'ses_unknown' },
+    ));
+    assert.match(refused.error, /unresolved/);
+    assert.equal(fs.existsSync(path.join(setupDir, '.guarana')), false);
+    assert.equal(fs.existsSync(path.join(setupDir, '.specs')), false);
+    assert.equal(nodesText(dirA), '');
+    assert.equal(nodesText(dirB), '');
   });
 });

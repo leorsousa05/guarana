@@ -6,6 +6,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from 'node:crypto';
 import { isSensitive, sanitize } from '../memory/security.js';
@@ -636,8 +637,103 @@ export const GuaranaMemory = async ({ directory, reviewRunner = runOpenCodeRevie
   };
 };
 
+// ---- Per-session project routing ----
+// Each session's project directory comes from session.get (`directory` field),
+// never from the setup or server directory. Successes are cached; failures are
+// not, so a later hook retries. An unresolved session is a no-op: no injection,
+// no writes, and memory tools refuse with an error.
+const SESSION_DIRECTORY_CACHE_LIMIT = 256;
+
+async function readSessionDirectory({ client, session, sdkVersion, sessionID }) {
+  let response;
+  if (sdkVersion === 'v2') {
+    if (typeof session?.get !== 'function') return null;
+    response = await session.get({ sessionID });
+  } else {
+    if (typeof client?.session?.get !== 'function') return null;
+    response = await client.session.get({ path: { id: sessionID } });
+  }
+  const info = sdkVersion === 'v2' ? (response?.id === sessionID ? response : response?.data) : response?.data;
+  if (!info || typeof info !== 'object') return null;
+  if (sdkVersion === 'v2' && info.id !== sessionID) return null;
+  return typeof info.directory === 'string' && path.isAbsolute(info.directory) ? path.resolve(info.directory) : null;
+}
+
+function eventSessionID(event) {
+  return event?.sessionID || event?.data?.sessionID || event?.data?.info?.id
+    || event?.properties?.sessionID || event?.properties?.info?.id || null;
+}
+
+export const GuaranaMemoryRouter = async ({ client, session, sdkVersion = 'v1', reviewRunner = runOpenCodeReview } = {}) => {
+  const instances = new Map();
+  const directories = new Map();
+  const pending = new Map();
+
+  const resolveDirectory = (sessionID) => {
+    if (typeof sessionID !== 'string' || !sessionID) return Promise.resolve(null);
+    if (directories.has(sessionID)) return Promise.resolve(directories.get(sessionID));
+    if (!pending.has(sessionID)) {
+      const lookup = readSessionDirectory({ client, session, sdkVersion, sessionID })
+        .catch(() => null)
+        .then((directory) => {
+          pending.delete(sessionID);
+          if (directory) {
+            directories.set(sessionID, directory);
+            while (directories.size > SESSION_DIRECTORY_CACHE_LIMIT) directories.delete(directories.keys().next().value);
+          }
+          return directory;
+        });
+      pending.set(sessionID, lookup);
+    }
+    return pending.get(sessionID);
+  };
+
+  const instanceFor = (directory) => {
+    const key = path.resolve(directory);
+    if (!instances.has(key)) instances.set(key, GuaranaMemory({ directory: key, reviewRunner }));
+    return instances.get(key);
+  };
+
+  // Runs `pick` on the session's project instance, or returns `fallback` when the
+  // session's directory does not resolve.
+  const forSession = async (sessionID, pick, fallback) => {
+    const directory = await resolveDirectory(sessionID);
+    if (!directory) return fallback;
+    return pick(await instanceFor(directory));
+  };
+
+  // Tool metadata (description, args) is directory-independent. This template is
+  // never executed; every call is routed to the caller's project instance.
+  const template = await GuaranaMemory({ directory: os.tmpdir(), reviewRunner });
+  const tool = {};
+  for (const [name, definition] of Object.entries(template.tool)) {
+    tool[name] = {
+      ...definition,
+      execute: async (args, context) => {
+        const directory = await resolveDirectory(context?.sessionID);
+        if (!directory) {
+          return JSON.stringify({ error: 'session project directory unresolved; memory tool refused' });
+        }
+        return (await instanceFor(directory)).tool[name].execute(args, context);
+      },
+    };
+  }
+
+  return {
+    tool,
+    'experimental.chat.system.transform': (input, output) =>
+      forSession(input?.sessionID, (m) => m['experimental.chat.system.transform'](input, output), undefined),
+    'chat.message': (input, output) =>
+      forSession(input?.sessionID, (m) => m['chat.message'](input, output), undefined),
+    'session.created': (event) =>
+      forSession(eventSessionID(event), (m) => m['session.created'](event), undefined),
+    'session.idle': (event) =>
+      forSession(eventSessionID(event), (m) => m['session.idle'](event), undefined),
+  };
+};
+
 async function setupGuaranaMemory(ctx) {
-  const hooks = await GuaranaMemory({ directory: ctx.location.directory });
+  const hooks = await GuaranaMemoryRouter({ session: ctx.session, sdkVersion: 'v2' });
   await ctx.tool.transform((editor) => {
     for (const [name, definition] of Object.entries(hooks.tool)) {
       editor.add({
@@ -695,5 +791,5 @@ export default {
   id: 'guarana.memory',
   setup: setupGuaranaMemory,
   // V1 calls server(ctx); V2 calls setup(ctx).
-  server: async (ctx = {}) => GuaranaMemory({ directory: ctx.directory || process.cwd() }),
+  server: async (ctx = {}) => GuaranaMemoryRouter({ client: ctx.client, sdkVersion: 'v1' }),
 };
