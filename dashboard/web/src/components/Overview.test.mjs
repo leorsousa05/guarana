@@ -431,7 +431,7 @@ test('read-only graph selection reports real direct neighbors and keeps layout c
 });
 
 test('initial graph viewport centers once after graph data, independently of selection', () => {
-  const source = fs.readFileSync(path.join(webRoot, 'src/components/Overview.tsx'), 'utf8');
+  const source = fs.readFileSync(path.join(webRoot, 'src/components/overview/ReadOnlyMemoryGraph.tsx'), 'utf8');
   const graphStart = source.indexOf('function ReadOnlyMemoryGraph');
   const effectStart = source.indexOf('useEffect(() => {', graphStart);
   const effectEnd = source.indexOf('\n\n  return (', effectStart);
