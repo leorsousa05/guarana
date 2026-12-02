@@ -12,9 +12,21 @@ describe('GuaranaTelemetry', () => {
   let api;
   const projectName = () => path.basename(tmpDir);
 
+  // Fake V2 session.get: returns session metadata with location.directory for
+  // sessions that directoryFor resolves, and null for the rest.
+  function sessionApi(directoryFor) {
+    return {
+      get: async ({ sessionID }) => {
+        const directory = directoryFor(sessionID);
+        return directory == null ? null : { id: sessionID, location: { directory } };
+      },
+    };
+  }
+
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-plugin-'));
-    api = await GuaranaTelemetry({ directory: tmpDir });
+    // Every session resolves to tmpDir, so existing assertions read this project's events.
+    api = await GuaranaTelemetry({ directory: tmpDir, sdkVersion: 'v2', session: sessionApi(() => tmpDir) });
     eventsFile = path.join(tmpDir, '.specs', 'state', 'telemetry', 'events.jsonl');
   });
 
@@ -472,6 +484,63 @@ describe('GuaranaTelemetry', () => {
     assert.equal(events.length, descriptions.length);
     assert.ok(events.every((event) => event.reason === undefined));
     assert.doesNotMatch(JSON.stringify(events), /privatevalue|PRIVATE PROMPT|prompt/i);
+  });
+
+  it('writes each session event only to the events.jsonl of that session project', async () => {
+    const projectA = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-project-a-'));
+    const projectB = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-project-b-'));
+    try {
+      const directories = new Map([['session-a', projectA], ['session-b', projectB]]);
+      const routed = await GuaranaTelemetry({
+        directory: tmpDir, sdkVersion: 'v2', session: sessionApi((id) => directories.get(id)),
+      });
+      await routed['tool.execute.after']({ tool: 'bash', sessionID: 'session-a' }, { output: 'ok' });
+      await routed['tool.execute.after']({ tool: 'grep', sessionID: 'session-b' }, { output: 'ok' });
+      await routed['message.part.updated']({ properties: { part: { tokens: 7, sessionID: 'session-b' } } });
+
+      const eventsIn = (dir) => {
+        try {
+          return fs.readFileSync(path.join(dir, '.specs', 'state', 'telemetry', 'events.jsonl'), 'utf8')
+            .trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+        } catch {
+          return [];
+        }
+      };
+      const eventsA = eventsIn(projectA);
+      const eventsB = eventsIn(projectB);
+      // Each tool.execute.after writes a 'tool' and a 'tool-execution' record.
+      assert.deepEqual(eventsA.map(({ type, sessionID }) => [type, sessionID]), [['tool', 'session-a'], ['tool-execution', 'session-a']]);
+      assert.deepEqual(eventsB.map(({ type, sessionID }) => [type, sessionID]), [['tool', 'session-b'], ['tool-execution', 'session-b'], ['tokens', 'session-b']]);
+      assert.equal(eventsA[0].project, path.basename(projectA));
+      assert.equal(eventsB[0].project, path.basename(projectB));
+      assert.deepEqual(readEvents(), [], 'setup project must not receive session events');
+    } finally {
+      fs.rmSync(projectA, { recursive: true, force: true });
+      fs.rmSync(projectB, { recursive: true, force: true });
+    }
+  });
+
+  it('writes nothing to the setup project for a session whose directory does not resolve', async () => {
+    const directories = new Map([['relative-session', 'relative/dir']]);
+    const sessions = sessionApi((id) => directories.get(id));
+    const unresolved = await GuaranaTelemetry({ directory: tmpDir, sdkVersion: 'v2', session: sessions });
+    await unresolved['tool.execute.after']({ tool: 'bash', sessionID: 'ghost-session' }, { output: 'ok' });
+    await unresolved.event({ event: { type: 'session.idle', properties: { info: { id: 'ghost-session' } } } });
+    await unresolved['tool.execute.after']({ tool: 'bash', sessionID: 'relative-session' }, { output: 'ok' });
+    assert.deepEqual(readEvents(), []);
+
+    // A failed lookup is not cached: once the session resolves, its events are written.
+    const projectC = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-project-c-'));
+    try {
+      directories.set('ghost-session', projectC);
+      await unresolved['tool.execute.after']({ tool: 'bash', sessionID: 'ghost-session' }, { output: 'ok' });
+      const written = fs.readFileSync(path.join(projectC, '.specs', 'state', 'telemetry', 'events.jsonl'), 'utf8')
+        .trim().split('\n').map((line) => JSON.parse(line));
+      assert.deepEqual(written.map(({ type, sessionID }) => [type, sessionID]), [['tool', 'ghost-session'], ['tool-execution', 'ghost-session']]);
+      assert.deepEqual(readEvents(), []);
+    } finally {
+      fs.rmSync(projectC, { recursive: true, force: true });
+    }
   });
 
   describe('tool result error detection', () => {

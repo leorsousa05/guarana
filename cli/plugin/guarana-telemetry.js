@@ -91,36 +91,95 @@ function tokenTotal(tokens) {
   return null;
 }
 
-export const GuaranaTelemetry = async ({ directory }) => {
+const SESSION_DIRECTORY_CACHE_LIMIT = 1024;
+
+// Same session lookup as guarana-orchestrator.js readSessionInfo. Throws on SDK failure.
+async function readSessionInfo({ client, session, sdkVersion, directory, sessionID }) {
+  let response;
+  if (sdkVersion === "v2") {
+    if (typeof session?.get !== "function") return null;
+    response = await session.get({ sessionID, directory });
+  } else {
+    if (typeof client?.session?.get !== "function") return null;
+    response = await client.session.get({ path: { id: sessionID }, query: { directory } });
+  }
+  const directResponse = sdkVersion === "v2" && response?.id === sessionID;
+  const info = sdkVersion === "v2" ? (directResponse ? response : response?.data) : response?.data;
+  if (!info || typeof info !== "object") return null;
+  if (sdkVersion === "v2" && info.id !== sessionID) return null;
+  return info;
+}
+
+// Session identity used for routing. Missing or 'unknown' means sessionless.
+function sessionRoute(id) {
+  return id != null && id !== "" && id !== "unknown" ? String(id) : undefined;
+}
+
+// Appends one JSONL record to <directory>/.specs/state/telemetry. Never throws.
+function writeEvent(directory, obj) {
   const telemetryDir = path.join(directory, ".specs", "state", "telemetry");
   const eventsFile = path.join(telemetryDir, "events.jsonl");
   const project = path.basename(directory);
-
-  const append = (obj) => {
+  try {
+    fs.mkdirSync(telemetryDir, { recursive: true });
+    fs.appendFileSync(
+      eventsFile,
+      JSON.stringify({ project, ...obj }) + "\n",
+      "utf8"
+    );
+  } catch (err) {
+    // best-effort error record; never rethrow
     try {
       fs.mkdirSync(telemetryDir, { recursive: true });
       fs.appendFileSync(
         eventsFile,
-        JSON.stringify({ project, ...obj }) + "\n",
+        JSON.stringify({
+          ts: Date.now(),
+          type: "telemetry-error",
+          error: String(err && err.message ? err.message : err),
+        }) + "\n",
         "utf8"
       );
-    } catch (err) {
-      // best-effort error record; never rethrow
-      try {
-        fs.mkdirSync(telemetryDir, { recursive: true });
-        fs.appendFileSync(
-          eventsFile,
-          JSON.stringify({
-            ts: Date.now(),
-            type: "telemetry-error",
-            error: String(err && err.message ? err.message : err),
-          }) + "\n",
-          "utf8"
-        );
-      } catch (_) {
-        /* swallow */
-      }
+    } catch (_) {
+      /* swallow */
     }
+  }
+}
+
+export const GuaranaTelemetry = async ({ directory, client, session, sdkVersion = "v1" }) => {
+  const setupDirectory = path.resolve(directory);
+  const sessionDirectories = new Map();
+
+  // Resolves a session's project directory from its metadata; null when unresolved.
+  // Only successes are cached, so a later event retries a failed lookup.
+  const directoryForSession = async (sessionID) => {
+    if (sessionDirectories.has(sessionID)) return sessionDirectories.get(sessionID);
+    let found = null;
+    try {
+      const info = await readSessionInfo({ client, session, sdkVersion, directory: setupDirectory, sessionID });
+      const candidate = info?.location?.directory ?? info?.directory;
+      if (typeof candidate === "string" && path.isAbsolute(candidate)) found = path.resolve(candidate);
+    } catch {
+      found = null;
+    }
+    if (!found) return null;
+    sessionDirectories.delete(sessionID);
+    sessionDirectories.set(sessionID, found);
+    while (sessionDirectories.size > SESSION_DIRECTORY_CACHE_LIMIT) {
+      sessionDirectories.delete(sessionDirectories.keys().next().value);
+    }
+    return found;
+  };
+
+  // Session records go to that session's project. Sessionless records go to the
+  // setup project. A session that does not resolve writes nothing.
+  const append = async (obj, sessionID) => {
+    let directory = setupDirectory;
+    if (sessionID) {
+      directory = await directoryForSession(sessionID);
+      if (!directory) return;
+    }
+    writeEvent(directory, obj);
   };
 
   // Extract an error message from a tool result, whether the result is a plain
@@ -149,28 +208,29 @@ export const GuaranaTelemetry = async ({ directory }) => {
     return null;
   }
 
-  const recordTool = (input, output) => {
+  const recordTool = async (input, output) => {
     try {
       const error = resultError(output);
+      const sessionID =
+        (input && input.sessionID) ||
+        (output && output.sessionID) ||
+        "unknown";
       const ev = {
         ts: Date.now(),
         type: "tool",
         tool: input && input.tool != null ? String(input.tool) : "unknown",
-        sessionID:
-          (input && input.sessionID) ||
-          (output && output.sessionID) ||
-          "unknown",
+        sessionID,
         ok: !error,
       };
-      append(ev);
+      await append(ev, sessionRoute(sessionID));
     } catch (err) {
-      append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
+      await append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
     }
   };
 
   // Tokens arrive on assistant messages (message.updated -> properties.info)
   // and on parts (message.part.updated -> properties.part). Normalize both.
-  const recordTokens = (event) => {
+  const recordTokens = async (event) => {
     try {
       const props = (event && event.properties) || event || {};
       const source = props.info || props.part || props;
@@ -184,13 +244,13 @@ export const GuaranaTelemetry = async ({ directory }) => {
       if (source.cost != null) ev.cost = source.cost;
       if (source.providerID != null) ev.providerID = source.providerID;
       if (source.modelID != null) ev.modelID = source.modelID;
-      append(ev);
+      await append(ev, sessionRoute(sid));
     } catch (err) {
-      append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
+      await append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
     }
   };
 
-  const recordEvent = (event) => {
+  const recordEvent = async (event) => {
     try {
       const type = event && event.type;
       const executionStatus = SESSION_EXECUTION_STATUSES[type];
@@ -198,7 +258,7 @@ export const GuaranaTelemetry = async ({ directory }) => {
         const sessionID = safeSessionID(event?.data?.sessionID);
         const ts = observedTimestamp(event);
         if (sessionID && ts !== null) {
-          append({ ts, type: 'session-execution', status: executionStatus, sessionID });
+          await append({ ts, type: 'session-execution', status: executionStatus, sessionID }, sessionID);
         }
       }
       if (type === 'session.created') {
@@ -225,7 +285,7 @@ export const GuaranaTelemetry = async ({ directory }) => {
               const value = safeID(info[field]);
               if (value) ev[field] = value;
             }
-            append(ev);
+            await append(ev, sessionID);
           }
         }
       }
@@ -250,7 +310,7 @@ export const GuaranaTelemetry = async ({ directory }) => {
         if (parentID) session.parentSessionID = parentID;
         const agent = safeID(info.agent || props.agent);
         if (agent) session.agent = agent;
-        append(session);
+        await append(session, id);
       } else if (type === 'session.updated') {
         const { data, props, info } = lifecycleSource(event);
         const id = safeSessionID(data.sessionID) || safeSessionID(props.sessionID) || safeSessionID(info.id) || safeSessionID(event.sessionID);
@@ -261,21 +321,22 @@ export const GuaranaTelemetry = async ({ directory }) => {
         const session = { ts: Date.now(), type: 'session', sessionID: id };
         if (parentID) session.parentSessionID = parentID;
         if (agent) session.agent = agent;
-        append(session);
+        await append(session, id);
       } else if (type === "todo.updated") {
         const props = event.properties || {};
         const todos = Array.isArray(props.todos) ? props.todos : [];
-        append({
+        const todoSessionID = props.sessionID || event.sessionID || "unknown";
+        await append({
           ts: Date.now(),
           type: "todo",
-          sessionID: props.sessionID || event.sessionID || "unknown",
+          sessionID: todoSessionID,
           count: todos.length,
-        });
+        }, sessionRoute(todoSessionID));
       } else if (type === "message.updated" || type === "message.part.updated") {
-        recordTokens(event);
+        await recordTokens(event);
       }
     } catch (err) {
-      append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
+      await append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
     }
   };
 
@@ -289,7 +350,7 @@ export const GuaranaTelemetry = async ({ directory }) => {
         const execution = { ts: Date.now(), type: 'tool-execution', tool, status: 'running', sessionID };
         const callID = safeCallID(input?.callID);
         if (callID) execution.callID = callID;
-        append(execution);
+        await append(execution, sessionID);
       }
       try {
         if (String(input?.tool || '').toLowerCase() !== 'task') return;
@@ -305,7 +366,7 @@ export const GuaranaTelemetry = async ({ directory }) => {
           advisorState.dispatches.set(callID, { parentSessionID, advisor: true, reason });
           if (advisorState.dispatches.size > 500) advisorState.dispatches.delete(advisorState.dispatches.keys().next().value);
         }
-        append(event);
+        await append(event, sessionRoute(parentSessionID));
       } catch {
         /* telemetry must not affect Task dispatch */
       }
@@ -329,7 +390,7 @@ export const GuaranaTelemetry = async ({ directory }) => {
           if (reason) event.reason = reason;
           if (callID) event.callID = callID;
           if (childSessionID) event.childSessionID = childSessionID;
-          append(event);
+          await append(event, sessionRoute(parentSessionID));
         }
         if (input?.tool === 'skill') {
           const sessionID = safeSessionID(input?.sessionID);
@@ -337,16 +398,16 @@ export const GuaranaTelemetry = async ({ directory }) => {
           const skill = safeSkillID(args?.id);
           if (sessionID && skill) {
             const failed = resultError(output) || output?.isError === true;
-            append({
+            await append({
               ts: Date.now(),
               type: 'skill-execution',
               skill,
               status: failed ? 'error' : 'completed',
               sessionID,
-            });
+            }, sessionID);
           }
         } else {
-          recordTool(input, output);
+          await recordTool(input, output);
         }
         const tool = safeID(input?.tool);
         const sessionID = safeSessionID(input?.sessionID);
@@ -361,26 +422,26 @@ export const GuaranaTelemetry = async ({ directory }) => {
           };
           const executionCallID = safeCallID(input?.callID);
           if (executionCallID) execution.callID = executionCallID;
-          append(execution);
+          await append(execution, sessionID);
         }
         if (advisorTask && callID) advisorState.dispatches.delete(callID);
       } catch (err) {
-        append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
+        await append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
       }
     },
     "message.part.updated": async (event) => {
       try {
-        recordTokens(event);
+        await recordTokens(event);
       } catch (err) {
-        append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
+        await append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
       }
     },
     event: async (payload) => {
       const event = payload && payload.event;
       try {
-        recordEvent(event);
+        await recordEvent(event);
       } catch (err) {
-        append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
+        await append({ ts: Date.now(), type: "telemetry-error", error: String(err) });
       }
     },
   };
@@ -410,7 +471,7 @@ function waitForEventStreamRetry(delay, signal) {
 }
 
 async function setupGuaranaTelemetry(ctx) {
-  const hooks = await GuaranaTelemetry({ directory: ctx.location.directory });
+  const hooks = await GuaranaTelemetry({ directory: ctx.location.directory, session: ctx.session, sdkVersion: "v2" });
   const toolInput = (event) => ({
     tool: event.tool,
     sessionID: event.sessionID,
@@ -453,5 +514,5 @@ export default {
   id: 'guarana.telemetry',
   setup: setupGuaranaTelemetry,
   // V1 calls server(ctx); V2 calls setup(ctx).
-  server: async (ctx = {}) => GuaranaTelemetry({ directory: ctx.directory || process.cwd() }),
+  server: async (ctx = {}) => GuaranaTelemetry({ directory: ctx.directory || process.cwd(), client: ctx.client, sdkVersion: "v1" }),
 };
