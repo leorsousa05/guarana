@@ -39,7 +39,7 @@ let MemoryRecallContent;
 
 before(async () => {
   vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
-  ({ projectAgentMemoryMap, projectExecutionGraph, projectObservedMemoryRelations, projectMemoryRecalls, recallProviderLabel, sessionLastObserved, visibleRecentRuns, sessionDateTime, projectSessionInteractions, projectWorkerInteraction, observeAgentMemoryEvents, executionGraphState, executionActivityIcon, projectExecutionScaffold, ExecutionGraph, ExecutionManager, ExecutionActivityFlow, formatExecutionDuration, projectOperationalEvents, operationalEventLabel, managerModelLabel, AgentMemory, SubagentGroups, RecentSessionHistory, MemoryContextContent, MemoryRecallContent } = await vite.ssrLoadModule('/src/components/AgentMemory.jsx'));
+  ({ projectAgentMemoryMap, projectExecutionGraph, projectObservedMemoryRelations, projectMemoryRecalls, recallProviderLabel, sessionLastObserved, visibleRecentRuns, sessionDateTime, projectSessionInteractions, projectWorkerInteraction, observeAgentMemoryEvents, executionGraphState, executionActivityIcon, projectExecutionScaffold, ExecutionGraph, ExecutionManager, ExecutionActivityFlow, formatExecutionDuration, projectOperationalEvents, operationalEventLabel, managerModelLabel, AgentMemory, SubagentGroups, RecentSessionHistory, MemoryContextContent, MemoryRecallContent } = await vite.ssrLoadModule('/src/components/AgentMemory.tsx'));
 });
 after(async () => vite?.close());
 
@@ -226,7 +226,7 @@ test('execution graph retains only safe observed skills and tool timestamps', ()
 });
 
 test('worker activation highlights only the exact newly observed worker after hydration', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const attached = (key, ts) => [{ key, agent: 'worker-code', status: 'busy', activity: [{ ts, type: 'tool-execution', tool: 'read', status: 'running' }] }];
   const first = attached('opaque-a', 10);
@@ -338,7 +338,7 @@ test('recent created telemetry interactions remain explicitly last observed, nev
 });
 
 test('recent session rows expose compact last-observed time and an unavailable label when missing', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   assert.equal(sessionLastObserved({ start: 1_700_000_000_000, end: 1_700_000_060_000 }), new Date(1_700_000_060_000).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }));
   assert.equal(sessionLastObserved({ start: 1_700_000_000_000 }), new Date(1_700_000_000_000).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }));
   assert.equal(sessionLastObserved({}), 'Unavailable');
@@ -348,14 +348,14 @@ test('recent session rows expose compact last-observed time and an unavailable l
 });
 
 test('session nodes are not exposed through the current memory selection UI', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   assert.match(source, /const memoryItems = mapNodes\.filter\(\(node\) => node\.kind === 'memory'\)/);
   assert.match(source, /onSelect\(node, event\)/);
   assert.doesNotMatch(source, /setSelected\(`session:/);
 });
 
 test('mobile source order prioritizes execution graph, subagents, recent sessions, and memory column', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const order = [
     source.indexOf('id="agent-execution-title">Execution graph'),
     source.indexOf('id="agent-subagents-title">Subagents'),
@@ -368,14 +368,14 @@ test('mobile source order prioritizes execution graph, subagents, recent session
 });
 
 test('selected sessions without parent metadata are not labeled as roots', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const modal = await readFile(new URL('./AgentMemoryDetailsModal.tsx', import.meta.url), 'utf8');
   assert.match(modal, /node\.run\.parentSessionID \? 'Child session' : 'Agent session'/);
   assert.doesNotMatch(modal, /node\.run\.parentSessionID \? 'Child session' : 'Root session'/);
 });
 
 test('Lucide mappings distinguish known worker roles and keep a generic fallback', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const graph = projectExecutionGraph([
     { key: 'code', agent: 'worker-code', status: 'running', activity: [] },
@@ -436,7 +436,7 @@ test('Manager grid item centers horizontally in the 960px graph scaffold', async
 });
 
 test('Lucide activity mappings distinguish safe telemetry and fall back for unknown types', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   for (const [activity, icon] of [
     ['tool', 'Wrench'], ['tool-execution', 'Wrench'], ['skill-execution', 'Sparkles'], ['workflow', 'GitBranch'], ['session', 'Clock3'],
     ['todo', 'ListChecks'], ['advisor-dispatch', 'Sparkles'],
@@ -450,7 +450,7 @@ test('Lucide activity mappings distinguish safe telemetry and fall back for unkn
 });
 
 test('execution graph preserves exact Manager relationships and renders one aggregate root', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const graph = projectExecutionGraph(
     [
       { key: 'worker-a', agent: 'worker-code', status: 'busy', activity: [] },
@@ -533,7 +533,7 @@ test('available zero-worker response preserves its observed Manager without inve
 });
 
 test('persistent visual manager and five role slots render truthfully in loading, idle/zero, and unavailable states', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   assert.match(source, /<section className="agent-execution agent-widget"/);
   assert.match(source, /<Sprout className="agent-manager-icon" aria-hidden="true" focusable="false" \/>/);
@@ -809,7 +809,7 @@ test('same-role sessions aggregate into one tile, expose skills as badges, and o
 });
 
 test('role tiles have no per-tool connectors at desktop or mobile widths', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const graph = projectExecutionGraph([
     { key: 'private-code', agent: 'worker-code', status: 'busy', activity: [
@@ -974,7 +974,7 @@ test('all five widgets organize safe content by role, time, memory scope/state, 
     assert.match(recallDocument.body.textContent, /grouped by reported role, not session/);
     assert.doesNotMatch(recallDocument.body.textContent, /PRIVATE_SESSION|PRIVATE_OUTPUT|PRIVATE_PROMPT|PRIVATE_ARGS|PRIVATE_TRIGGER|Unlisted private role/);
 
-    const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+    const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
     const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
     assert.match(source, /onClick=\{\(event\) => onSelect\(node, event\)\}/);
     assert.match(source, /onSelect=\{selectMemory\}/);
@@ -1200,7 +1200,7 @@ test('expiry projections use only explicit succeeded/used status and valid obser
 });
 
 test('recent session list uses an observed status and semantic time without exposing session IDs', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   assert.match(source, /run\.agent \? workerRoleLabel\(run\.agent\) : 'Observed session'/);
   assert.match(source, /Reported status · \{sessionStatus\(run\.status\)\}/);
   assert.match(source, /<time dateTime=\{sessionDateTime\(run\)\}>/);
@@ -1216,7 +1216,7 @@ test('recent list has responsive, readable styles', async () => {
 });
 
 test('execution role tiles show safe skill badges without rendering individual tool entries', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   assert.match(source, /event\.type === 'skill-execution' && event\.skill/);
   assert.match(source, /agent-role-skill-badge/);
   assert.doesNotMatch(source, /ExecutionWorkerStack|agent-graph-worker/);
@@ -1242,7 +1242,7 @@ test('execution role tiles show safe skill badges without rendering individual t
 });
 
 test('execution graph retains manager links without per-tool activity branches', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /roleSlotLinks|activityRefs|agent-role-slot-links/);
   assert.doesNotMatch(css, /\.agent-role-slot-links path\s*\{/);
@@ -1250,7 +1250,7 @@ test('execution graph retains manager links without per-tool activity branches',
 });
 
 test('five fixed role tiles and one Manager root share the graph while Subagents stay outside', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
   assert.match(source, /<div className="agent-execution-scaffold" ref=\{scaffoldRef\}>[\s\S]*?<ExecutionManager[\s\S]*?<div className="agent-execution-roles">/);
@@ -1283,7 +1283,7 @@ test('five fixed role tiles and one Manager root share the graph while Subagents
 });
 
 test('individual tool and recent-interaction details are absent from the Agent + Memory UI', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const component = source.slice(source.indexOf('export function AgentMemory'));
   assert.doesNotMatch(source, /Operational logs|Recent interactions|agent-interaction-list/);
@@ -1300,7 +1300,7 @@ test('individual tool and recent-interaction details are absent from the Agent +
 });
 
 test('same-role overlap shows one active count and longest live timer, then retains explicit terminal results', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const active = projectExecutionScaffold({
     available: true,
     workers: [
@@ -1460,7 +1460,7 @@ test('live flow projects only role-level metadata and preserves empty states', (
 });
 
 test('current worker state distinguishes loading, successful zero, and unavailable responses', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   assert.match(source, /projectExecutionScaffold\(activeAgents\.data, activeAgents\.error, newWorkerKeys, now\)/);
   assert.match(source, /graphState === 'loading' && <p className="agent-widget-state" role="status">Loading current subagent state…<\/p>/);
   assert.match(source, /graphState === 'empty' && <p className="agent-widget-state" role="status">No active subagents reported/);
@@ -1701,7 +1701,7 @@ test('successful outcomes and used tools expire across the open page at 60 secon
 });
 
 test('memory context shows only observed graph relationships and preserves safe modal selection', async () => {
-  const source = await readFile(new URL('./AgentMemory.jsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   assert.match(source, /projectObservedMemoryRelations\(graphNodes, map\.memoryEdges\)/);
   assert.match(source, /Observed relationships/);
   assert.match(source, /injectionDetails/);

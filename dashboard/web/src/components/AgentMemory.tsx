@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
