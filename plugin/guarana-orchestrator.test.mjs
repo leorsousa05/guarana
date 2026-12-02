@@ -2867,6 +2867,10 @@ See [ADR-001](../../decisions/ADR-001-api-shape.md).
     await shell('git status');
     await shell('rg needle plugin');
     await shell('git diff');
+    // cd is allowed as a segment, but it does not make redirection or destructive segments pass.
+    await shell('cd sub && ls');
+    await shell('cd');
+    await assert.rejects(shell('cd sub && rm x'), refused('cd sub && rm x'));
 
     // Redirection, destructive, install, and chained non-allowlisted commands are refused.
     await assert.rejects(shell('echo x > a.txt'), refused('echo x > a.txt'));

@@ -30,7 +30,7 @@ const WORKER_AGENT_NAMES = new Set(['worker-code', 'worker-verify', 'worker-debu
 const PRIMARY_REFUSED_EDIT_TOOLS = new Set(['write', 'edit', 'apply_patch']);
 // Shell commands a primary session may run. Every &&, ;, |, & or newline segment must start with one of these.
 const PRIMARY_SHELL_ALLOWLIST = [
-  'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'pwd',
+  'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'pwd', 'cd',
   'git status', 'git log', 'git diff', 'git show', 'git branch --show-current',
   'node --test', 'node bin/guarana.js specs validate', 'npm test', 'npm run check-cli',
 ];
