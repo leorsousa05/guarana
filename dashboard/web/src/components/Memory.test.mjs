@@ -21,7 +21,7 @@ test('approval styles use defined tokens and sentence-case labels', () => {
 async function loadMemory(t) {
   const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
   t.after(() => vite.close());
-  const memory = await vite.ssrLoadModule('/src/components/Memory.jsx');
+  const memory = await vite.ssrLoadModule('/src/components/Memory.tsx');
   const graph = await vite.ssrLoadModule('/src/components/MemoryGraph.jsx');
   const injections = await vite.ssrLoadModule('/src/components/MemoryInjections.tsx');
   const preferences = await vite.ssrLoadModule('/src/components/MemoryPreferences.tsx');
@@ -221,7 +221,7 @@ test('Draft review requires an allowed conversion, confirms discard, and posts t
 });
 
 test('Draft loads and review requests stay on the current project fetch boundary', async () => {
-  const source = fs.readFileSync(path.join(webRoot, 'src/components/Memory.jsx'), 'utf8');
+  const source = fs.readFileSync(path.join(webRoot, 'src/components/Memory.tsx'), 'utf8');
   const app = fs.readFileSync(path.join(webRoot, 'src/App.jsx'), 'utf8');
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
   const memoryCss = css.slice(css.indexOf('/* ---------- memory view ----------'), css.indexOf('/* ---------- rendered markdown ----------'));

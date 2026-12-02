@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { memorySearchUrl } from './Memory.jsx';
+import { memorySearchUrl } from './Memory.tsx';
 import { loadMemoryPreferences } from './MemoryPreferences.tsx';
 import { filterSkills } from './Skills.tsx';
 import { useProjectFetch } from '../lib/projectApi.ts';

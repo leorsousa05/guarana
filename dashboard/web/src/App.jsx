@@ -8,7 +8,7 @@ import { ErrorBanner } from './components/common.tsx';
 import { Activity, activitySessionIDs } from './components/Activity.jsx';
 import { Runs } from './components/Runs.tsx';
 import { Specs } from './components/Specs.tsx';
-import { Memory } from './components/Memory.jsx';
+import { Memory } from './components/Memory.tsx';
 import { Workflow } from './components/Workflow.tsx';
 import { Overview } from './components/Overview.tsx';
 import { OperationPulse } from './components/OperationPulse.tsx';

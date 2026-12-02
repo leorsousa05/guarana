@@ -1,11 +1,26 @@
-import { useEffect, useState } from 'react';
-import { fmtTs } from '../lib/format.ts';
-import { usePoll } from '../hooks/usePoll.ts';
+import { useEffect, useState, type FormEvent } from 'react';
+import { fmtTs, type Timestamp } from '../lib/format.ts';
+import { usePoll, type PollState } from '../hooks/usePoll.ts';
 import { useProjectFetch } from '../lib/projectApi.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.jsx';
 import { MemoryInjections } from './MemoryInjections.tsx';
 import { MemoryPreferences } from './MemoryPreferences.tsx';
+
+type ProjectFetch = (input: string, init?: RequestInit) => Promise<Response>;
+type DraftAction = 'confirm' | 'discard';
+
+interface MemoryDraft { id: string; intent?: string; type?: string; ts?: Timestamp; tags?: unknown[] }
+interface MemorySearchResult { id: string; type: string; score?: number; ts?: Timestamp; intent?: string; summary?: string }
+interface MemorySearchPayload { error?: string; results?: MemorySearchResult[] }
+interface MemorySummaryData { nodes?: { total?: number; confirmed?: number; draft?: number; byScope?: { project?: number } }; supernodes?: number; edges?: number }
+interface RecallEvent { ts: number | string; event: string; selected: number; injected: number; discarded: number; relevance?: number | number[] | null; estimatedTokens?: number; dedup: number | string; latencyMs?: number; providerHealth: string; strategy: string; index?: { indexed?: number; pending?: number; bytes?: number }; embeddingLatencyMs?: number; retrievalLatencyMs?: number; cacheHits?: number; cacheRate?: number; candidateSources?: { lexical?: number; semantic?: number; relation?: number }; rerankScores?: number | number[] | null; fallbackReason: string; estimatedEmbeddedTokens?: number; discardReasons?: Record<string, number> }
+interface RecallPayload { recalls?: RecallEvent[] }
+interface GraphPayload { nodes: unknown[]; edges: unknown[] }
+type LearningProposal =
+  | { action: 'save_memory'; reason: string; memory: { type: string; intent: string; summary: string } }
+  | { action: 'create_skill' | 'update_skill'; reason: string; skill: { name: string; description?: string; content?: string } };
+interface LearningProposalEntry { id: string; proposal: LearningProposal }
 
 const TYPE_LABEL = { decision: 'decision', bug: 'bug', solution: 'solution', refactor: 'refactor', preference: 'preference', supernode: 'supernode', atom: 'atom' };
 const RECALL_TRIGGERS = new Set(['taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition', 'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction']);
@@ -28,9 +43,9 @@ const PROJECT_TABS = [
 export const MEMORY_DRAFT_DISCARD_WARNING = 'Discard this draft and its edges? They will be deleted permanently and cannot be restored.';
 export const MEMORY_PROJECT_TYPES = ['decision', 'bug', 'solution', 'refactor'];
 
-export async function reviewMemoryDraft(id, action, projectFetch, targetType, confirmDiscard = (message) => globalThis.confirm(message)) {
+export async function reviewMemoryDraft(id: string, action: DraftAction, projectFetch: ProjectFetch, targetType: string | undefined, confirmDiscard: (message: string) => boolean = (message) => globalThis.confirm(message)): Promise<boolean> {
   if (!id || !['confirm', 'discard'].includes(action)) throw new Error('Invalid memory draft review action');
-  if (action === 'confirm' && !MEMORY_PROJECT_TYPES.includes(targetType))
+  if (action === 'confirm' && !MEMORY_PROJECT_TYPES.includes(targetType as string))
     throw new Error('An explicit project memory type is required before confirming this draft');
   if (action === 'discard' && !confirmDiscard(MEMORY_DRAFT_DISCARD_WARNING)) return false;
 
@@ -44,8 +59,8 @@ export async function reviewMemoryDraft(id, action, projectFetch, targetType, co
   return true;
 }
 
-export function MemoryDraftList({ drafts, onReview, reviewingId }) {
-  const [targetTypes, setTargetTypes] = useState({});
+export function MemoryDraftList({ drafts, onReview, reviewingId }: { drafts: MemoryDraft[] | null | undefined; onReview: (id: string, action: DraftAction, targetType?: string) => void; reviewingId: string | null }) {
+  const [targetTypes, setTargetTypes] = useState<Record<string, string>>({});
   if (!drafts?.length) return null;
   return (
     <ol className="memory-draft-list" aria-label="Project memory drafts">
@@ -94,7 +109,7 @@ export function MemoryDraftList({ drafts, onReview, reviewingId }) {
   );
 }
 
-export function memorySummaryRows(data) {
+export function memorySummaryRows(data: MemorySummaryData | null | undefined): Array<[string, number]> {
   const d = data;
   if (!d) return [];
   return [
@@ -106,14 +121,14 @@ export function memorySummaryRows(data) {
   ];
 }
 
-export function memorySearchUrl(query, type) {
+export function memorySearchUrl(query: string, type?: string): string {
   const params = new URLSearchParams();
   if (query.trim()) params.set('q', query.trim());
   if (type) params.set('type', type);
   return `/api/memory/search?${params.toString()}`;
 }
 
-export function MemorySearchForm({ query, onQueryChange, type, onTypeChange, onSubmit, searching }) {
+export function MemorySearchForm({ query, onQueryChange, type, onTypeChange, onSubmit, searching }: { query: string; onQueryChange: (value: string) => void; type: string; onTypeChange: (value: string) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; searching: boolean }) {
   return (
     <form className="mem-search" onSubmit={onSubmit}>
       <input
@@ -136,7 +151,7 @@ export function MemorySearchForm({ query, onQueryChange, type, onTypeChange, onS
   );
 }
 
-export function MemorySearchResults({ results }) {
+export function MemorySearchResults({ results }: { results: MemorySearchResult[] | null | undefined }) {
   if (!results?.length) return null;
   return (
     <div className="mem-results" role="region" aria-label="Memory search results" tabIndex={0}>
@@ -163,7 +178,7 @@ export function MemorySearchResults({ results }) {
   );
 }
 
-export function MemorySummary({ data }) {
+export function MemorySummary({ data }: { data: MemorySummaryData | null | undefined }) {
   const rows = memorySummaryRows(data);
   if (!rows.length) return null;
   return (
@@ -180,10 +195,10 @@ export function MemorySummary({ data }) {
   );
 }
 
-export function RecallObservability({ data }) {
+export function RecallObservability({ data }: { data: RecallPayload | null | undefined }) {
   const events = Array.isArray(data?.recalls) ? data.recalls : [];
   if (!events.length) return <p>No recall events recorded.</p>;
-  const relevanceText = (relevance) => Array.isArray(relevance)
+  const relevanceText = (relevance: number | number[] | null | undefined) => Array.isArray(relevance)
     ? relevance.length ? relevance.map((score) => typeof score === 'number' && Number.isFinite(score) ? score.toFixed(3) : '—').join(', ') : '—'
     : relevance ?? '—';
   return <section aria-label="Recall observability">
@@ -206,23 +221,23 @@ export function RecallObservability({ data }) {
   </section>;
 }
 
-function ProjectKnowledge({ tab, setTab }) {
+function ProjectKnowledge({ tab, setTab }: { tab: string; setTab: (tab: string) => void }) {
   const projectFetch = useProjectFetch();
-  const summary = usePoll('/api/memory/summary?scope=project', 5000);
-  const recallData = usePoll('/api/memory/recalls', 5000);
-  const graph = usePoll('/api/memory/graph?scope=project', 5000);
-  const [sel, setSel] = useState(null);
+  const summary = usePoll('/api/memory/summary?scope=project', 5000) as PollState<MemorySummaryData>;
+  const recallData = usePoll('/api/memory/recalls', 5000) as PollState<RecallPayload>;
+  const graph = usePoll('/api/memory/graph?scope=project', 5000) as PollState<GraphPayload>;
+  const [sel, setSel] = useState<unknown>(null);
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<MemorySearchPayload | null>(null);
   const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [err, setErr] = useState(null);
-  const [drafts, setDrafts] = useState(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<MemoryDraft[] | null>(null);
   const [draftLoading, setDraftLoading] = useState(false);
-  const [draftError, setDraftError] = useState(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const [draftNotice, setDraftNotice] = useState('');
-  const [reviewingDraftId, setReviewingDraftId] = useState(null);
+  const [reviewingDraftId, setReviewingDraftId] = useState<string | null>(null);
   const [draftReload, setDraftReload] = useState(0);
 
   useEffect(() => {
@@ -245,7 +260,7 @@ function ProjectKnowledge({ tab, setTab }) {
     return () => { current = false; };
   }, [tab, projectFetch, draftReload]);
 
-  const reviewDraft = async (id, action, targetType) => {
+  const reviewDraft = async (id: string, action: DraftAction, targetType?: string) => {
     setReviewingDraftId(id);
     setDraftError(null);
     setDraftNotice('');
@@ -262,7 +277,7 @@ function ProjectKnowledge({ tab, setTab }) {
     }
   };
 
-  const runSearch = async (e) => {
+  const runSearch = async (e?: FormEvent<HTMLFormElement>) => {
     e?.preventDefault();
     setSearching(true);
     setErr(null);
@@ -342,7 +357,7 @@ function ProjectKnowledge({ tab, setTab }) {
             <p>Explore confirmed relationships in this project only. User preferences are shown separately.</p>
           </header>
           {!graph.data && !graph.error && <p className="loading" role="status">loading project memory graph…</p>}
-          {hasGraph ? <MemoryGraph nodes={graph.data.nodes} edges={graph.data.edges} selected={sel} onSelect={setSel} onChange={graph.refetch} projectOnly />
+          {hasGraph ? <MemoryGraph nodes={graph.data?.nodes} edges={graph.data?.edges} selected={sel} onSelect={setSel as () => void} onChange={graph.refetch} projectOnly />
             : graph.data && graph.data.nodes?.length === 0 ? <EmptyState copy="No confirmed project memories in the graph yet. Save a project decision to get started." /> : null}
         </>}
 
@@ -372,10 +387,10 @@ function ProjectKnowledge({ tab, setTab }) {
 
 export function LearningApprovals() {
   const projectFetch = useProjectFetch();
-  const [proposals, setProposals] = useState([]);
+  const [proposals, setProposals] = useState<LearningProposalEntry[]>([]);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let current = true;
@@ -386,7 +401,7 @@ export function LearningApprovals() {
     }).catch((err) => { if (current) setError(String(err)); });
     return () => { current = false; };
   }, [projectFetch, reload]);
-  const review = async (id, action) => {
+  const review = async (id: string, action: 'approve' | 'reject') => {
     setBusy(id); setError(''); setNotice('');
     try {
       const response = await projectFetch('/api/memory/learning-review', {
