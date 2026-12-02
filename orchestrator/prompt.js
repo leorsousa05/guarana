@@ -143,17 +143,17 @@ export function buildSystemBlock(workflow, preferences) {
   const verifyEnabled = verificationEnabled(preferences, workflow.verificationOverride);
   const delegationRule = workflow.state === 'coding'
     ? verifyEnabled
-      ? '- Call `worker-code` in native Task with exact condition, budget, and state pointers; inspect its diff/stop reason; one-condition work stays sequential; then call `code_complete`.'
-      : '- Call `worker-code` in native Task with exact condition, budget, and state pointers; inspect diff/stop reason; one-condition default sequential; checks if useful, then call `verify_skip`; no `worker-verify`.'
+      ? '- Call `worker-code` in native Task with exact condition, budget, and state pointers; inspect its structured result and diff; one-condition work stays sequential; then call `code_complete`.'
+      : '- Call `worker-code` in native Task with exact condition, budget, and state pointers; inspect the structured result and diff; one-condition default sequential; checks if useful, then call `verify_skip`; no `worker-verify`.'
     : workflow.state === 'verifying'
       ? verifyEnabled
-        ? '- In a fresh native Task, call `worker-verify` with the condition, evidence, and state pointers; inspect criterion verdict/proofs, then call `verify_pass` or `verify_fail`.'
+        ? '- In a fresh native Task, call `worker-verify` with the condition, evidence, and state pointers; review the JSON verdict and criterion evidence, then call `workflow_tick` with matching `verify_pass` or `verify_fail` and the JSON as `verification`.'
         : '- Do not dispatch `worker-verify`; run proportionate direct checks if useful, then call `verify_skip`, never `verify_pass`.'
       : workflow.state === 'debugging'
         ? '- After a confirmed failure, call `worker-debug` in native Task with the failure and state pointers; inspect its root cause/mitigation, then choose a fix or re-verify.'
       : '';
   const parallelDagRules = workflow.state === 'coding' ? [
-    '- DAG for ≥2 independent subtasks: load/follow `guarana:build`; dispatch latest ready IDs only, max 2 active; read-only→`worker-research`, code→preflight distinct worktree, then `worker-code`. Primary integrates serially; reconcile uncertain work. Lock: inspect first; never delete/steal active/unproven; recover only after primary review + exact inspected token + confirmed same-host dead owner; else fail closed/report blocker. `code_complete` only after DAG completed/integrated.',
+    '- DAG for ≥2 independent subtasks: read `guarana:build` and its `references/parallel-work.md`; dispatch latest ready IDs only, max 2 active; read-only→`worker-research`, code→preflight distinct worktree, then `worker-code`. Primary integrates serially; reconcile uncertain work. Lock: inspect first; never delete/steal active/unproven; recover only after primary review + exact inspected token + confirmed same-host dead owner; else fail closed/report blocker. `code_complete` only after DAG completed/integrated.',
   ] : [];
   return [
     '## Guarana workflow',
@@ -165,7 +165,7 @@ export function buildSystemBlock(workflow, preferences) {
     'Rules:',
     delegated
       ? workflow.state === 'coding'
-        ? '- Inspect results; if Task unavailable/denied, report blocker and stop; no worker work here.'
+        ? '- If Task unavailable/denied, report blocker and stop.'
         : '- Inspect each Task result before advancing; if Task is unavailable/denied, report the blocker and stop without doing worker work here.'
       : '- Follow the injected active skill.',
     '- Primary owns requirements, acceptance, transitions, and verification; workers use isolated native Task contexts and never call `workflow_tick`.',
@@ -368,7 +368,7 @@ export function fitMemoryPayload(memoryContext, byteBudget) {
   };
 }
 
-function renderMemoryContext(memoryContext) {
+export function renderMemoryContext(memoryContext) {
   const serialized = serializeMemoryPayload(memoryContext);
   if (!serialized) return '';
   return [

@@ -474,7 +474,27 @@ function collectOpenCodeOutput(stdout) {
     .filter((value) => typeof value === 'string')
     .join('');
   if (!text) throw new TypeError('OpenCode returned no reviewer text');
-  return parseReviewResponse(text);
+  let tokens;
+  let cost;
+  const ids = new Set();
+  for (const event of events) {
+    if (event.type !== 'step_finish' || !event.part) continue;
+    const part = event.part;
+    if (part.id && ids.has(part.id)) continue;
+    if (part.id) ids.add(part.id);
+    const sum = (values) => values.reduce((total, value) =>
+      Number.isFinite(value) && value >= 0 ? (total ?? 0) + value : total, undefined);
+    const usage = part.tokens;
+    const total = usage?.total ?? sum([usage?.input, usage?.output, usage?.reasoning,
+      typeof usage?.cache === 'number' ? usage.cache : usage?.cache?.read, usage?.cache?.write]);
+    tokens = sum([tokens, total]);
+    cost = sum([cost, part.cost]);
+  }
+  return {
+    proposal: parseReviewResponse(text),
+    ...(tokens === undefined ? {} : { tokens }),
+    ...(cost === undefined ? {} : { cost }),
+  };
 }
 
 export async function runOpenCodeReview({
@@ -593,7 +613,7 @@ export async function runOpenCodeReview({
     if (execution.overflow) return failed('opencode_output_limit_exceeded');
     if (execution.code !== 0) return failed(`opencode_exit_${execution.code ?? execution.signal ?? 'unknown'}`);
     try {
-      return { ok: true, proposal: collectOpenCodeOutput(execution.stdout), ...runtimeMetadata };
+      return { ok: true, ...collectOpenCodeOutput(execution.stdout), ...runtimeMetadata };
     } catch (error) {
       return failed(error.message);
     }

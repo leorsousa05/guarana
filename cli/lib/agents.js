@@ -15,6 +15,7 @@ function permissionRules(worker) {
   const common = [
     ['subagent', '*', 'deny'],
     ['workflow_tick', '*', 'deny'],
+    ['guarana_specs_record', '*', worker.name === 'worker-specs' ? 'allow' : 'deny'],
     ['read', '*', 'allow'],
     ['grep', '*', 'allow'],
     ['glob', '*', 'allow'],

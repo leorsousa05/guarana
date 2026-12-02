@@ -34,6 +34,19 @@ For each acceptance criterion in the spec:
 **Overall verdict = AND of all criteria.** Never issue a verdict without cited evidence.
 
 ## Return contract
-- per-criterion PASS/FAIL + proof path
-- overall verdict
-- on FAIL: which criterion, why, and the reroute (worker-code for a fix; guarana:debug if the failure shows misbehavior)
+
+Return one JSON object with `verdict` and `criteria`. Provide an entry for every
+assigned criterion with its exact condition, PASS or FAIL, and an evidence path,
+command outcome, or the exact blocker. The overall verdict is FAIL if any
+criterion fails or lacks proof.
+
+```json
+{"verdict":"PASS","criteria":[{"condition":"The parser rejects empty input","verdict":"PASS","evidence":"node --test test/parser.test.js passed the empty input case"}]}
+```
+
+When a criterion fails, return its evidence with FAIL and set the overall verdict
+to FAIL.
+
+```json
+{"verdict":"FAIL","criteria":[{"condition":"The parser rejects empty input","verdict":"FAIL","evidence":"The empty input test received an empty array"}]}
+```

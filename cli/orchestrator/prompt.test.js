@@ -80,10 +80,6 @@ function toState(state) {
   return workflow;
 }
 
-function buildSkillInjection() {
-  return buildInjection(apply(apply(createWorkflow(), 'new_task'), 'plan_complete'));
-}
-
 test('explicit default-on preferences preserve the existing injected guidance byte-for-byte', () => {
   for (const state of ['planning', 'coding', 'verifying']) {
     const workflow = state === 'planning' ? apply(createWorkflow(), 'new_task') : toState(state);
@@ -148,12 +144,16 @@ test('completed-state prompt preserves actionable post-task learning review trig
   assert.doesNotMatch(prompt, /^\s*Review\s*$/m);
 });
 
+const parallelReference = fs.readFileSync(
+  new URL('../skills/guarana/references/parallel-work.md', import.meta.url), 'utf8',
+);
+
 test('coding prompt keeps ordinary work sequential and selects DAG workers by task mode', () => {
   const prompt = buildSystemBlock(toState('coding'));
 
   assert.match(prompt, /Call `worker-code` in native Task with exact condition, budget, and state pointers/);
   assert.match(prompt, /one-condition work stays sequential/);
-  assert.match(prompt, /DAG for ≥2 independent subtasks: load\/follow `guarana:build`/);
+  assert.match(prompt, /DAG for ≥2 independent subtasks: read `guarana:build` and its `references\/parallel-work.md`/);
   assert.match(prompt, /dispatch latest ready IDs only, max 2 active/);
   assert.match(prompt, /read-only→`worker-research`, code→preflight distinct worktree, then `worker-code`/);
   assert.match(prompt, /Primary integrates serially; reconcile uncertain work/);
@@ -163,7 +163,7 @@ test('coding prompt keeps ordinary work sequential and selects DAG workers by ta
 });
 
 test('coding prompt fans out only ready work under cap two, preflights code trees, and serializes integration', () => {
-  const prompt = buildSkillInjection();
+  const prompt = parallelReference;
 
   assert.match(prompt, /Dispatch only IDs in the latest returned `ready` list/);
   assert.match(prompt, /ready batch is deterministic and capped at \*\*2 active tasks total\*\*/);
@@ -185,7 +185,7 @@ test('coding prompt fans out only ready work under cap two, preflights code tree
 });
 
 test('coding prompt defines failure, retry, restart, cancellation, and completion-barrier semantics', () => {
-  const prompt = buildSkillInjection();
+  const prompt = parallelReference;
 
   assert.match(prompt, /A confirmed task failure blocks all descendants, but independent ready tasks\s+may continue/);
   assert.match(prompt, /Retry only a failed task after\s+explicit primary review with `parallel_task_retry`/);
@@ -208,7 +208,7 @@ test('coding prompt defines failure, retry, restart, cancellation, and completio
 
 test('parallel lock errors escalate coordinator markers and inspect other locks before reviewed recovery', () => {
   const coding = buildSystemBlock(toState('coding'));
-  const building = buildSkillInjection();
+  const building = parallelReference;
 
   assert.match(coding, /Lock: inspect first/);
   assert.match(coding, /never delete\/steal active\/unproven/);
@@ -230,18 +230,14 @@ test('canonical plan, build, and code prompts preserve research scope and child 
   const building = buildInjection(buildingWorkflow);
   const code = resolveSkillBody('code');
 
-  assert.match(planning, /worker-code \| worker-research \| worker-verify/);
-  assert.match(planning, /Assign `mode: read-only` only to bounded research[\s\S]*`worker-research`/);
+  assert.match(planning, /`goal`[\s\S]*`condition`[\s\S]*`budgetTokens`[\s\S]*`pointers`/);
+  assert.match(planning, /references\/parallel-work\.md/);
   assert.match(planning, /worker-research` may inspect[\s\S]*using `read`, `grep`, and `glob`[\s\S]*must never edit, run\s+bash\/shell commands, launch nested tasks, or call `workflow_tick`/);
   assert.match(planning, /Before dispatching `worker-specs` or another worker with repo-relative permission\s+allowlists, make the active OpenCode Location the target repository or assigned\s+worktree root and pass root-relative paths\. If it differs, move the session first;\s+never broaden a reusable allowlist to compensate\./);
   assert.match(building, /one verifiable condition[\s\S]*call native \*\*Task\*\* with `worker-code`,\s+one exact/);
   assert.match(building, /single bounded read-only research condition, use one `worker-research` Task instead/);
-  assert.match(building, /ready` list[\s\S]*capped at \*\*2 active tasks total\*\*/);
-  assert.match(building, /Before every code task starts, prepare a distinct separate Git worktree and call\s+`parallel_task_preflight`/);
-  assert.match(building, /Review and integrate one code\s+diff at a time/);
-  assert.match(building, /non-zero apply\/merge or any unmerged path is a hard stop/);
-  assert.match(building, /Always cross `code_complete` after the manifest is `completed`/);
-  assert.match(building, /do not use coding-state `verify_skip` to bypass this/);
+  assert.match(building, /references\/parallel-work\.md/);
+  assert.doesNotMatch(building, /parallel_task_preflight/);
 
   assert.match(code, /Assigned code-worktree preflight \(before any edits\)/);
   assert.match(code, /rev-parse --path-format=absolute --show-toplevel/);
@@ -281,6 +277,9 @@ test('goal and activeTask are isolated as untrusted JSON data, not workflow rule
 
 test('disabled verification suppresses automatic worker dispatch and authorizes only a distinct skip', () => {
   const preferences = { specs: { enabled: true }, verify: { enabled: false } };
+  const building = buildInjection(apply(apply(createWorkflow(), 'new_task'), 'plan_complete'), { preferences });
+  assert.match(building, /Follow the orchestrator's resolved verification policy/);
+  assert.doesNotMatch(building, /session, always/);
   const coding = buildInjection(toState('coding'), { preferences });
   assert.match(coding, /checks if useful, then call `verify_skip`/);
   assert.match(coding, /no `worker-verify`/);

@@ -114,43 +114,22 @@ describe('GuaranaMemory', () => {
   it('injects automatic memory rules separating project knowledge and categorized global preferences', async () => {
     const output = { system: [] };
     await api['experimental.chat.system.transform']({}, output);
-    assert.match(output.system.join('\n'), /automatically save only when user intent is unmistakably durable/i);
-    assert.match(output.system.join('\n'), /unmistakably durable/i);
-    assert.match(output.system.join('\n'), /ambiguous, do not save.*ask one clarifying question/i);
-    assert.match(output.system.join('\n'), /asks to put guidance in a skill or document.*without also creating a duplicate memory/i);
-    assert.match(output.system.join('\n'), /Before every save, call `memory_search`/i);
-    assert.match(output.system.join('\n'), /rel: "supersedes"/i);
-    assert.match(output.system.join('\n'), /Report the saved memory type and scope only after the save tool returns success/i);
-    assert.match(output.system.join('\n'), /Do not capture raw prompts, conversation transcripts, tool inputs, or tool outputs/i);
-    assert.match(output.system.join('\n'), /scope: "global"/);
-    assert.match(output.system.join('\n'), /scope: "project"/);
-    assert.match(output.system.join('\n'), /category `agent_behavior`, `workflow`, or `communication`/);
-    assert.match(output.system.join('\n'), /unless the effective workflow setting `memory\.autoInject` is false; explicit on-demand search remains available/i);
-    assert.match(output.system.join('\n'), /ordinary task requests/);
-    assert.match(output.system.join('\n'), /Guarana automatic skills/);
-    assert.match(output.system.join('\n'), /skill_list/);
-    assert.match(output.system.join('\n'), /compact generated skill catalog.*metadata only/i);
-    assert.ok(output.system.some((text) => text.includes('Choose applicable built-in skills automatically from that index')));
-    assert.match(output.system.join('\n'), /Call `skill_read` only when a generated skill is relevant/i);
-    assert.match(output.system.join('\n'), /`guarana_learning_review`/i);
-    assert.match(output.system.join('\n'), /separate OpenCode run/i);
-    assert.match(output.system.join('\n'), /receives no raw conversation transcript/i);
-    assert.match(output.system.join('\n'), /user-level configured provider\/model; project configuration cannot choose the authenticated provider destination/i);
-    assert.match(output.system.join('\n'), /up to 100 skill metadata entries, up to 3 relevant project skill bodies, and up to 8 matching project memories/i);
-    assert.match(output.system.join('\n'), /reviewer may propose.*approval_required.*never written automatically/i);
-    assert.match(output.system.join('\n'), /reply exactly `approve <approvalId>` or `reject <approvalId>`/);
-    assert.match(output.system.join('\n'), /write tools reject pending, altered, rejected, or replayed proposals/i);
-    assert.match(output.system.join('\n'), /cannot guarantee.*skill body is free of prompt injection/i);
-    assert.match(api.tool.guarana_learning_review.description, /up to 100 skill metadata entries.*up to 3 relevant project skill bodies.*up to 8 matching project memories/i);
+    const prompt = output.system.join('\n');
+    assert.match(prompt, /clearly durable/);
+    assert.match(prompt, /scope: "global"/);
+    assert.match(prompt, /scope: "project"/);
+    assert.match(prompt, /category `agent_behavior`, `workflow`, or `communication`/);
+    assert.match(prompt, /memory\.autoInject/);
+    assert.match(prompt, /ordinary task requests/);
+    assert.match(prompt, /Guarana automatic skills/);
+    assert.match(prompt, /skill_list.*query/);
+    assert.match(prompt, /compact generated skill catalog.*metadata only/i);
+    assert.match(prompt, /Choose applicable built-in skills automatically from the bundled index/);
+    assert.match(prompt, /Call `skill_read` only when a generated skill is relevant/i);
+    assert.match(prompt, /guarana:memory-maintenance.*guarana_learning_review/);
+    assert.match(prompt, /guarana:skill-authoring/);
+    assert.match(api.tool.guarana_learning_review.description, /ranked, bounded/);
     assert.match(api.tool.guarana_learning_review.description, /cannot guarantee prompt-injection-free skill or memory content/i);
-    assert.match(output.system.join('\n'), /after successful, substantive task work and before the final response/i);
-    assert.match(output.system.join('\n'), /Choose relevant generated skills automatically from the task/i);
-    assert.match(output.system.join('\n'), /Use `skill_list` before explicit skill creation or maintenance/i);
-    assert.match(output.system.join('\n'), /Never overwrite a manual skill/i);
-    assert.match(output.system.join('\n'), /Avoid one-off deliverables, task-specific details, generic advice, and duplicate micro-skills/i);
-    assert.match(output.system.join('\n'), /Durable preferences and decisions belong in memory, not skills/i);
-    assert.match(output.system.join('\n'), /Choose `project` for repository-specific guidance and `global` for portable guidance/i);
-    assert.match(output.system.join('\n'), /Never copy secrets, credentials, private data, or raw conversation transcripts/i);
   });
 
   it('encodes generated skill metadata as single-line untrusted data', async () => {
@@ -453,12 +432,22 @@ describe('GuaranaMemory', () => {
       });
 
       const catalogOutput = { system: [] };
-      await api['experimental.chat.system.transform']({}, catalogOutput);
+      await api['chat.message'](
+        { sessionID: 'release-catalog' },
+        { parts: [{ type: 'text', text: 'Review the release checklist.' }] },
+      );
+      await api['experimental.chat.system.transform']({ sessionID: 'release-catalog' }, catalogOutput);
       const catalogPrompt = catalogOutput.system.join(String.fromCharCode(10));
       const catalog = catalogPrompt.slice(catalogPrompt.lastIndexOf('## Guarana generated skill catalog (metadata only)'));
-      assert.ok(Buffer.byteLength(catalog, 'utf8') <= 24 * 1024);
+      assert.ok(Buffer.byteLength(catalog, 'utf8') <= 3 * 1024);
+      assert.doesNotMatch(catalog, /global-padding/);
       assert.match(catalog, /Catalog truncated.*skill_list/i);
       assert.match(catalog, /project-release-checklist/);
+      const searched = JSON.parse(await api.tool.skill_list.execute({ scope: 'global', query: 'release checklist' }));
+      assert.deepEqual(searched.global.map(({ name }) => name), ['global-a-release-checklist']);
+      const fullCatalog = JSON.parse(await api.tool.skill_list.execute({ scope: 'global' }));
+      assert.equal(fullCatalog.global.length, 101);
+
 
       let received;
       const reviewApi = await GuaranaMemory({
@@ -473,6 +462,7 @@ describe('GuaranaMemory', () => {
         changedPaths: ['scripts/release.js'],
       }, { sessionID: 'skill-context-review-session' });
 
+      assert.equal(received.skills.length, 2);
       assert.ok(received.skills.some((skill) => skill.name === 'global-a-release-checklist'));
       assert.ok(received.skills.some((skill) => skill.name === 'project-release-checklist'));
       assert.ok(received.relevantSkillBodies.some((skill) => skill.scope === 'project' && skill.content.includes('PROJECT_RELEASE_SKILL_BODY')));
@@ -585,6 +575,13 @@ describe('GuaranaMemory', () => {
         status: 'no_change', providerID: 'test-provider', modelID: 'test-model', tokens: 5, cost: 0,
       });
       assert.equal(JSON.parse(await reviewApi.tool.guarana_learning_review.execute(args, { sessionID: 'duplicate-session' })).reason, 'already_reviewed');
+      assert.equal(calls, 1);
+
+      const state = JSON.parse(fs.readFileSync(path.join(tmpDir, '.specs/state/workflow.json'), 'utf8'));
+      state.history.find((event) => event.event === 'run_start').ts += 1;
+      fs.writeFileSync(path.join(tmpDir, '.specs/state/workflow.json'), JSON.stringify(state));
+      const repeated = JSON.parse(await reviewApi.tool.guarana_learning_review.execute(args, context));
+      assert.equal(repeated.reason, 'identical_review_context');
       assert.equal(calls, 1);
     });
   });

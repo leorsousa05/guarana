@@ -47,10 +47,9 @@ States: `idle → planning → building → coding → verifying → debugging �
 | `abort` | any | idle | stop |
 | `force` | any | skill-mapped | explicit `guarana:<skill>` |
 
-Failure auto-routes: a `verify_fail` (via `workflow_tick(verify_fail)` or an
-errored tool result while in `verifying`) moves to `debugging`; a fix goes back to
-`coding`, then `verifying`, and a pass reaches `completed`. Illegal transitions are
-rejected — the machine cannot wedge.
+The primary records the verification verdict with `workflow_tick`.
+`verify_fail` moves to `debugging`. A fix goes back to `coding` and then
+`verifying`. `verify_pass` reaches `completed`.
 
 ### Closing planning
 
@@ -75,7 +74,7 @@ transition.
 4. The primary advances deterministically with `workflow_tick(action)` (e.g.
    `code_complete`, `verify_pass`, `verify_fail`); child workers never advance the
    parent's workflow.
-5. `tool.execute.after` provides the automatic verify-fail nudge. ADRs are limited
+5. `tool.execute.after` captures tool errors as recall evidence. ADRs are limited
    to durable architecture/contract/data/security/privacy/integration decisions
    with material alternatives; known issues require confirmed reproducible product
    failures and durable mitigations, not tool/verifier scope or transient

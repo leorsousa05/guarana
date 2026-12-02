@@ -44,14 +44,13 @@ Never call it after `verify_skip`, failure, abort, or from session-idle handling
 omit the call if substantive classification or safe changed paths are missing.
 Manual user-requested reviews omit `mode`. The tool starts an isolated OpenCode run
 with no tools or raw conversation
-transcript. Its payload includes up to 100 skill metadata entries, up to 3 relevant
-project skill bodies, and up to 8 matching project memories, sent to the user-level
-configured provider. The model is resolved only from user-level configuration or the
+transcript. Its payload includes a ranked shortlist of skill metadata, complete
+relevant project skill bodies, and matching project memories under a shared
+context budget, sent to the user-level configured provider. The model is resolved only from user-level configuration or the
 user process environment; project configuration cannot choose the authenticated
 provider destination. Scoping and structural/secret checks reduce risk but cannot
-guarantee prompt-injection-free proposals. Memory and skill proposals return as
-`approval_required` and are never written automatically because reviewer context may
-include untrusted project data. Present the complete exact proposal and ask the user
+guarantee prompt-injection-free proposals. With `learningReview.autoAccept` enabled, eligible project proposals can be
+applied automatically. For `approval_required`, present the complete exact proposal and ask the user
 to reply exactly `approve <approvalId>` or `reject <approvalId>`. The primary plugin
 binds that message to the session and exact proposal; write tools reject pending,
 altered, rejected, and replayed proposals. Pass the unchanged approvalId to the

@@ -20,7 +20,9 @@ you should not be here.
 
 ## Procedure
 1. Classify the symptom against the matrix; confirm with the detection signal (not vibes).
-2. Apply that mode's defusal — and only that defusal.
+2. Apply the diagnostic steps within this Task, such as stopping its own retry
+   loop or reading a checkpoint to confirm a mismatch. Recommend changes to run
+   state, budgets, conditions, or other sessions to the primary for decision.
 3. Return: root cause + fix.
 4. Append to `.specs/state/known-issues.md` only for a confirmed, reproducible
    product failure with a useful durable mitigation: title, symptom, reproduction

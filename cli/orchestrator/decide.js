@@ -61,23 +61,6 @@ const STEP_SIGNALS = {
 };
 
 const FAIL_SIGNALS = /\b(?:fail|failed|failing|broken|red|error|errors|not working|still broken)\b/i;
-const FAILURE_OUTPUT_RE = /(?:^|\n)\s*(?:(?:\w*error)\b|fatal\b|exception\b|failed\b|failure\b|not ok\b|fail(?:ed|ure)?\b|npm err!\b|command failed\b|process exited with code [1-9]\b)|["']error["']\s*:/i;
-
-function outputFailed(value) {
-  return typeof value === 'string' && FAILURE_OUTPUT_RE.test(value);
-}
-
-// Result of a previous tool call -> did it signal failure?
-export function resultFailed(lastResult) {
-  if (lastResult == null) return false;
-  if (typeof lastResult === 'object') {
-    // An explicit error field (any non-empty value) is a failure.
-    if (lastResult.error != null && String(lastResult.error) !== '') return true;
-    const text = lastResult.output || lastResult.result || '';
-    return outputFailed(text);
-  }
-  return outputFailed(String(lastResult));
-}
 
 // The decision the orchestrator should act on.
 // Returns { event, state, skill, note }.
@@ -85,7 +68,7 @@ export function resultFailed(lastResult) {
 //  - state: resulting state
 //  - skill: the guarana skill to load for that state
 //  - note: human-readable rationale for workflow history
-export function decide({ userText, workflow, lastResult }) {
+export function decide({ userText, workflow }) {
   const from = workflow && workflow.state ? workflow.state : 'idle';
   const text = (userText || '').trim();
 
@@ -104,18 +87,7 @@ export function decide({ userText, workflow, lastResult }) {
     }
   }
 
-  // 2. Automatic verify-failure from the previous tool result.
-  if (from === 'verifying' && resultFailed(lastResult)) {
-    return {
-      event: 'verify_fail',
-      state: 'debugging',
-      skill: 'debug',
-      note: 'previous tool result indicated a failure during verification',
-    };
-  }
-
-  // 3. Resume an active unfinished workflow (no re-plan) unless the user
-  //    clearly starts a brand-new task.
+  // 2. Resume an active unfinished workflow unless the user starts a new task.
   const active = from !== 'idle' && from !== 'completed';
   if (active) {
     const newTask = hasMutationIntent(text);
@@ -159,7 +131,7 @@ export function decide({ userText, workflow, lastResult }) {
     };
   }
 
-  // 4. Idle/completed -> is this an explicit mutation request?
+  // 3. Idle/completed -> is this an explicit mutation request?
   if (text && hasMutationIntent(text)) {
     return {
       event: 'new_task',
@@ -170,7 +142,7 @@ export function decide({ userText, workflow, lastResult }) {
     };
   }
 
-  // 5. Ambiguous / not a task. Stay idle, no skill.
+  // 4. Ambiguous / not a task. Stay idle, no skill.
   return {
     event: null,
     state: from,

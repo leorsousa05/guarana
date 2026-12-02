@@ -86,7 +86,11 @@ state yourself. Git status/rev-parse preflight belongs to the primary.
   2. Formulate a schema v1 JSON handoff with all required task fields from the
      command contract. A handoff is limited to 64 KiB in UTF-8 bytes; do not split
      an oversized transaction to bypass the limit. The recorder writes only its
-     fixed project-local records and rejects symlinked record targets. Create or
+     fixed project-local records and rejects symlinked record targets. Pass the
+     handoff object directly to `guarana_specs_record` when the tool is available.
+     Use the file transport below only when the tool is unavailable in this
+     installation. If the tool rejects the request, report its exact result.
+     For the file transport, create or
      update `.specs/state/worker-specs-handoff.json` with an exposed file-writing
      tool: prefer `patch`; otherwise use `write`, or `edit` if the file already
      exists. OpenCode governs `patch`, `write`, and `edit` with the same `edit`
@@ -117,7 +121,7 @@ state yourself. Git status/rev-parse preflight belongs to the primary.
      is exposed, stop and report tool unavailable, not permission denied. If an
      actual write is denied, report the exact tool and path; do not broaden the
      edit or bypass permissions.
-  4. Inspect the command's JSON output, changed paths, and validator summary. Report
+  4. Inspect the recorder's JSON output, changed paths, and validator summary. Report
      the result as returned; do not claim success if it fails.
 
 An OpenCode `patch`, `write`, or `edit` denial does not by itself establish
@@ -215,7 +219,9 @@ labels, and all other content remain intact. Status-only mode changes no other
 record. For a combined handoff, add `task` using the existing schema-v1 task
 shape; task and issue-status writes commit or roll back together.
 
-Write the JSON to `.specs/state/worker-specs-handoff.json`, then invoke exactly
+Pass the v2 object directly to `guarana_specs_record` when available. For the
+file transport on installations without this tool, write the JSON to
+`.specs/state/worker-specs-handoff.json`, then invoke exactly
 `guarana specs record --file .specs/state/worker-specs-handoff.json` (or
 `node bin/guarana.js specs record --file .specs/state/worker-specs-handoff.json`).
 Do not use stdin, heredocs, or an alternate path. The command removes the

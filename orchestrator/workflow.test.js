@@ -8,7 +8,7 @@ import {
   STATES, STATE_SKILL, isState, isEvent, skillForState, stateForSkill,
   canTransition, apply, createWorkflow, load, save, workflowFile,
 } from './state.js';
-import { decide, resultFailed } from './decide.js';
+import { decide } from './decide.js';
 import { buildSystemBlock, buildInjection, resolveSkillBody, completionAction } from './prompt.js';
 import { ensureSpecs, taskSlug } from './specs.js';
 import {
@@ -815,27 +815,6 @@ test('decide: verify failure signal routes to debugging', () => {
   assert.equal(d.state, 'debugging');
 });
 
-test('decide: previous tool result failure auto-routes verifying -> debugging', () => {
-  let w = createWorkflow();
-  for (const e of ['new_task', 'plan_complete', 'run_start', 'code_complete']) w = apply(w, e, { activeTask: 't' });
-  const d = decide({ userText: '', workflow: w, lastResult: { error: 'assert failed' } });
-  assert.equal(d.event, 'verify_fail');
-  assert.equal(d.state, 'debugging');
-});
-
-test('resultFailed detects errors', () => {
-  assert.ok(resultFailed({ error: 'boom' }));
-  assert.ok(resultFailed('Error: exit code 1'));
-  assert.ok(resultFailed('not ok 1 - rejects invalid input'));
-  assert.ok(resultFailed('{"error":"boom"}'));
-  assert.ok(!resultFailed('+ Failed checks lead to debugging'));
-  assert.ok(!resultFailed('The report explains why a test failed.'));
-  assert.ok(!resultFailed(''));
-  assert.ok(!resultFailed({ output: 'all good' }));
-  assert.ok(!resultFailed({ output: '' }));
-  assert.ok(!resultFailed(null));
-});
-
 test('idle + non-task text stays idle', () => {
   const d = decide({ userText: 'hello', workflow: createWorkflow() });
   assert.equal(d.state, 'idle');
@@ -958,14 +937,14 @@ test('coding, verification, and debugging delegate to native Task workers withou
   for (const event of ['new_task', 'plan_complete', 'run_start']) workflow = apply(workflow, event);
   const codeInjection = buildInjection(workflow);
   assert.match(codeInjection, /Call `worker-code` in native Task with exact condition, budget, and state pointers/);
-  assert.match(codeInjection, /inspect its diff\/stop reason/);
+  assert.match(codeInjection, /inspect its structured result and diff/);
   assert.doesNotMatch(codeInjection, /guarana:code \(injected\)/);
   assert.match(codeInjection, /workers use isolated native Task contexts and never call `workflow_tick`/i);
 
   workflow = apply(workflow, 'code_complete');
   const verifyInjection = buildInjection(workflow);
   assert.match(verifyInjection, /In a fresh native Task, call `worker-verify`/);
-  assert.match(verifyInjection, /criterion verdict\/proofs/);
+  assert.match(verifyInjection, /JSON verdict and criterion evidence/);
   assert.doesNotMatch(verifyInjection, /guarana:verify \(injected\)/);
 
   workflow = apply(workflow, 'verify_fail');

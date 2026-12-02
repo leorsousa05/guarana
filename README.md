@@ -363,7 +363,8 @@ available only through explicit legacy read/search paths; compact and prune
 preserve them and neither create nor delete them. Confirming a legacy draft
 requires explicit conversion to `decision`, `bug`, `solution`, or `refactor`;
 the converted record can be edited with `--intent "..."` and/or `--tags a,b`.
-`specs record --stdin` reads a handoff from standard input;
+OpenCode exposes `guarana_specs_record` to the `worker-specs` subagent for structured
+handoffs. The CLI uses the same recorder. `specs record --stdin` reads a handoff from standard input;
 `--file` reads and removes the fixed handoff file. `--help` and `--version`
 also accept `-h` and `-v`, respectively.
 

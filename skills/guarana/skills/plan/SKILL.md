@@ -156,39 +156,28 @@ Ambiguous intent → ASK the human (Rule 0). Never guess a route. Never load deb
 
 ## Parallel work planning
 
-Keep the ordinary path sequential: one verifiable condition is one worker dispatch.
-Do not create a DAG just because parallel tools are available. Plan a primary-owned
-DAG only when the work contains at least two separately falsifiable subtasks whose
-dependency edges and non-overlapping repository ownership can be stated in advance.
-The DAG is created during a coding workflow after `run_start`; it does not replace
-requirements discovery or required records.
+Use sequential dispatch by default. When a coding workflow has two or more
+independently verifiable subtasks with explicit dependencies and disjoint owned
+paths, follow [Parallel work](../../references/parallel-work.md) before dispatch.
 
-- Assign `mode: read-only` only to bounded research with no file or state writes;
-  dispatch that condition to `worker-research`, whose canonical procedure is
-  strictly read-only. Assign `mode: code` to implementation conditions and
-  `worker-code` only. Never route a read-only task to a code worker or a code task
-  to a research worker.
-- Give every subtask a stable ID, one nonempty goal, one falsifiable condition,
-  explicit dependency IDs (or none), and owned paths. Read-only research uses an
-  empty `ownedPaths` list; code tasks declare their exact repo-relative paths.
-  Keep code ownership disjoint (including nested paths) across concurrent tasks.
-- Keep worker outputs, instructions, and prose out of the persisted DAG; pass each
-  exact task goal/condition only when dispatching it. The primary retains acceptance,
-  decisions, review, integration, and workflow transitions.
+## 3. Dispatch template
 
-## 3. Dispatch template (every dispatch, no exceptions)
-- **Worker:** worker-code | worker-research | worker-verify | worker-debug | worker-specs (only for a durable human-readable record change)
-- **Mechanism:** invoke that named OpenCode subagent through the native Task tool; do not relabel same-context work as a worker dispatch.
-- **Verifiable condition:** the exact checkable predicate defining done
-- **Budget:** per ADR-005 (code 8k / research 4k / verify 4k / debug 6k tokens)
-- **State pointers:** relevant record paths and the factual delta; `worker-specs`
-  reads/updates human-readable `.specs` records only
+Invoke the named worker through native Task. Put these fields in the Task
+prompt and include role-specific facts or evidence only when relevant. Point to
+the original diff and evidence paths with a short outcome. Include a small
+excerpt only when the worker cannot retrieve the source.
 
-Each dispatched worker still receives exactly one condition. For DAG execution,
-the primary separately dispatches each currently-ready task as its own native Task
-using the mode-to-worker mapping above; see `guarana:build` for readiness, worktree,
-integration, retry, restart, and cancellation gates. `worker-research` may inspect
-only provided pointers using `read`, `grep`, and `glob`; it must never edit, run
+- `goal` gives the worker the purpose in one sentence.
+- `condition` states one observable predicate for completion.
+- `budgetTokens` uses 8000 for code, 4000 for research and verification, or
+  6000 for debug. For `worker-specs`, keep the factual handoff bounded and include
+  the durable record change.
+- `pointers` lists the relevant repository-relative files or evidence.
+
+For a DAG, dispatch each ready task once. Use `worker-research` for read-only
+tasks and `worker-code` for code. Follow the parallel reference for readiness,
+worktrees, integration, retry, restart, and cancellation. `worker-research` may inspect
+only provided pointers using `read`, `grep`, and `glob`. It must never edit, run
 bash/shell commands, launch nested tasks, or call `workflow_tick`.
 
 The primary context passes the dispatch contract, waits for the Task return, and

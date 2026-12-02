@@ -267,7 +267,12 @@ it('returns trusted provider and model metadata with a successful review', async
   const result = await runOpenCodeReview({
     projectDir,
     payload: { summary: 'Review metadata.', changedPaths: [], skills: [], memories: [] },
-    spawnImpl: fakeSpawnWithOutput('{"type":"text","text":"{\\"action\\":\\"none\\",\\"reason\\":\\"No change\\"}"}\n'),
+    spawnImpl: fakeSpawnWithOutput([
+      { type: 'text', text: JSON.stringify({ action: 'none', reason: 'No change' }) },
+      { type: 'step_finish', part: { id: 'step-one', tokens: { total: 12 }, cost: 0.01 } },
+      { type: 'step_finish', part: { id: 'step-one', tokens: { total: 12 }, cost: 0.01 } },
+      { type: 'step_finish', part: { id: 'step-two', tokens: { input: 3, output: 2, cache: { read: 4 } }, cost: 0 } },
+    ].map((event) => JSON.stringify(event)).join('\n')),
     env: { PATH: '/usr/bin', HOME: homeDir, XDG_CONFIG_HOME: configHome },
     homeDir,
     scratchDir: path.join(root, 'scratch'),
@@ -277,6 +282,8 @@ it('returns trusted provider and model metadata with a successful review', async
     proposal: { action: 'none', reason: 'No change' },
     providerID: 'openai',
     modelID: 'openai/gpt-4o-mini',
+    tokens: 21,
+    cost: 0.01,
   });
 });
 

@@ -77,11 +77,11 @@ OpenCode runs in a separate isolated session with no tools. It receives no raw
 conversation transcript. The reviewer model is selected only from user-level
 Guarana/OpenCode configuration (or the user process environment); project
 configuration cannot choose an authenticated provider destination. The payload
-includes up to 100 skill metadata entries, up to 3 relevant project skill bodies,
-and up to 8 matching project memories; these are sent to the user-selected provider
-and may incur configured usage. Memory and skill proposals are returned as
-`approval_required` and never written automatically because reviewer context may be
-influenced by untrusted project data. Present the complete exact proposal and ask the
+includes a ranked shortlist of skill metadata, complete relevant project skill
+bodies, and matching project memories under a shared context budget. These are
+sent to the user-selected provider
+and may incur configured usage. With `learningReview.autoAccept` enabled, eligible project proposals can be
+applied automatically. For `approval_required`, present the complete exact proposal and ask the
 user to reply exactly `approve <approvalId>` or `reject <approvalId>`. The primary
 plugin binds that message to the session and proposal; write tools reject pending,
 altered, rejected, and replayed proposals. Pass the unchanged approvalId to the

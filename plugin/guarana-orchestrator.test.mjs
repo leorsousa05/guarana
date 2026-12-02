@@ -7,6 +7,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { ensureSpecs } from '../orchestrator/specs.js';
 import { apply, createWorkflow, load, save, workflowFile } from '../orchestrator/state.js';
 import {
   createRunManifest as makeRunManifest, integrateCodeSubtask, recordCodeWorktree, transitionSubtask,
@@ -692,16 +693,17 @@ describe('GuaranaOrchestrator', () => {
       { output: `Error: ${toolOutput}` },
     );
 
+    await api.tool.workflow_tick.execute({ action: 'verify_fail', note: toolOutput }, primaryContext());
+
     const workflowEvents = readEvents().filter((event) => event.type === 'workflow');
     assert.equal(workflowEvents.length, 5);
     assert.deepEqual(
       workflowEvents.map(({ source, sessionID, agent }) => ({ source, sessionID, agent })),
       [
         { source: 'chat.message', sessionID: 'provenance-session', agent: 'guarana' },
-        ...['plan_complete', 'run_start', 'code_complete'].map(() => ({
+        ...['plan_complete', 'run_start', 'code_complete', 'verify_fail'].map(() => ({
           source: 'workflow_tick', sessionID: 'workflow-tick-primary-test', agent: 'guarana',
         })),
-        { source: 'tool.execute.after', sessionID: 'provenance-session', agent: 'guarana' },
       ],
     );
     const serialized = JSON.stringify(workflowEvents);
@@ -1127,6 +1129,17 @@ describe('GuaranaOrchestrator', () => {
     assert.equal(recallEvents[0].dedup, 0);
     assert.equal(recallEvents[1].dedup, 1, 'one repeated context is counted as one deduplicated context');
     assert.equal(recallEvents[1].discarded, 1);
+    await hooks['tool.execute.after'](
+      { tool: 'bash', sessionID: 'file-access-recall-session' },
+      { output: 'Error: OAuth callback source inspection' },
+    );
+    const afterError = { system: [] };
+    await hooks['experimental.chat.system.transform']({ sessionID: 'file-access-recall-session' }, afterError);
+    assert.doesNotMatch(afterError.system.join('\n'), /validates the PKCE verifier/);
+    const errorRecall = readEvents().filter((event) => event.type === 'memory-recall').at(-1);
+    assert.equal(errorRecall.discardReasons.already_injected, 1);
+    assert.equal(errorRecall.estimatedTokens, 0);
+
     assert.doesNotMatch(JSON.stringify(readEvents()), new RegExp(secret));
     assert.equal(fs.readFileSync(file, 'utf8'), secret);
   });
@@ -2731,16 +2744,46 @@ describe('GuaranaOrchestrator', () => {
     assert.equal(workflow().state, 'idle');
   });
 
-  it('verify failure via tool result auto-moves to debugging', async () => {
-    // Drive to verifying via ticks, then fire a failing tool result.
-    for (const a of ['new_task', 'plan_complete', 'run_start', 'code_complete']) {
-      await api.tool.workflow_tick.execute({ action: a }, primaryContext());
+  it('leaves verification state to the primary and validates the submitted verdict', async () => {
+    for (const action of ['new_task', 'plan_complete', 'run_start', 'code_complete']) {
+      await api.tool.workflow_tick.execute({ action }, primaryContext());
     }
+    for (const output of ['Error cases are covered by tests.', 'not ok 1', 'Overall verdict: FAIL']) {
+      await api['tool.execute.after']({ tool: 'bash', sessionID: 's1' }, { output });
+      assert.equal(workflow().state, 'verifying');
+    }
+    const verification = {
+      verdict: 'FAIL',
+      criteria: [{ condition: 'Exact output', verdict: 'FAIL', evidence: 'Fixture differs' }],
+    };
+    const tick = (action) => api.tool.workflow_tick.execute({ action, verification }, primaryContext());
+    assert.equal(JSON.parse(await tick('verify_pass')).ok, false);
     assert.equal(workflow().state, 'verifying');
-    await api['tool.execute.after']({ tool: 'bash', sessionID: 's1', callID: 'c1' }, { output: 'Error: assertion failed' });
+    assert.equal(JSON.parse(await tick('verify_fail')).ok, true);
     assert.equal(workflow().state, 'debugging');
-    const evs = readEvents().filter((e) => e.type === 'workflow' && e.event === 'verify_fail');
-    assert.equal(evs.length, 1);
+    assert.equal(readEvents().filter((event) => event.event === 'verify_fail').length, 1);
+  });
+
+  it('records typed specs only from a worker-specs child using the shared recorder', async () => {
+    const file = path.join(tmpDir, '.specs', 'state', 'known-issues.md');
+    ensureSpecs(tmpDir, 'Typed recorder fixture');
+    fs.writeFileSync(file, '# Known Issues\n\n## Exact issue\n\n- **Status:** Open\n');
+    const payload = {
+      schema: 'v2', knownIssueStatusUpdates: [{ heading: 'Exact issue', status: 'Resolved' }],
+    };
+    const record = api.tool.guarana_specs_record.execute;
+    assert.equal(JSON.parse(await record(payload, primaryContext())).ok, false);
+    assert.equal(JSON.parse(await record(payload, { sessionID: 'unknown', agent: 'worker-specs' })).ok, false);
+    const context = { sessionID: 'specs-child', agent: 'worker-specs' };
+    await api.event({ event: {
+      type: 'session.created',
+      properties: { info: { id: context.sessionID, agent: context.agent, parentID: 'parent' } },
+    } });
+    const result = JSON.parse(await record(payload, context));
+    assert.equal(result.ok, true, result.error);
+    assert.deepEqual(result.changed, ['.specs/state/known-issues.md']);
+    assert.match(fs.readFileSync(file, 'utf8'), /Resolved/);
+    assert.equal(fs.existsSync(path.join(path.dirname(file), 'worker-specs-handoff.json')), false);
   });
 
   it('tool result error outside verifying does not change state', async () => {

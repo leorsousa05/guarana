@@ -86,6 +86,7 @@ function assertWorkerProfilePermissions(profiles) {
     if (name === 'worker-research') {
       assertReadOnlyResearchPermissions(content);
     } else {
+      assert.equal(effectFor(permissions, 'guarana_specs_record', '*'), name === 'worker-specs' ? 'allow' : 'deny');
       assert.equal(effectFor(permissions, 'shell', 'npm test'), name === 'worker-specs' ? 'deny' : 'allow');
     }
     if (name === 'worker-code') {
@@ -193,13 +194,13 @@ test('worker profiles include canonical skill procedures and distinct permission
   const code = generated[0].content;
   assert.match(code, /mode: subagent/);
   assert.match(code, /Read before edit/);
-  assert.match(code, /diff \(or exact file list\)/);
+  assert.match(code, /`changedPaths`/);
   assert.match(code, /smallest ordinary checks mapped to changed acceptance criteria/i);
   assert.match(code, /Do not run smoke tests/i);
 
   const verify = generated[1].content;
   assert.match(verify, /Independent verifier/);
-  assert.match(verify, /per-criterion PASS\/FAIL \+ proof path/);
+  assert.match(verify, /JSON object with `verdict` and `criteria`/);
   assert.match(verify, /bounded searches of supported authoritative and alternative sources/i);
   assert.match(verify, /`not checked`, `unavailable in this context`, `contradictory`, or `absent`/);
   assert.match(verify, /Missing proof remains FAIL/i);
@@ -230,7 +231,7 @@ test('worker profiles include canonical skill procedures and distinct permission
   assert.match(specs, /project-root\s+`README\.md` is outside this worker's `.specs` authority and\s+permissions/);
   assert.match(specs, /Append a new ADR only when the supplied facts establish a durable[\s\S]*?with material\s+alternatives\. ADRs are append-only; never revise an existing ADR/);
   assert.match(specs, /Do\s+not rewrite historical change or verification evidence/);
-  assert.match(specs, /Create or\s+update `.specs\/state\/worker-specs-handoff\.json` with an exposed file-writing\s+tool: prefer `patch`; otherwise use `write`, or `edit` if the file already\s+exists/);
+  assert.match(specs, /create or\s+update `.specs\/state\/worker-specs-handoff\.json` with an exposed file-writing\s+tool: prefer `patch`; otherwise use `write`, or `edit` if the file already\s+exists/);
   assert.match(specs, /OpenCode governs `patch`, `write`, and `edit` with the same `edit`\s+permission; every affected path must be authorized/);
   assert.match(specs, /If no file-writing tool\s+is exposed, stop and report tool unavailable, not permission denied/);
   assert.match(specs, /If an\s+actual write is denied, report the exact tool and path; do not broaden the\s+edit or bypass permissions/);

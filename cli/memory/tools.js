@@ -201,6 +201,11 @@ export async function memoryRecall(vaultDir, context = {}, options = {}) {
   let usedTokens = 0;
   for (const candidate of found.candidates) {
     const diagnostic = diagnosticById.get(candidate.id);
+    if (options.excludeIds?.has(candidate.id)) {
+      diagnostic.disposition = "excluded";
+      diagnostic.reason = "already_injected";
+      continue;
+    }
     if (selected.length >= limit) {
       diagnostic.disposition = "excluded";
       diagnostic.reason = "max_memories_per_event";

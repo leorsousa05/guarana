@@ -137,6 +137,10 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
       await context.eventDrained;
       assert.equal(context.setDefaultAgent, 'guarana');
       assert.ok(context.tools.has('workflow_get'));
+      const recorder = context.tools.get('guarana_specs_record');
+      assert.equal(recorder.input.properties.task.type, 'object');
+      const denied = await recorder.execute({ schema: 'v1' }, { sessionID: 'v2-orchestrator-session', agent: 'build' });
+      assert.equal(JSON.parse(denied.content).ok, false);
 
       await context.sessionHooks.get('prompt')({
         sessionID: 'v2-orchestrator-session',
@@ -167,6 +171,15 @@ describe('hybrid V1/V2 plugin entrypoints', () => {
         tool: 'bash', sessionID: 'v2-orchestrator-session', input: {},
         output: { output: 'Error: v2 verification failed' },
       });
+      assert.equal(load(directory).state, 'verifying');
+      const verification = {
+        verdict: 'FAIL',
+        criteria: [{ condition: 'Fixture checks pass', verdict: 'FAIL', evidence: 'Fixture mismatch' }],
+      };
+      const result = await tick({ action: 'verify_fail', verification }, {
+        sessionID: 'v2-orchestrator-session', agent: 'build',
+      });
+      assert.equal(JSON.parse(result.content).ok, true);
       assert.equal(load(directory).state, 'debugging');
       cleanup();
       assert.equal(context.subscriptionSignal.aborted, true);
