@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useProjectFetch } from '../lib/projectApi.ts';
-import { fmtTs, type Timestamp } from '../lib/format.ts';
+import { fmtTs } from '../lib/format.ts';
 import { buildLineage } from '../lib/lineage.ts';
 import {
   clampMemoryCamera,
@@ -12,183 +12,20 @@ import {
   qualifyMemoryGraph,
   zoomMemoryCamera,
 } from '../lib/memoryBubbleLayout.ts';
-import type { Camera, MemoryBubbleMode, Point, PositionedMemoryNode, QualifiedMemoryEdge, QualifiedMemoryNode } from '../lib/memoryBubbleLayout.ts';
+import type { Camera, MemoryBubbleMode, Point } from '../lib/memoryBubbleLayout.ts';
+import { MemoryGraphFilters } from './memory/MemoryGraphFilters.tsx';
+import { MemoryGraphIndex } from './memory/MemoryGraphIndex.tsx';
+import { MEMORY_RELATIONS, NODE_TYPES, RELATION_LABEL, TYPE_CLASS, createRelationshipPayload, deleteRelationshipPayload, filterGlobalPreferenceGraph, filterMemoryGraph, relationshipSuggestions, resolveMemorySelection } from './memory/memoryGraphModel.ts';
+import { sendMemoryRelationship } from './memory/relationshipApi.ts';
+import { MemoryCreateConfirmation, MemoryDeleteConfirmation, MemoryRelationshipSuggestions } from './memory/RelationshipPanels.tsx';
+import type { CameraState, MemoryGraphEdge, MemoryGraphNode, Neighbor, NoticeState, RelationshipCandidate } from './memory/memoryGraphTypes.ts';
 
-export interface MemoryGraphNode {
-  id: string;
-  scope?: string;
-  memoryId?: string;
-  type?: string;
-  intent?: string;
-  summary?: string;
-  decision?: string;
-  rejectedAlternatives?: string[];
-  tags?: string[];
-  ts?: Timestamp;
-}
-export interface MemoryGraphEdge {
-  from: string;
-  to: string;
-  rel: string;
-  scope?: string;
-  ts?: Timestamp;
-  memoryFrom?: string;
-  memoryTo?: string;
-}
-type MemoryFilters = { query?: string; type?: string; scope?: string; rel?: string };
-type RelationshipCandidate = MemoryGraphNode & { score: number | null; intent: string; summary: string };
-type Neighbor = { other: MemoryGraphNode | undefined; rel: string; direction: 'out' | 'in'; edge: MemoryGraphEdge };
-type CameraState = { initialized: boolean; selected?: string | null; viewMode?: MemoryBubbleMode; signature?: string; width?: number; height?: number };
-type NoticeState = { kind: 'error' | 'success'; text: string } | null;
+export type { MemoryGraphEdge, MemoryGraphNode } from './memory/memoryGraphTypes.ts';
+export { MEMORY_RELATIONS, RELATION_LABEL, createRelationshipPayload, deleteRelationshipPayload, filterGlobalPreferenceGraph, filterMemoryGraph, relationshipSuggestions, resolveMemorySelection } from './memory/memoryGraphModel.ts';
+export { sendMemoryRelationship } from './memory/relationshipApi.ts';
+export { MemoryCreateConfirmation, MemoryDeleteConfirmation, MemoryRelationshipSuggestions } from './memory/RelationshipPanels.tsx';
 
-const TYPE_CLASS = (t: string | undefined) => `mem-type mem-type--${t}`;
-const NODE_TYPES = ['decision', 'bug', 'solution', 'refactor', 'preference', 'supernode', 'atom'];
 const noop = () => {};
-export const MEMORY_RELATIONS = ['caused-by', 'depends-on', 'supersedes', 'summarizes', 'fixes', 'relates-to'];
-
-export const RELATION_LABEL: Record<string, string> = {
-  'caused-by': 'was caused by',
-  'depends-on': 'depends on',
-  supersedes: 'supersedes',
-  summarizes: 'summarizes',
-  fixes: 'fixes',
-  'relates-to': 'is related to',
-};
-
-export function filterMemoryGraph<N extends MemoryGraphNode, E extends MemoryGraphEdge>(nodes: N[], edges: E[], filters: MemoryFilters = {}): { nodes: N[]; edges: E[] } {
-  const query = String(filters.query || '').trim().toLocaleLowerCase();
-  const visibleNodes = nodes.filter((node) => {
-    const scope = node.scope || 'project';
-    if (filters.scope && filters.scope !== scope) return false;
-    if (filters.type && filters.type !== node.type) return false;
-    if (query && ![node.intent, node.summary, ...(node.tags || [])].join(' ').toLocaleLowerCase().includes(query)) return false;
-    return true;
-  });
-  const ids = new Set(visibleNodes.map((node) => node.id));
-  const visibleEdges = edges.filter((edge) =>
-    (!filters.rel || edge.rel === filters.rel) && ids.has(edge.from) && ids.has(edge.to)
-  );
-  return { nodes: visibleNodes, edges: visibleEdges };
-}
-
-export function filterGlobalPreferenceGraph(nodes: MemoryGraphNode[] | null | undefined, edges: MemoryGraphEdge[] | null | undefined): { nodes: MemoryGraphNode[]; edges: MemoryGraphEdge[] } {
-  const preferences = (Array.isArray(nodes) ? nodes : [])
-    .filter((node) => node && node.scope === 'global' && node.type === 'preference');
-  const ids = new Set(preferences.map((node) => node.id));
-  const relationships = (Array.isArray(edges) ? edges : [])
-    .filter((edge) => edge && edge.scope === 'global' && ids.has(edge.from) && ids.has(edge.to));
-  return { nodes: preferences, edges: relationships };
-}
-
-export function resolveMemorySelection(visibleNodes: MemoryGraphNode[], selected: string | null): string | null {
-  if (visibleNodes.some((node) => node.id === selected)) return selected;
-  return visibleNodes[0]?.id ?? null;
-}
-
-export function relationshipSuggestions(
-  selectedId: string | null,
-  results: { id: string; score?: number; intent?: string; summary?: string }[] | null | undefined,
-  edges: MemoryGraphEdge[],
-  nodesById: Map<string, MemoryGraphNode>,
-): RelationshipCandidate[] {
-  const linked = new Set();
-  for (const edge of edges) {
-    if (edge.from === selectedId) linked.add(edge.to);
-    if (edge.to === selectedId) linked.add(edge.from);
-  }
-  const seen = new Set();
-  return (Array.isArray(results) ? results : []).flatMap((result) => {
-    const id = `project:${result.id}`;
-    const node = nodesById.get(id);
-    if (!node || id === selectedId || linked.has(id) || seen.has(id)) return [];
-    seen.add(id);
-    return [{
-      ...node,
-      score: typeof result.score === 'number' ? result.score : null,
-      intent: result.intent || node.intent || '',
-      summary: result.summary || node.summary || '',
-    }];
-  });
-}
-
-export function createRelationshipPayload(source: MemoryGraphNode | null | undefined, target: MemoryGraphNode | null | undefined, rel: string) {
-  if (source?.scope !== 'project' || target?.scope !== 'project' || source.id === target.id || !MEMORY_RELATIONS.includes(rel)) return null;
-  return { from: source.memoryId || source.id, to: target.memoryId || target.id, rel, scope: 'project' };
-}
-
-export function deleteRelationshipPayload(edge: MemoryGraphEdge | null | undefined) {
-  if (edge?.scope !== 'project' || !Number.isFinite(edge.ts) || !MEMORY_RELATIONS.includes(edge.rel)) return null;
-  return {
-    from: edge.memoryFrom,
-    to: edge.memoryTo,
-    rel: edge.rel,
-    ts: edge.ts,
-    scope: 'project',
-  };
-}
-
-export async function sendMemoryRelationship(
-  method: string,
-  payload: unknown,
-  request: (input: string, init?: RequestInit) => Promise<Response> = (...args) => globalThis.fetch(...args),
-): Promise<unknown> {
-  const response = await request('/api/memory/relationships', {
-    method,
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    const error: Error & { status?: number } = new Error('relationship request failed');
-    error.status = response.status;
-    throw error;
-  }
-  return response.json?.().catch?.(() => null) ?? null;
-}
-
-export function MemoryRelationshipSuggestions({ candidates, onChoose }: { candidates: RelationshipCandidate[] | null | undefined; onChoose: (id: string) => void }) {
-  if (!candidates?.length) return <p className="mem-graph-muted">No unlinked text matches found.</p>;
-  return (
-    <ol className="mem-suggestion-list" aria-label="Local text-match candidates">
-      {candidates.map((candidate) => (
-        <li key={candidate.id} className="mem-suggestion-row">
-          <div>
-            <span className={`memory-scope memory-scope--${candidate.scope}`}>{candidate.scope}</span>{' '}
-            <span className={TYPE_CLASS(candidate.type)}>{candidate.type}</span>
-            <strong>{candidate.intent || candidate.memoryId}</strong>
-            <span className="mem-suggestion-score">score {typeof candidate.score === 'number' ? candidate.score.toFixed(3) : '—'}</span>
-            {candidate.summary && <p>{candidate.summary}</p>}
-          </div>
-          <button type="button" className="mem-graph-action" onClick={() => onChoose(candidate.id)}>Use this match</button>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function MemoryCreateConfirmation({ source, target, rel, onConfirm, onCancel, disabled = false }: { source: MemoryGraphNode | null | undefined; target: MemoryGraphNode | null | undefined; rel: string | null | undefined; onConfirm: () => void; onCancel: () => void; disabled?: boolean }) {
-  if (!source || !target || !rel) return null;
-  return (
-    <div className="mem-confirmation" role="group" aria-label="Confirm relationship save">
-      <p>Save this project link? <strong>{source.intent || source.memoryId}</strong> {RELATION_LABEL[rel]} <strong>{target.intent || target.memoryId}</strong>.</p>
-      <button type="button" className="mem-graph-action" onClick={onConfirm} disabled={disabled}>Confirm and save link</button>{' '}
-      <button type="button" className="mem-graph-action" onClick={onCancel} disabled={disabled}>Keep editing</button>
-    </div>
-  );
-}
-
-export function MemoryDeleteConfirmation({ edge, source, target, onConfirm, onCancel, disabled = false }: { edge: MemoryGraphEdge | null | undefined; source: MemoryGraphNode | null | undefined; target: MemoryGraphNode | null | undefined; onConfirm: () => void; onCancel: () => void; disabled?: boolean }) {
-  if (!edge) return null;
-  return (
-    <div className="mem-confirmation" role="group" aria-label="Confirm relationship removal">
-      <p>
-        Remove this project link? <strong>{source?.intent || edge.memoryFrom}</strong> {RELATION_LABEL[edge.rel]}{' '}
-        <strong>{target?.intent || edge.memoryTo}</strong> · {fmtTs(edge.ts)}. It will not be possible to restore it from this screen.
-      </p>
-      <button type="button" className="mem-graph-action" onClick={onConfirm} disabled={disabled}>Confirm removal</button>{' '}
-      <button type="button" className="mem-graph-action" onClick={onCancel} disabled={disabled}>Keep link</button>
-    </div>
-  );
-}
 
 // Memory.tsx and MemoryPreferences.tsx pass the graph payload as loosely typed arrays; they are narrowed here.
 export interface MemoryGraphProps {
@@ -455,21 +292,18 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
 
   return (
     <div className={`mem-graph${projectOnly ? ' mem-graph--project-only' : ''}${globalPreferencesOnly ? ' mem-graph--global-preferences-only' : ''}`}>
-      <fieldset className="mem-graph-filters">
-        <legend>{globalPreferencesOnly ? 'Filter global preferences and relationships' : projectOnly ? 'Filter project memories and relationships' : 'Filter memories and relationships'}</legend>
-        <label>Text<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={globalPreferencesOnly ? 'Filter global preferences by text' : 'Filter memories by text'} placeholder="intent or summary" /></label>
-        <label>Type<select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} aria-label={globalPreferencesOnly ? 'Filter global preferences by type' : 'Filter memories by type'}>
-          <option value="">{globalPreferencesOnly ? 'all preferences' : 'all types'}</option>
-          {(globalPreferencesOnly ? ['preference'] : NODE_TYPES).map((type) => <option key={type} value={type}>{type}</option>)}
-        </select></label>
-        {!projectOnly && !globalPreferencesOnly && <label>Scope<select value={scopeFilter} onChange={(event) => setScopeFilter(event.target.value)} aria-label="Filter memories by scope">
-          <option value="">all scopes</option><option value="project">project</option><option value="global">global</option>
-        </select></label>}
-        <label>Relationship<select value={relFilter} onChange={(event) => setRelFilter(event.target.value)} aria-label="Filter by relationship type">
-          <option value="">all relationships</option>
-          {MEMORY_RELATIONS.map((rel) => <option key={rel} value={rel}>{rel} — {RELATION_LABEL[rel]}</option>)}
-        </select></label>
-      </fieldset>
+      <MemoryGraphFilters
+        projectOnly={projectOnly}
+        globalPreferencesOnly={globalPreferencesOnly}
+        query={query}
+        typeFilter={typeFilter}
+        scopeFilter={scopeFilter}
+        relFilter={relFilter}
+        onQueryChange={setQuery}
+        onTypeChange={setTypeFilter}
+        onScopeChange={setScopeFilter}
+        onRelChange={setRelFilter}
+      />
       <div className="mem-graph-toolbar">
         <p className="mem-graph-help">Select a {globalPreferencesOnly ? 'preference' : 'memory'} in the map or index to inspect its connected neighborhood and details.</p>
         <span className="mem-graph-count" role="status">Showing {visible.nodes.length} of {graphNodes.length} {globalPreferencesOnly ? 'preferences' : 'memories'} · {visible.edges.length} matching links</span>
@@ -479,38 +313,14 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
         </div>
       </div>
       <div className={`mem-graph-explorer mem-graph-explorer--${displayMode}`}>
-        <section className="mem-graph-index" aria-label={globalPreferencesOnly ? 'Global preference index' : 'Memory index'} hidden={displayMode === 'map'}>
-          <div className="mem-graph-index-heading">
-            <h4>{globalPreferencesOnly ? 'Global preference index' : 'Memory index'}</h4>
-            <span>{visible.nodes.length} {visible.nodes.length === 1 ? 'record' : 'records'}</span>
-          </div>
-          {visible.nodes.length ? (
-            <div className="mem-index-scroll" role="region" aria-label={globalPreferencesOnly ? 'Filtered global preference index' : 'Filtered memory index'} tabIndex={0}>
-              <ol className="mem-index-list">
-                {visible.nodes.map((node) => (
-                  <li key={node.id}>
-                    <button
-                      type="button"
-                      className={`mem-index-record${effectiveSelected === node.id ? ' mem-index-record--active' : ''}`}
-                      aria-pressed={effectiveSelected === node.id}
-                      aria-label={`${node.scope} ${node.type}: ${node.intent || node.memoryId}`}
-                      onClick={() => focusMemory(node.id)}
-                    >
-                      <span className="mem-index-meta">
-                        <span className={`memory-scope memory-scope--${node.scope}`}>{node.scope}</span>
-                        <span className={TYPE_CLASS(node.type)}>{node.type}</span>
-                      </span>
-                      <strong className="mem-index-intent">{node.intent || node.memoryId}</strong>
-                      <span className="mem-index-summary">{node.summary || 'No summary recorded.'}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ) : (
-            <p className="mem-graph-empty">{globalPreferencesOnly ? 'No global preferences match these filters. Adjust the text or relationship filters to continue.' : projectOnly ? 'No project memories match these filters. Adjust the text, type, or relationship filters to continue.' : 'No memories match these filters. Adjust the text, type, scope, or relationship filters to continue.'}</p>
-          )}
-        </section>
+        <MemoryGraphIndex
+          hidden={displayMode === 'map'}
+          nodes={visible.nodes}
+          selectedId={effectiveSelected}
+          globalPreferencesOnly={globalPreferencesOnly}
+          projectOnly={projectOnly}
+          onFocus={focusMemory}
+        />
 
         <div className="mem-graph-side">
           <section className="mem-bubble-section" aria-label={globalPreferencesOnly ? 'Global preference bubble map' : 'Memory bubble map'}>

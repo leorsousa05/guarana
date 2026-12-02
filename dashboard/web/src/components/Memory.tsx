@@ -1,225 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { fmtTs, type Timestamp } from '../lib/format.ts';
 import { usePoll, type PollState } from '../hooks/usePoll.ts';
 import { useProjectFetch } from '../lib/projectApi.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.tsx';
 import { MemoryInjections } from './MemoryInjections.tsx';
 import { MemoryPreferences } from './MemoryPreferences.tsx';
+import { reviewMemoryDraft } from './memory/draftReview.ts';
+import { MemoryDraftList } from './memory/MemoryDraftList.tsx';
+import { MemorySearchForm, MemorySearchResults, memorySearchUrl } from './memory/MemorySearch.tsx';
+import { MemorySummary, memorySummaryRows } from './memory/MemorySummary.tsx';
+import { RecallObservability } from './memory/RecallObservability.tsx';
+import { PROJECT_TABS, WORKSPACES } from './memory/memoryConstants.ts';
+import type { DraftAction, GraphPayload, LearningProposalEntry, MemoryDraft, MemorySearchPayload, MemorySummaryData, RecallPayload } from './memory/memoryTypes.ts';
 
-type ProjectFetch = (input: string, init?: RequestInit) => Promise<Response>;
-type DraftAction = 'confirm' | 'discard';
-
-interface MemoryDraft { id: string; intent?: string; type?: string; ts?: Timestamp; tags?: unknown[] }
-interface MemorySearchResult { id: string; type: string; score?: number; ts?: Timestamp; intent?: string; summary?: string }
-interface MemorySearchPayload { error?: string; results?: MemorySearchResult[] }
-interface MemorySummaryData { nodes?: { total?: number; confirmed?: number; draft?: number; byScope?: { project?: number } }; supernodes?: number; edges?: number }
-interface RecallEvent { ts: number | string; event: string; selected: number; injected: number; discarded: number; relevance?: number | number[] | null; estimatedTokens?: number; dedup: number | string; latencyMs?: number; providerHealth: string; strategy: string; index?: { indexed?: number; pending?: number; bytes?: number }; embeddingLatencyMs?: number; retrievalLatencyMs?: number; cacheHits?: number; cacheRate?: number; candidateSources?: { lexical?: number; semantic?: number; relation?: number }; rerankScores?: number | number[] | null; fallbackReason: string; estimatedEmbeddedTokens?: number; discardReasons?: Record<string, number> }
-interface RecallPayload { recalls?: RecallEvent[] }
-interface GraphPayload { nodes: unknown[]; edges: unknown[] }
-type LearningProposal =
-  | { action: 'save_memory'; reason: string; memory: { type: string; intent: string; summary: string } }
-  | { action: 'create_skill' | 'update_skill'; reason: string; skill: { name: string; description?: string; content?: string } };
-interface LearningProposalEntry { id: string; proposal: LearningProposal }
-
-const TYPE_LABEL = { decision: 'decision', bug: 'bug', solution: 'solution', refactor: 'refactor', preference: 'preference', supernode: 'supernode', atom: 'atom' };
-const RECALL_TRIGGERS = new Set(['taskStart', 'taskResume', 'fileAccess', 'toolError', 'workflowTransition', 'workerDispatch', 'implementationFailure', 'verificationFailure', 'contextCompaction']);
-const RECALL_DISCARD_REASONS = new Set(['max_memories_per_event', 'token_budget', 'superseded', 'insufficient_relevance', 'low_relevance', 'lexical_gate']);
-
-const WORKSPACES = [
-  ['project', 'Project knowledge', 'Selected-project records, graph, drafts, and legacy history'],
-  ['preferences', 'User preferences', 'Read-only global preference library and history'],
-];
-
-const PROJECT_TABS = [
-  ['overview', 'Overview'],
-  ['search', 'Search'],
-  ['graph', 'Graph'],
-  ['drafts', 'Drafts'],
-  ['approvals', 'Approvals'],
-  ['legacy-injections', 'Legacy injections'],
-];
-
-export const MEMORY_DRAFT_DISCARD_WARNING = 'Discard this draft and its edges? They will be deleted permanently and cannot be restored.';
-export const MEMORY_PROJECT_TYPES = ['decision', 'bug', 'solution', 'refactor'];
-
-export async function reviewMemoryDraft(id: string, action: DraftAction, projectFetch: ProjectFetch, targetType: string | undefined, confirmDiscard: (message: string) => boolean = (message) => globalThis.confirm(message)): Promise<boolean> {
-  if (!id || !['confirm', 'discard'].includes(action)) throw new Error('Invalid memory draft review action');
-  if (action === 'confirm' && !MEMORY_PROJECT_TYPES.includes(targetType as string))
-    throw new Error('An explicit project memory type is required before confirming this draft');
-  if (action === 'discard' && !confirmDiscard(MEMORY_DRAFT_DISCARD_WARNING)) return false;
-
-  const response = await projectFetch('/api/memory/review', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, action, ...(action === 'confirm' ? { edits: { type: targetType } } : {}) }),
-  });
-  const result = await response.json();
-  if (!response.ok || result?.error) throw new Error(result?.error || `${response.status} ${response.statusText}`);
-  return true;
-}
-
-export function MemoryDraftList({ drafts, onReview, reviewingId }: { drafts: MemoryDraft[] | null | undefined; onReview: (id: string, action: DraftAction, targetType?: string) => void; reviewingId: string | null }) {
-  const [targetTypes, setTargetTypes] = useState<Record<string, string>>({});
-  if (!drafts?.length) return null;
-  return (
-    <ol className="memory-draft-list" aria-label="Project memory drafts">
-      {drafts.map((draft) => {
-        const timestamp = draft.ts == null ? null : new Date(draft.ts);
-        const dateTime = timestamp && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
-        const tags = Array.isArray(draft.tags) ? draft.tags : [];
-        const draftName = draft.intent || 'untitled';
-        const busy = reviewingId === draft.id;
-        const targetType = targetTypes[draft.id] || '';
-        return (
-          <li key={draft.id} className="memory-draft-entry">
-            <article>
-              <h4 className="memory-draft-intent"><span className="mem-result-label">intent</span>{draft.intent || 'Untitled draft'}</h4>
-              <dl className="memory-draft-meta">
-                <div><dt>type</dt><dd>{draft.type || '—'}</dd></div>
-                <div><dt>timestamp</dt><dd><time dateTime={dateTime}>{fmtTs(draft.ts)}</time></dd></div>
-                <div><dt>tags</dt><dd>{tags.length ? tags.join(', ') : '—'}</dd></div>
-              </dl>
-              <div className="memory-draft-actions" role="group" aria-label={`Review ${draftName} draft`}>
-                <label className="memory-draft-type-label">
-                  Convert to project type
-                  <select
-                    value={targetType}
-                    onChange={(event) => setTargetTypes((current) => ({ ...current, [draft.id]: event.target.value }))}
-                    aria-label={`Convert ${draftName} draft to project type`}
-                    aria-required="true"
-                    disabled={Boolean(reviewingId)}
-                  >
-                    <option value="">Select type…</option>
-                    {MEMORY_PROJECT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-                  </select>
-                </label>
-                <button type="button" disabled={Boolean(reviewingId) || !targetType} aria-busy={busy} aria-label={`Confirm draft: ${draftName}`} onClick={() => onReview(draft.id, 'confirm', targetType)}>
-                  {busy ? 'Reviewing…' : 'Confirm'}
-                </button>
-                <button type="button" disabled={Boolean(reviewingId)} aria-busy={busy} aria-label={`Discard draft: ${draftName}`} onClick={() => onReview(draft.id, 'discard')}>
-                  {busy ? 'Reviewing…' : 'Discard'}
-                </button>
-              </div>
-            </article>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-export function memorySummaryRows(data: MemorySummaryData | null | undefined): Array<[string, number]> {
-  const d = data;
-  if (!d) return [];
-  return [
-    ['project memories', d.nodes?.byScope?.project ?? d.nodes?.total ?? 0],
-    ['confirmed', d.nodes?.confirmed ?? 0],
-    ['drafts', d.nodes?.draft ?? 0],
-    ['supernodes', d.supernodes ?? 0],
-    ['edges', d.edges ?? 0],
-  ];
-}
-
-export function memorySearchUrl(query: string, type?: string): string {
-  const params = new URLSearchParams();
-  if (query.trim()) params.set('q', query.trim());
-  if (type) params.set('type', type);
-  return `/api/memory/search?${params.toString()}`;
-}
-
-export function MemorySearchForm({ query, onQueryChange, type, onTypeChange, onSubmit, searching }: { query: string; onQueryChange: (value: string) => void; type: string; onTypeChange: (value: string) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; searching: boolean }) {
-  return (
-    <form className="mem-search" onSubmit={onSubmit}>
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        placeholder="search confirmed memory…"
-        aria-label="search memory"
-      />
-      <select value={type} onChange={(event) => onTypeChange(event.target.value)} aria-label="filter by type">
-        <option value="">any type</option>
-        {Object.entries(TYPE_LABEL).map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
-        ))}
-      </select>
-      <button type="submit" disabled={searching} aria-busy={searching}>
-        {searching ? 'Searching…' : 'Search'}
-      </button>
-    </form>
-  );
-}
-
-export function MemorySearchResults({ results }: { results: MemorySearchResult[] | null | undefined }) {
-  if (!results?.length) return null;
-  return (
-    <div className="mem-results" role="region" aria-label="Memory search results" tabIndex={0}>
-      <ol className="mem-result-list">
-        {results.map((r) => (
-          <li key={r.id}>
-            <article className="mem-result">
-              <dl className="mem-result-meta">
-                <div><dt>scope</dt><dd>project</dd></div>
-                <div><dt>type</dt><dd className="mem-result-type">{r.type}</dd></div>
-                <div><dt>score</dt><dd>{typeof r.score === 'number' ? r.score.toFixed(3) : '—'}</dd></div>
-                <div><dt>timestamp</dt><dd><time dateTime={r.ts == null ? undefined : new Date(r.ts).toISOString()}>{fmtTs(r.ts)}</time></dd></div>
-              </dl>
-              <div className="mem-result-copy">
-                {['preference', 'atom', 'supernode'].includes(r.type) && <p className="mem-legacy-record-label">{r.type === 'preference' ? 'Project · legacy preference' : 'Legacy project record'}</p>}
-                <h4><span className="mem-result-label">intent</span>{r.intent}</h4>
-                <p><span className="mem-result-label">summary</span>{r.summary}</p>
-              </div>
-            </article>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-export function MemorySummary({ data }: { data: MemorySummaryData | null | undefined }) {
-  const rows = memorySummaryRows(data);
-  if (!rows.length) return null;
-  return (
-    <div className="mem-summary">
-      <dl className="mem-summary-details" aria-label="Project memory counts">
-        {rows.map(([label, val]) => (
-          <div key={label} className="mem-summary-row">
-            <dt>{label}</dt>
-            <dd>{val}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-export function RecallObservability({ data }: { data: RecallPayload | null | undefined }) {
-  const events = Array.isArray(data?.recalls) ? data.recalls : [];
-  if (!events.length) return <p>No recall events recorded.</p>;
-  const relevanceText = (relevance: number | number[] | null | undefined) => Array.isArray(relevance)
-    ? relevance.length ? relevance.map((score) => typeof score === 'number' && Number.isFinite(score) ? score.toFixed(3) : '—').join(', ') : '—'
-    : relevance ?? '—';
-  return <section aria-label="Recall observability">
-    <h4>Contextual recall activity</h4>
-    <ul>{events.map((event, index) => <li key={`${event.ts}-${index}`}>
-       <strong>{RECALL_TRIGGERS.has(event.event) ? event.event : 'unknown'}</strong>: {event.selected} selected, {event.injected} injected, {event.discarded} discarded
-      {' · '}relevance scores <span aria-label={`Relevance scores: ${relevanceText(event.relevance)}`}>{relevanceText(event.relevance)}</span> · {event.estimatedTokens ?? '—'} estimated tokens
-      {' · '}dedup {event.dedup} · {event.latencyMs ?? '—'} ms
-      {' · '}provider health {['available', 'unavailable', 'not_configured'].includes(event.providerHealth) ? event.providerHealth : 'not_configured'}
-      {' · '}strategy {['lexical', 'semantic', 'hybrid'].includes(event.strategy) ? event.strategy : 'lexical'}
-      {' · '}index {event.index?.indexed ?? 0} indexed, {event.index?.pending ?? 0} pending, {event.index?.bytes ?? 0} bytes
-      {' · '}embedding {event.embeddingLatencyMs ?? 0} ms, retrieval {event.retrievalLatencyMs ?? 0} ms
-      {' · '}cache {event.cacheHits ?? 0} hits ({event.cacheRate ?? 0} rate)
-      {' · '}candidates lexical {event.candidateSources?.lexical ?? 0}, semantic {event.candidateSources?.semantic ?? 0}, relation {event.candidateSources?.relation ?? 0}
-      {' · '}reranking scores {relevanceText(event.rerankScores)}
-      {' · '}fallback {['provider_cooldown', 'remote_not_authorized', 'provider_configuration', 'provider_unavailable', 'semantic_unavailable'].includes(event.fallbackReason) ? event.fallbackReason : 'none'}
-      {' · '}{event.estimatedEmbeddedTokens ?? 0} estimated embedded tokens
-      {Object.entries(event.discardReasons || {}).filter(([reason]) => RECALL_DISCARD_REASONS.has(reason)).length > 0 && <span> · discard reasons: {Object.entries(event.discardReasons || {}).filter(([reason]) => RECALL_DISCARD_REASONS.has(reason)).map(([reason, count]) => `${reason} (${count})`).join(', ')}</span>}
-    </li>)}</ul>
-  </section>;
-}
+export { MEMORY_DRAFT_DISCARD_WARNING, MEMORY_PROJECT_TYPES } from './memory/memoryConstants.ts';
+export { reviewMemoryDraft } from './memory/draftReview.ts';
+export { MemoryDraftList } from './memory/MemoryDraftList.tsx';
+export { MemorySummary, memorySummaryRows } from './memory/MemorySummary.tsx';
+export { MemorySearchForm, MemorySearchResults, memorySearchUrl } from './memory/MemorySearch.tsx';
+export { RecallObservability } from './memory/RecallObservability.tsx';
 
 function ProjectKnowledge({ tab, setTab }: { tab: string; setTab: (tab: string) => void }) {
   const projectFetch = useProjectFetch();
