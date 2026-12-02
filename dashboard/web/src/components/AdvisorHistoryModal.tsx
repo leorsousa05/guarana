@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { fmtTs } from '../lib/format.ts';
 import type { Timestamp } from '../lib/format.ts';
+import { META_CELL_CLASS, META_LABEL_CLASS, META_VALUE_CLASS } from './activity/SessionDetail.tsx';
 
 type AdvisorHistoryRow = {
   ts?: Timestamp;
@@ -63,10 +64,10 @@ export function AdvisorHistoryModal({ state, onClose }: AdvisorHistoryModalProps
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="fixed inset-0 bg-[rgba(30,23,16,0.42)] flex items-center justify-center z-[60]" onClick={onClose}>
       <section
         ref={boxRef}
-        className="modal advisor-history-modal"
+        className="relative bg-[color:var(--aril)] border border-ink max-w-[900px] w-[min(900px,94vw)] max-h-[88vh] flex flex-col shadow-[6px_6px_0_rgba(30,23,16,0.2)] overscroll-contain [@media(max-width:375px)]:w-full [@media(max-width:375px)]:max-h-[75vh]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="advisor-history-title"
@@ -74,28 +75,29 @@ export function AdvisorHistoryModal({ state, onClose }: AdvisorHistoryModalProps
         onClick={(event) => event.stopPropagation()}
         onKeyDown={onKeyDown}
       >
-        <header className="specs-modal-head">
-          <h2 id="advisor-history-title">Advisor history</h2>
-          <button type="button" className="modal-close" onClick={onClose}>close</button>
+        <header className="flex items-start justify-between gap-4 border-b border-[color:var(--hairline)] pt-[0.8rem] px-4 pb-[0.65rem]">
+          <h2 id="advisor-history-title" className="m-0 font-display font-semibold text-[1rem] leading-[normal] [overflow-wrap:anywhere]">Advisor history</h2>
+          {/* modal-close stays as the focus hook (see the querySelector above); m-0! overrides its shared margin. */}
+          <button type="button" className="modal-close flex-none m-0!" onClick={onClose}>close</button>
         </header>
-        <div className="modal-body">
-          {state.error ? <p className="activity-error" role="alert">Unable to load Advisor history.</p> : null}
-          {!state.data && !state.error ? <p className="loading" role="status">Loading Advisor history…</p> : null}
+        <div className="max-h-[65vh] overflow-y-auto overscroll-contain px-4">
+          {state.error ? <p className="text-[color:var(--guarana)]" role="alert">Unable to load Advisor history.</p> : null}
+          {!state.data && !state.error ? <p className="opacity-60" role="status">Loading Advisor history…</p> : null}
           {state.data && !state.data.history?.length ? <p role="status">No Advisor calls observed.</p> : null}
           {!!state.data?.history?.length && (
-            <ol className="advisor-history-list">
+            <ol className="list-none p-0 m-0">
               {state.data.history.map((row, index) => (
-                <li key={row.callID || row.childSessionID || `${row.ts}-${index}`}>
-                  <div className="advisor-history-row-head">
-                    <time dateTime={row.ts ? new Date(row.ts).toISOString() : undefined}>{fmtTs(row.ts)}</time>
-                    <span className={`activity-status activity-status--${row.status}`}>{row.status}</span>
+                <li key={row.callID || row.childSessionID || `${row.ts}-${index}`} className="border-b border-[color:var(--hairline)] py-[0.8rem]">
+                  <div className="flex justify-between items-baseline gap-[0.6rem] mb-[0.55rem]">
+                    <time className="text-[0.76rem]" dateTime={row.ts ? new Date(row.ts).toISOString() : undefined}>{fmtTs(row.ts)}</time>
+                    <span className={`activity-status--${row.status} text-[0.68rem] uppercase tracking-[0.04em]`}>{row.status}</span>
                   </div>
-                  <dl className="activity-meta-grid">
-                    <div><dt>child</dt><dd>{row.childSessionID || 'not reported'}</dd></div>
-                    <div><dt>Why Advisor was called</dt><dd>{row.reason || 'Reason not recorded'}</dd></div>
-                    {row.parentSessionID && <div><dt>parent</dt><dd>{row.parentSessionID}</dd></div>}
-                    {row.callID && <div><dt>call</dt><dd>{row.callID}</dd></div>}
-                    <div><dt>observed model</dt><dd>{[row.providerID, row.modelID, row.variant].filter(Boolean).join(' / ') || 'not reported'}</dd></div>
+                  <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-[0.7rem_1.1rem] m-0 text-[0.78rem] tabular-nums">
+                    <div className={META_CELL_CLASS}><dt className={META_LABEL_CLASS}>child</dt><dd className={META_VALUE_CLASS}>{row.childSessionID || 'not reported'}</dd></div>
+                    <div className={META_CELL_CLASS}><dt className={META_LABEL_CLASS}>Why Advisor was called</dt><dd className={META_VALUE_CLASS}>{row.reason || 'Reason not recorded'}</dd></div>
+                    {row.parentSessionID && <div className={META_CELL_CLASS}><dt className={META_LABEL_CLASS}>parent</dt><dd className={META_VALUE_CLASS}>{row.parentSessionID}</dd></div>}
+                    {row.callID && <div className={META_CELL_CLASS}><dt className={META_LABEL_CLASS}>call</dt><dd className={META_VALUE_CLASS}>{row.callID}</dd></div>}
+                    <div className={META_CELL_CLASS}><dt className={META_LABEL_CLASS}>observed model</dt><dd className={META_VALUE_CLASS}>{[row.providerID, row.modelID, row.variant].filter(Boolean).join(' / ') || 'not reported'}</dd></div>
                   </dl>
                 </li>
               ))}

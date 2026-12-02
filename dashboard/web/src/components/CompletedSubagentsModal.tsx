@@ -1,5 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import {
+  AGENT_LIST_CLASS,
+  AGENT_ROW_BUTTON_CLASS,
+  AGENT_ROW_DETAIL_CLASS,
+  AGENT_ROW_NAME_CLASS,
+  AGENT_ROW_SELECTED_CLASS,
+  AGENT_ROW_STATUS_CLASS,
+} from './activity/AgentSessionTree.tsx';
 
 export interface CompletedSubagentRow {
   sessionID: string;
@@ -71,13 +79,13 @@ export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelect
     }
   };
 
-  return <div className="modal-backdrop" onClick={(event) => {
+  return <div className="fixed inset-0 bg-[rgba(30,23,16,0.42)] flex items-center justify-center z-[60]" onClick={(event) => {
     if (event.target === event.currentTarget) close();
   }}>
     <section
       id="completed-subagents-dialog"
       ref={boxRef}
-      className="modal modal--specs completed-subagents-modal"
+      className="relative flex flex-col bg-[color:var(--aril)] border border-ink max-w-[760px] w-[min(760px,94vw)] max-h-[88vh] shadow-[6px_6px_0_rgba(30,23,16,0.2)] overscroll-contain [@media(max-width:375px)]:w-full [@media(max-width:375px)]:max-h-[75vh]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="completed-subagents-title"
@@ -85,32 +93,33 @@ export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelect
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
-      <header className="specs-modal-head">
+      <header className="flex items-start justify-between gap-4 border-b border-[color:var(--hairline)] pt-[0.8rem] px-4 pb-[0.65rem]">
         <div>
-          <h2 id="completed-subagents-title">Completed subagent history</h2>
-          <p id="completed-subagents-description">{totalCount} completed or terminal subagents, newest observed first.</p>
+          <h2 id="completed-subagents-title" className="m-0 font-display font-semibold text-[1rem] leading-[normal] [overflow-wrap:anywhere]">Completed subagent history</h2>
+          <p id="completed-subagents-description" className="mt-[0.25rem] mb-0 text-[0.72rem] opacity-75">{totalCount} completed or terminal subagents, newest observed first.</p>
         </div>
-        <button type="button" className="modal-close" onClick={close}>close</button>
+        {/* modal-close stays as the focus hook (see the querySelector above); m-0! overrides its shared margin. */}
+        <button type="button" className="modal-close flex-none m-0!" onClick={close}>close</button>
       </header>
-      <div className="modal-body specs-modal-body">
-        {totalCount > recentRows.length && <p className="activity-completed-limit">Showing the 20 most recently observed.</p>}
+      <div className="flex-1 min-h-0 max-h-none overflow-y-auto overscroll-contain pt-[0.8rem] px-4 pb-4">
+        {totalCount > recentRows.length && <p className="mt-[0.2rem] mb-[0.45rem] text-[0.68rem] opacity-75">Showing the 20 most recently observed.</p>}
         {!recentRows.length && <p role="status">No completed subagents observed.</p>}
-        {!!recentRows.length && <ul className="activity-agent-list completed-subagents-list" aria-label="Completed subagents">
+        {!!recentRows.length && <ul className={AGENT_LIST_CLASS} aria-label="Completed subagents">
           {recentRows.map((row) => <li key={row.sessionID} className="activity-agent-node">
             <button
               type="button"
-              className={`activity-agent-button${row.selected ? ' activity-agent-button--selected' : ''}`}
+              className={`${AGENT_ROW_BUTTON_CLASS}${row.selected ? ` ${AGENT_ROW_SELECTED_CLASS}` : ''}`}
               aria-pressed={row.selected}
               onClick={() => {
                 onSelectSession(row.sessionID);
                 close();
               }}
             >
-              <span className="activity-agent-name">{row.agent} · <code>{row.sessionID}</code></span>
-              <span className={`activity-status activity-status--${row.status}`}>{row.status}</span>
-              <span className="activity-agent-activity">{row.activity}</span>
-              <span className="activity-agent-time">Started · {row.started} · elapsed {row.elapsed}</span>
-              <span className="activity-agent-time">{row.terminalTime}</span>
+              <span className={AGENT_ROW_NAME_CLASS}>{row.agent} · <code>{row.sessionID}</code></span>
+              <span className={`activity-status--${row.status} ${AGENT_ROW_STATUS_CLASS}`}>{row.status}</span>
+              <span className={AGENT_ROW_DETAIL_CLASS}>{row.activity}</span>
+              <span className={AGENT_ROW_DETAIL_CLASS}>Started · {row.started} · elapsed {row.elapsed}</span>
+              <span className={AGENT_ROW_DETAIL_CLASS}>{row.terminalTime}</span>
             </button>
           </li>)}
         </ul>}

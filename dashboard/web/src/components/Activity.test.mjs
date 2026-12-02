@@ -67,7 +67,7 @@ test('Activity presents a live execution workbench with compact supporting signa
   assert.match(html, /Agent sessions/);
   assert.match(html, /Selected session/);
   assert.match(html, /Aggregates · observed/);
-  assert.match(html, /activity-agent-list/);
+  assert.match(html, /list-none m-0 p-0 border-t border-ink/);
   assert.match(html, /advisor-child/);
   assert.match(html, /Completed history · 1/);
   assert.match(html, /aria-haspopup="dialog"[^>]*aria-expanded="false"/);
@@ -91,11 +91,11 @@ test('Activity presents a live execution workbench with compact supporting signa
   assert.match(html, /Loading live telemetry/);
   assert.doesNotMatch(html, /root-0/);
   assert.ok(html.indexOf('root-1') < html.indexOf('advisor-child'));
-  assert.ok(html.slice(html.indexOf('<code>root-1</code>'), html.indexOf('<code>advisor-child</code>')).includes('</button><ul><li'));
+  assert.ok(html.slice(html.indexOf('<code>root-1</code>'), html.indexOf('<code>advisor-child</code>')).includes('</button><ul class="list-none m-0 p-0 ml-[0.55rem] border-l border-[color:var(--hairline)]"><li'));
   assert.ok(html.indexOf('Agent sessions') < html.indexOf('Selected session'));
   assert.ok(html.indexOf('Selected session') < html.indexOf('Workflow status'));
-  assert.match(html, /activity-live-workbench/);
-  assert.match(html, /activity-description/);
+  assert.match(html, /class="grid grid-cols-\[minmax\(0,0\.85fr\)_minmax\(0,1\.15fr\)\] items-start/);
+  assert.match(html, /class="max-w-\[58ch\] mt-\[0\.45rem\] mb-0 text-\[0\.78rem\] leading-\[1\.5\] opacity-\[0\.78\]"/);
 
   const busyHtml = render(React.createElement(Activity, {
     summary: { runs: [{ sessionID: 'running-root', start: 100, end: 125, status: 'busy', toolCalls: 1, tokens: 2, errors: 0 }] },
@@ -209,7 +209,7 @@ test('OpenCode count is authoritative while Activity preserves telemetry details
     workflow: {},
     openCodeState: { data: { available: true, runningCount: 2 }, error: null },
   }));
-  assert.match(positiveWithoutDetails, /<strong>2<\/strong> running subagents/);
+  assert.match(positiveWithoutDetails, /<strong class="text-\[color:var\(--guarana\)\] font-mono font-bold text-\[1\.15rem\] leading-\[normal\]">2<\/strong> running subagents/);
   assert.match(positiveWithoutDetails, /role="status">\s*OpenCode reports 2 active subagents; telemetry details are not available\./);
   assert.doesNotMatch(positiveWithoutDetails, /No active subagents|Selected session/);
   assert.match(positiveWithoutDetails, /Current root session/);
@@ -219,7 +219,7 @@ test('OpenCode count is authoritative while Activity preserves telemetry details
     workflow: {},
     openCodeState: { data: { available: true, runningCount: 0 }, error: null },
   }));
-  assert.match(authoritativeZero, /<strong>0<\/strong> running subagents/);
+  assert.match(authoritativeZero, /<strong class="text-\[color:var\(--guarana\)\] font-mono font-bold text-\[1\.15rem\] leading-\[normal\]">0<\/strong> running subagents/);
   assert.match(authoritativeZero, /No active subagents/);
   assert.match(authoritativeZero, /Agent sessions/);
   assert.doesNotMatch(authoritativeZero, /Selected session|active-child/);
@@ -232,7 +232,7 @@ test('OpenCode count is authoritative while Activity preserves telemetry details
     { data: { available: true, runningCount: 5 }, error: 'PRIVATE_NETWORK_ERROR' },
   ]) {
     const fallback = render(React.createElement(ActivityContent, { summary, workflow: {}, openCodeState }));
-    assert.match(fallback, /<strong>1<\/strong> running subagents/);
+    assert.match(fallback, /<strong class="text-\[color:var\(--guarana\)\] font-mono font-bold text-\[1\.15rem\] leading-\[normal\]">1<\/strong> running subagents/);
     assert.match(fallback, /Agent sessions/);
     assert.match(fallback, /active-child/);
     assert.match(fallback, /Selected session/);
@@ -342,7 +342,7 @@ test('OpenCode active workers are selectable, privacy-safe, and distinct from te
   }));
   assert.match(emptyTimeline, /No matching telemetry activity observed for this worker\./);
   assert.doesNotMatch(emptyTimeline, /PRIVATE_RAW_SESSION_ID|PRIVATE_PARENT_ID/);
-  assert.doesNotMatch(emptyTimeline, /<ol class="activity-event-list"/);
+  assert.doesNotMatch(emptyTimeline, /<ol class="list-none p-0 m-0"/);
 });
 
 test('terminal timestamps use statusTs only for terminal states; nonterminal states stay last-observed', async (t) => {
@@ -500,7 +500,7 @@ test('Activity omits workflow task payload while retaining Advisor reason metada
     history: { data: { history: [] } }, onShowHistory() {},
   }));
   assert.doesNotMatch(activityHtml, /task detail/);
-  assert.ok(advisorHtml.includes(`<dd>${reason}</dd>`));
+  assert.ok(advisorHtml.includes(`<dd class="m-0 [overflow-wrap:anywhere] text-[0.86rem] leading-[1.5]">${reason}</dd>`));
   assert.doesNotMatch(activityHtml, /activity-text-disclosure|activity-task-summary|activity-reason-summary/);
 });
 
@@ -535,5 +535,5 @@ test('Advisor history modal exposes safe metadata and retains Escape/focus behav
   assert.match(source, /event\.key === 'Escape'/);
   assert.match(source, /event\.shiftKey/);
   assert.match(source, /previous\?\.focus\?\./);
-  assert.match(html, /type="button" class="modal-close"/);
+  assert.match(html, /type="button" class="modal-close flex-none m-0!"/);
 });

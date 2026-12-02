@@ -6,7 +6,15 @@ import type { PollState } from '../hooks/usePoll.ts';
 import { AgentMemoryDetailsModal } from './AgentMemoryDetailsModal.tsx';
 import { executionActivityIcon } from './agent-memory/icons.tsx';
 import { ExecutionActivityFlow, ExecutionGraph, ExecutionManager } from './agent-memory/ExecutionGraph.tsx';
-import { MemoryContextContent, MemoryRecallContent, RecentSessionHistory, SubagentGroups } from './agent-memory/MemoryPanels.tsx';
+import {
+  MemoryContextContent,
+  MemoryRecallContent,
+  RecentSessionHistory,
+  SubagentGroups,
+  WIDGET_ALERT_STATE_CLASS,
+  WIDGET_SCROLL_CLASS,
+  WIDGET_STATE_CLASS,
+} from './agent-memory/MemoryPanels.tsx';
 import { formatExecutionDuration, sessionDateTime, sessionLastObserved, succeededRunTimestamp, isExpiredUsedTool, isExpiredSucceededObservation, isExpiryEligibleEvent, parseObservedTimestamp } from './agent-memory/timeline.ts';
 import { managerModelLabel, safeActivityType, safeInjectionReason, safeSkillLabel, safeToolLabel, safeWorkerRole, workerRoleIcon, workerRoleLabel } from './agent-memory/safety.ts';
 import {
@@ -39,6 +47,22 @@ import type {
   SessionRun,
   WorkerSignature,
 } from './agent-memory/types.ts';
+
+// Utility strings sit beside the legacy hook names, which tests query and style.css still targets.
+const KICKER_CLASS = 'text-[color:var(--am-amber-text)] font-mono text-[0.58rem] leading-[normal] tracking-[0.09em]';
+const HEADING_CLASS = 'flex items-center justify-between gap-4 flex-none min-w-0 [@media(max-width:760px)]:flex-col [@media(max-width:760px)]:items-start [@media(max-width:760px)]:gap-[0.25rem]';
+const HEADING_TEXT_CLASS = 'm-0 text-[color:var(--am-muted)] text-[0.76rem] text-right [@media(max-width:760px)]:text-left';
+const LAYOUT_CLASS = "flex-1 grid grid-cols-[minmax(10rem,0.68fr)_minmax(0,2.7fr)_minmax(11rem,0.72fr)] grid-rows-[minmax(8rem,0.85fr)_minmax(0,1fr)_minmax(0,1.15fr)] [grid-template-areas:'subagents_execution_memory'_'recent_execution_memory'_'recent_execution_memory'] items-stretch gap-[0.55rem] min-w-0 min-h-0 [@media(max-width:760px)]:grid-cols-[minmax(0,1fr)] [@media(max-width:760px)]:grid-rows-[auto] [@media(max-width:760px)]:[grid-template-areas:none] [@media(max-width:760px)]:gap-[0.6rem] [@media(max-width:760px)]:[&>*]:[grid-area:auto]";
+const WIDGET_CLASS = 'flex flex-col min-w-0 min-h-0 overflow-hidden border border-[color:var(--am-line)] bg-[color:var(--am-panel)] [@media(max-width:760px)]:min-h-[8rem] [@media(max-width:760px)]:overflow-visible';
+const WIDGET_HEADING_CLASS = 'flex items-center justify-between gap-[0.5rem] flex-none min-w-0 py-[0.5rem] px-[0.65rem] border-b border-[color:var(--am-line)] bg-[color:var(--am-panel-alt)]';
+const EXECUTION_HEADING_CLASS = 'flex items-center justify-between gap-[0.5rem] flex-none min-w-0 py-[0.7rem] px-[0.8rem] border-b border-[color:var(--am-line)] bg-[color:var(--am-panel)]';
+const WIDGET_TITLE_CLASS = 'flex items-center gap-[0.38rem] min-w-0 mt-[0.12rem]';
+const WIDGET_TITLE_H2_CLASS = 'm-0 min-w-0 text-[0.9rem] leading-[1.2] [overflow-wrap:anywhere]';
+const EXECUTION_TITLE_H2_CLASS = 'm-0 min-w-0 text-[1.05rem] leading-[1.2] [overflow-wrap:anywhere]';
+const WIDGET_ICON_CLASS = 'text-[color:var(--am-green)] [flex:0_0_1.05rem] w-[1.05rem] h-[1.05rem] [stroke-width:1.8]';
+const WIDGET_STATUS_CLASS = '[flex:0_1_auto] border-l border-[color:var(--am-line-strong)] pl-[0.35rem] text-[color:var(--am-secondary)] font-mono text-[0.58rem] leading-[1.25] text-right';
+const EXECUTION_GRAPH_CLASS = 'flex flex-col gap-[0.35rem] flex-1 min-h-0 p-[0.65rem] overflow-hidden [@media(max-width:760px)]:[flex:none] [@media(max-width:760px)]:h-[20rem] [@media(max-width:760px)]:min-h-[20rem] [@media(max-width:760px)]:p-[0.55rem]';
+const WIDGET_ACTION_CLASS = 'self-start mt-[0.15rem] mx-[0.55rem] mb-[0.5rem] py-[0.4rem] px-[0.55rem] text-[color:var(--am-text)] bg-[color:var(--am-panel-alt)] border border-[color:var(--am-green)] font-mono text-[0.66rem] leading-[normal] cursor-pointer focus-visible:outline-3 focus-visible:outline-[color:var(--am-amber)] focus-visible:outline-offset-2';
 
 interface AgentMemoryProps {
   summary?: { runs?: SessionRun[] } | null;
@@ -132,65 +156,65 @@ export function AgentMemory({ summary, summaryError, summaryLoading, events = []
   };
 
   return <section className="agent-memory" aria-labelledby="agent-memory-title">
-    <header className="agent-memory-heading">
-      <div><p className="agent-memory-kicker">OPERATION / LIVE SYSTEM</p><h1 id="agent-memory-title">Agent + Memory</h1></div>
-      <p>Observed worker activity, session history, and independent memory context.</p>
+    <header className={`${HEADING_CLASS} agent-memory-heading`}>
+      <div><p className={`${KICKER_CLASS} agent-memory-kicker`}>OPERATION / LIVE SYSTEM</p><h1 id="agent-memory-title" className="m-0 text-[1.35rem] leading-[1.15] tracking-[-0.04em]">Agent + Memory</h1></div>
+      <p className={HEADING_TEXT_CLASS}>Observed worker activity, session history, and independent memory context.</p>
     </header>
-    <div className="agent-memory-layout">
+    <div className={`${LAYOUT_CLASS} agent-memory-layout`}>
       <section className="agent-execution agent-widget" aria-labelledby="agent-execution-title">
-        <header className="agent-widget-heading">
-          <div><span className="agent-memory-kicker">LIVE / OBSERVED LINKS</span><div className="agent-widget-title">
-            <Activity className="agent-widget-icon" aria-hidden="true" focusable="false" />
-            <h2 id="agent-execution-title">Execution graph</h2>
+        <header className={`${EXECUTION_HEADING_CLASS} agent-widget-heading`}>
+          <div><span className={`${KICKER_CLASS} agent-memory-kicker`}>LIVE / OBSERVED LINKS</span><div className={`${WIDGET_TITLE_CLASS} agent-widget-title`}>
+            <Activity className={`${WIDGET_ICON_CLASS} agent-widget-icon`} aria-hidden="true" focusable="false" />
+            <h2 className={EXECUTION_TITLE_H2_CLASS} id="agent-execution-title">Execution graph</h2>
           </div></div>
-          <span className="agent-widget-status">{graphState === 'unavailable' ? 'Unavailable' : graphState === 'loading' ? 'Loading' : `${execution.workers.length} active`}</span>
+          <span className={`${WIDGET_STATUS_CLASS} agent-widget-status`}>{graphState === 'unavailable' ? 'Unavailable' : graphState === 'loading' ? 'Loading' : `${execution.workers.length} active`}</span>
         </header>
-        <div className="agent-execution-graph">
+        <div className={`${EXECUTION_GRAPH_CLASS} agent-execution-graph`}>
           <ExecutionGraph execution={execution} graphState={graphState} recalls={recallEvents} />
         </div>
         <ExecutionActivityFlow events={execution.flow} state={graphState} />
       </section>
-      <section className="agent-subagents agent-widget" aria-labelledby="agent-subagents-title">
-        <header className="agent-widget-heading">
-          <div><span className="agent-memory-kicker">CURRENT WORK</span><div className="agent-widget-title">
-            <Network className="agent-widget-icon" aria-hidden="true" focusable="false" />
-            <h2 id="agent-subagents-title">Subagents</h2>
+      <section className={`${WIDGET_CLASS} [grid-area:subagents] agent-subagents agent-widget`} aria-labelledby="agent-subagents-title">
+        <header className={`${WIDGET_HEADING_CLASS} agent-widget-heading`}>
+          <div><span className={`${KICKER_CLASS} agent-memory-kicker`}>CURRENT WORK</span><div className={`${WIDGET_TITLE_CLASS} agent-widget-title`}>
+            <Network className={`${WIDGET_ICON_CLASS} agent-widget-icon`} aria-hidden="true" focusable="false" />
+            <h2 className={WIDGET_TITLE_H2_CLASS} id="agent-subagents-title">Subagents</h2>
           </div></div>
-          <span className="agent-widget-status">{activeAgents.data?.available === false || activeAgents.error ? 'Unavailable' : !activeAgents.data ? 'Loading' : `${execution.workers.length} active`}</span>
+          <span className={`${WIDGET_STATUS_CLASS} agent-widget-status`}>{activeAgents.data?.available === false || activeAgents.error ? 'Unavailable' : !activeAgents.data ? 'Loading' : `${execution.workers.length} active`}</span>
         </header>
         {activeAgents.data?.available === false || activeAgents.error
-          ? <p className="agent-widget-state" role="status">Current subagent state could not be observed.</p>
+          ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">Current subagent state could not be observed.</p>
           : !activeAgents.data
-            ? <p className="agent-widget-state" role="status">Loading current subagent state…</p>
+            ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">Loading current subagent state…</p>
             : !execution.workers.length
-              ? <p className="agent-widget-state" role="status">No active subagents reported.</p>
-              : <div className="agent-widget-scroll" role="region" aria-label="Active subagents" tabIndex={0}>
+              ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">No active subagents reported.</p>
+              : <div className={`${WIDGET_SCROLL_CLASS} agent-widget-scroll`} role="region" aria-label="Active subagents" tabIndex={0}>
                 <SubagentGroups workers={execution.workers} recalls={recallEvents} />
               </div>}
       </section>
-      <section className="agent-recent agent-widget" aria-labelledby="agent-recent-title">
-        <header className="agent-widget-heading">
-          <div><span className="agent-memory-kicker">SESSION HISTORY</span><div className="agent-widget-title">
-            <Clock3 className="agent-widget-icon" aria-hidden="true" focusable="false" />
-            <h2 id="agent-recent-title">Recent sessions</h2>
+      <section className={`${WIDGET_CLASS} [grid-area:recent] agent-recent agent-widget`} aria-labelledby="agent-recent-title">
+        <header className={`${WIDGET_HEADING_CLASS} agent-widget-heading`}>
+          <div><span className={`${KICKER_CLASS} agent-memory-kicker`}>SESSION HISTORY</span><div className={`${WIDGET_TITLE_CLASS} agent-widget-title`}>
+            <Clock3 className={`${WIDGET_ICON_CLASS} agent-widget-icon`} aria-hidden="true" focusable="false" />
+            <h2 className={WIDGET_TITLE_H2_CLASS} id="agent-recent-title">Recent sessions</h2>
           </div></div>
-          <span className="agent-widget-status">{summaryLoading ? 'Loading' : summaryError ? 'Unavailable' : `${map.recentRuns.length} observed`}</span>
+          <span className={`${WIDGET_STATUS_CLASS} agent-widget-status`}>{summaryLoading ? 'Loading' : summaryError ? 'Unavailable' : `${map.recentRuns.length} observed`}</span>
         </header>
-        {summaryLoading ? <p className="agent-widget-state" role="status">Loading session history…</p>
-          : summaryError ? <p className="agent-widget-state" role="alert">Session history unavailable.</p>
-            : !recentRuns.length ? <p className="agent-widget-state" role="status">No recent sessions observed.</p>
+        {summaryLoading ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">Loading session history…</p>
+          : summaryError ? <p className={`${WIDGET_ALERT_STATE_CLASS} agent-widget-state`} role="alert">Session history unavailable.</p>
+            : !recentRuns.length ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">No recent sessions observed.</p>
               : <RecentSessionHistory runs={recentRuns} />}
-        {!summaryLoading && !summaryError && recentLimit < map.recentRuns.length && <button className="agent-widget-action" type="button" onClick={() => setRecentLimit((limit) => limit + 12)}>Show older sessions</button>}
+        {!summaryLoading && !summaryError && recentLimit < map.recentRuns.length && <button className={`${WIDGET_ACTION_CLASS} agent-widget-action`} type="button" onClick={() => setRecentLimit((limit) => limit + 12)}>Show older sessions</button>}
       </section>
-      <section className="agent-memory-column agent-widget" aria-label="Memory context and recall">
-        <div className="agent-memory-column-scroll agent-widget-scroll" role="region" aria-label="Memory context and recall details" tabIndex={0}>
-          <section className="agent-memory-context" aria-labelledby="agent-memory-context-title">
-            <header className="agent-widget-heading">
-              <div><span className="agent-memory-kicker">OBSERVED GRAPH</span><div className="agent-widget-title">
-                <Brain className="agent-widget-icon" aria-hidden="true" focusable="false" />
-                <h2 id="agent-memory-context-title">Memory context</h2>
+      <section className={`${WIDGET_CLASS} [grid-area:memory] agent-memory-column agent-widget`} aria-label="Memory context and recall">
+        <div className={`${WIDGET_SCROLL_CLASS} agent-memory-column-scroll agent-widget-scroll`} role="region" aria-label="Memory context and recall details" tabIndex={0}>
+          <section className="min-w-0 border-b border-[color:var(--am-line)] agent-memory-context" aria-labelledby="agent-memory-context-title">
+            <header className={`${WIDGET_HEADING_CLASS} agent-widget-heading`}>
+              <div><span className={`${KICKER_CLASS} agent-memory-kicker`}>OBSERVED GRAPH</span><div className={`${WIDGET_TITLE_CLASS} agent-widget-title`}>
+                <Brain className={`${WIDGET_ICON_CLASS} agent-widget-icon`} aria-hidden="true" focusable="false" />
+                <h2 className={WIDGET_TITLE_H2_CLASS} id="agent-memory-context-title">Memory context</h2>
               </div></div>
-              <span className="agent-widget-status">{memoryItems.length} nodes</span>
+              <span className={`${WIDGET_STATUS_CLASS} agent-widget-status`}>{memoryItems.length} nodes</span>
             </header>
             <MemoryContextContent
               memoryItems={memoryItems}
@@ -205,14 +229,14 @@ export function AgentMemory({ summary, summaryError, summaryLoading, events = []
               onSelect={selectMemory}
             />
           </section>
-          <section className="agent-recall" aria-labelledby="agent-recall-title">
-            <header className="agent-widget-heading">
-              <div><span className="agent-memory-kicker">INDEPENDENT HISTORY</span><div className="agent-widget-title">
-                <Search className="agent-widget-icon" aria-hidden="true" focusable="false" />
-                <h2 id="agent-recall-title">Memory recall</h2>
+          <section className="min-w-0 [@media(max-width:760px)]:min-h-0 agent-recall" aria-labelledby="agent-recall-title">
+            <header className={`${WIDGET_HEADING_CLASS} agent-widget-heading`}>
+              <div><span className={`${KICKER_CLASS} agent-memory-kicker`}>INDEPENDENT HISTORY</span><div className={`${WIDGET_TITLE_CLASS} agent-widget-title`}>
+                <Search className={`${WIDGET_ICON_CLASS} agent-widget-icon`} aria-hidden="true" focusable="false" />
+                <h2 className={WIDGET_TITLE_H2_CLASS} id="agent-recall-title">Memory recall</h2>
               </div></div>
             </header>
-            <div className="agent-recall-content">
+            <div className="pb-[0.35rem] agent-recall-content">
               <MemoryRecallContent
                 recalls={recallEvents}
                 state={recalls.error || recalls.data?.error ? 'unavailable' : !recalls.data ? 'loading' : 'ready'}
