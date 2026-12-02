@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
@@ -125,11 +124,17 @@ test('active-vs-total visual exposes an accessible meter without a fabricated pe
   assert.match(html, /role="meter" aria-label="Active sessions among observed sessions" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 active of 2 observed sessions"/);
   assert.match(html, /role="group" aria-label="Session aggregates"/);
   assert.match(html, /role="group" aria-label="Latest telemetry signals"/);
-  assert.match(html, /class="operation-pulse-meter-fill" style="width:50%"/);
+  assert.match(html, /<span class="[^"]*" style="width:50%" aria-hidden="true"><\/span>/);
   assert.doesNotMatch(html, />\s*50%\s*</);
+});
 
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  assert.match(css, /\.operation-pulse-content\s*\{[^}]*min-width:\s*0/s);
-  assert.match(css, /\.operation-pulse-list li\s*\{[^}]*min-width:\s*0/s);
-  assert.match(css, /overflow-wrap:\s*anywhere/);
+test('pulse keeps long signal labels and the empty meter from overflowing their columns', () => {
+  const html = render({
+    summary: { runs: [] },
+    events: [{ ts: 1000, type: 'tool', ok: true }],
+    summaryLoading: false,
+  });
+  assert.match(html, /<div class="min-w-0" role="group" aria-label="Session aggregates">/);
+  assert.match(html, /<span class="min-w-0 \[overflow-wrap:anywhere\]">Tool call<\/span>/);
+  assert.match(html, /<div class="[^"]*\[&amp;&gt;span\]:w-0"[^>]*role="img"/);
 });

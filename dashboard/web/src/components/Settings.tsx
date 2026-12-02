@@ -16,6 +16,14 @@ import type {
   SettingsScopeResponse,
 } from './settings/types.ts';
 
+const SETTINGS_TAB_BASE_CLASS = 'min-w-0 min-h-[2.75rem] border-0 border-b-2 mb-[-1px] bg-transparent px-[0.25rem] py-[0.45rem] font-display font-semibold text-[0.7rem] leading-[normal] text-center uppercase tracking-[0.06em] [overflow-wrap:anywhere] cursor-pointer hover:border-b-ink [@media(max-width:480px)]:text-[0.64rem] [@media(max-width:480px)]:tracking-[0.035em]';
+
+// Active and inactive tabs set the same properties, so each state gets its own
+// colors rather than overriding one with the other.
+function settingsTabClass(active: boolean) {
+  return `${SETTINGS_TAB_BASE_CLASS} ${active ? 'border-b-[color:var(--guarana)] text-[color:var(--guarana)]' : 'border-b-transparent text-ink'}`;
+}
+
 // Public surface: these helpers are re-exported so importers and tests keep their existing paths.
 export {
   clearScopedField as clearWebField,
@@ -130,11 +138,11 @@ export function Settings({
   const settings = webState || webSettings;
   const workflow = workflowState || workflowSettings;
   return (
-    <section className="settings-page" aria-label="Settings">
-      <h2 className="section-title">Settings</h2>
+    <section className="w-full max-w-[76rem] min-w-0 [&_*]:min-w-0 [overflow-wrap:anywhere] [&_[role='tabpanel'][hidden]]:hidden" aria-label="Settings">
+      <h2 className="font-display text-[1.05rem] font-bold uppercase tracking-[0.06em] mt-6 mb-[0.45rem] pb-[0.3rem] border-b border-[color:var(--hairline)]">Settings</h2>
       <p className="max-w-[68ch] mt-[-0.35rem] mb-[1.1rem] text-[0.76rem] opacity-[0.75]">Project model defaults, workflow automation, and dashboard preferences.</p>
 
-      <div className="settings-tabs" role="tablist" aria-label="Settings sections" onKeyDown={(event) => handleTabKeyDown(event, SETTINGS_TABS.map(([id]) => id), setSettingsTab)}>
+      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-[0.35rem] mb-[0.9rem] border-b border-ink [@media(max-width:480px)]:gap-[0.15rem]" role="tablist" aria-label="Settings sections" onKeyDown={(event) => handleTabKeyDown(event, SETTINGS_TABS.map(([id]) => id), setSettingsTab)}>
         {SETTINGS_TABS.map(([id, label]) => (
           <button
             key={id}
@@ -145,7 +153,7 @@ export function Settings({
             aria-controls={`settings-panel-${id}`}
             aria-selected={settingsTab === id}
             tabIndex={settingsTab === id ? 0 : -1}
-            className={settingsTab === id ? 'settings-tab settings-tab--active' : 'settings-tab'}
+            className={settingsTabClass(settingsTab === id)}
             onClick={() => setSettingsTab(id)}
           >
             {label}

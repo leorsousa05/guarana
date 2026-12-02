@@ -82,7 +82,7 @@ test('project selector exposes accessible names, safe project names, and remove 
   assert.match(html, /Other checkout/);
   assert.match(html, /role="status"/);
   assert.match(fs.readFileSync(path.join(webRoot, 'src/App.tsx'), 'utf8'), /Remove only this project[’']s registry entry\? Project files and settings will remain untouched\./);
-  assert.match(fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8'), /@media \(max-width: 560px\)[\s\S]*project-picker-field select/);
+  assert.match(fs.readFileSync(path.join(webRoot, 'src/tailwind.css'), 'utf8'), /@media \(max-width: 560px\)[\s\S]*project-picker-field select/);
   assert.doesNotMatch(html, /\/home\//);
   assert.doesNotMatch(html, /<option[^>]*>[^<]*prj_/);
 

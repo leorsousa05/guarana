@@ -15,7 +15,7 @@ import {
 import type { Camera, MemoryBubbleMode, Point } from '../lib/memoryBubbleLayout.ts';
 import { MemoryGraphFilters } from './memory/MemoryGraphFilters.tsx';
 import { MemoryGraphIndex } from './memory/MemoryGraphIndex.tsx';
-import { GRAPH_ACTION_CLASS, GRAPH_EMPTY_CLASS, GRAPH_MUTED_CLASS, MEMORY_RELATIONS, NODE_TYPES, RELATION_LABEL, TYPE_CLASS, createRelationshipPayload, deleteRelationshipPayload, filterGlobalPreferenceGraph, filterMemoryGraph, memoryScopeClass, relationshipSuggestions, resolveMemorySelection } from './memory/memoryGraphModel.ts';
+import { GRAPH_ACTION_CLASS, GRAPH_EMPTY_CLASS, GRAPH_MUTED_CLASS, MEMORY_RELATIONS, NODE_TYPES, RELATION_LABEL, TYPE_CLASS, TYPE_TONE, createRelationshipPayload, deleteRelationshipPayload, filterGlobalPreferenceGraph, filterMemoryGraph, memoryScopeClass, relationshipSuggestions, resolveMemorySelection } from './memory/memoryGraphModel.ts';
 import { sendMemoryRelationship } from './memory/relationshipApi.ts';
 import { MemoryCreateConfirmation, MemoryDeleteConfirmation, MemoryRelationshipSuggestions } from './memory/RelationshipPanels.tsx';
 import type { CameraState, MemoryGraphEdge, MemoryGraphNode, Neighbor, NoticeState, RelationshipCandidate } from './memory/memoryGraphTypes.ts';
@@ -62,6 +62,49 @@ const LINK_FORM_CLASS = 'flex flex-wrap items-end gap-[0.45rem] [&_label]:flex-[
 const OPERATION_MESSAGE_CLASS = 'mt-2 mb-0 mx-0 [font:0.76rem_var(--mono)] text-[color:var(--leaf)]';
 const OPERATION_ERROR_CLASS = 'mt-2 mb-0 mx-0 [font:0.76rem_var(--mono)] text-[color:var(--guarana)]';
 const READONLY_NOTE_CLASS = `${GRAPH_MUTED_CLASS} border-t border-[color:var(--hairline)] pt-[0.55rem]`;
+const DISPLAY_MODES_CLASS = 'inline-flex flex-none border-b border-[color:var(--hairline)] [&_button]:border-0 [&_button]:border-b-2 [&_button]:border-b-transparent [&_button]:bg-transparent [&_button]:text-ink [&_button]:py-[0.3rem] [&_button]:px-[0.45rem] [&_button]:[font:0.68rem_var(--mono)] [&_button]:whitespace-nowrap [&_button]:cursor-pointer [&_button[aria-pressed=true]]:border-b-[color:var(--guarana)] [&_button[aria-pressed=true]]:text-[color:var(--guarana)] [&_button[aria-pressed=true]]:font-[700]';
+const EXPLORER_CLASS = 'grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-w-0';
+const GRAPH_SIDE_CLASS = 'grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-w-0';
+const BUBBLE_SECTION_CLASS = 'min-w-0 border-t border-t-ink pt-2';
+const FOCUS_LABEL_CLASS = 'm-0 mb-[0.25rem] text-[color:var(--leaf)] [font:0.65rem_var(--mono)] uppercase';
+const DETAIL_SUB_CLASS = 'mt-[0.7rem] mb-[0.3rem] border-t border-[color:var(--hairline)] pt-[0.4rem] [font-family:var(--display)] text-[0.8rem]';
+const EDGE_DIRECTION_CLASS = 'text-[color:var(--leaf)] text-[0.62rem] uppercase';
+// Full class lists per edge state: a base list plus an override would leave two conflicting stroke-width or opacity utilities.
+const EDGE_CLASS = {
+  project: 'fill-none [vector-effect:non-scaling-stroke] [stroke-width:1.7px] opacity-[0.42] [stroke:var(--leaf)]',
+  projectActive: 'fill-none [vector-effect:non-scaling-stroke] [stroke-width:2.8px] opacity-[0.95] [stroke:var(--leaf)]',
+  global: 'fill-none [vector-effect:non-scaling-stroke] [stroke-width:1.7px] opacity-[0.42] [stroke:var(--global-accent)] [stroke-dasharray:4_3]',
+  globalActive: 'fill-none [vector-effect:non-scaling-stroke] [stroke-width:2.8px] opacity-[0.95] [stroke:var(--global-accent)] [stroke-dasharray:4_3]',
+} as const;
+const VIEWPORT_CLASS = 'relative w-full max-w-full h-[clamp(27rem,74vh,54rem)] [@media(max-width:520px)]:h-[clamp(25rem,74vh,44rem)] overflow-clip overscroll-contain border-t border-b border-[color:var(--hairline)] bg-paper touch-none select-none focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-2';
+const CANVAS_CLASS = 'absolute top-0 left-0 isolate [background-image:radial-gradient(circle,var(--hairline)_0.8px,transparent_1px)] [background-size:26px_26px] bg-center origin-top-left transition-transform duration-[180ms] ease-out motion-reduce:transition-none';
+const BUBBLE_BUTTON_CLASS = {
+  project: 'group absolute grid place-items-center border-2 border-[color:var(--leaf)] rounded-full bg-[color:var(--paper,#f7f4ed)] p-[5px] cursor-pointer [transition:box-shadow_120ms_ease,opacity_120ms_ease] hover:z-[10] focus-visible:z-[10]',
+  global: 'group absolute grid place-items-center border-2 border-[color:var(--global-accent)] border-dashed rounded-full bg-[color:var(--paper,#f7f4ed)] p-[5px] cursor-pointer [transition:box-shadow_120ms_ease,opacity_120ms_ease] hover:z-[10] focus-visible:z-[10]',
+} as const;
+const BUBBLE_DISCLOSURE_CLASS = 'absolute z-[8] top-[calc(100%_+_0.3rem)] left-0 hidden w-[min(15rem,70vw)] border border-ink bg-paper text-ink p-[0.4rem_0.5rem] text-left [overflow-wrap:anywhere] cursor-auto group-hover:grid group-focus-visible:grid gap-[0.12rem] [&>strong]:[font:600_0.72rem/1.35_var(--display)] [&>span]:[font:0.58rem_var(--mono)] [&>span]:uppercase [&>span]:opacity-[0.72]';
+const BUBBLE_CORE_CLASS = 'block w-[72%] h-[72%] border-2 border-[color:var(--mem-stroke,var(--ink))] rounded-full bg-[color:var(--mem-fill,var(--paper,#f7f4ed))]';
+const KEY_DOT_CLASS = 'inline-block w-[0.68rem] h-[0.68rem] border rounded-full bg-[color:var(--mem-fill,transparent)]';
+const RELATIONSHIP_META_ROW_CLASS = 'flex flex-wrap items-baseline justify-end gap-[0.25rem_0.55rem] min-w-0 [@media(max-width:520px)]:justify-start';
+const RELATIONSHIP_KIND_CLASS = 'block basis-full text-right text-[color:var(--leaf)] [font:0.65rem_var(--mono)] uppercase [@media(max-width:520px)]:text-left';
+
+function edgeClass(scope: string | undefined, active: boolean): string {
+  if (scope === 'global') return active ? EDGE_CLASS.globalActive : EDGE_CLASS.global;
+  return active ? EDGE_CLASS.projectActive : EDGE_CLASS.project;
+}
+
+function bubbleButtonClass(scope: string, selected: boolean, neighbor: boolean): string {
+  const stacking = selected ? 'z-[3]' : neighbor ? 'z-[2]' : 'z-[1]';
+  const selectedRing = selected ? '[box-shadow:0_0_0_3px_var(--amber)]' : '';
+  const tone = scope === 'global' ? BUBBLE_BUTTON_CLASS.global : BUBBLE_BUTTON_CLASS.project;
+  return [tone, stacking, selectedRing].filter(Boolean).join(' ');
+}
+
+function disclosureClass(right: boolean, above: boolean): string {
+  const side = right ? 'right-0 left-auto' : '';
+  const vertical = above ? 'top-auto bottom-[calc(100%_+_0.3rem)]' : '';
+  return [BUBBLE_DISCLOSURE_CLASS, side, vertical].filter(Boolean).join(' ');
+}
 
 
 // Memory.tsx and MemoryPreferences.tsx pass the graph payload as loosely typed arrays; they are narrowed here.
@@ -344,12 +387,12 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
       <div className={TOOLBAR_CLASS}>
         <p className={HELP_CLASS}>Select a {globalPreferencesOnly ? 'preference' : 'memory'} in the map or index to inspect its connected neighborhood and details.</p>
         <span className={COUNT_CLASS} role="status">Showing {visible.nodes.length} of {graphNodes.length} {globalPreferencesOnly ? 'preferences' : 'memories'} · {visible.edges.length} matching links</span>
-        <div className="mem-graph-display-modes" role="group" aria-label="Memory display">
+        <div className={DISPLAY_MODES_CLASS} role="group" aria-label="Memory display">
           <button type="button" aria-pressed={displayMode === 'map'} onClick={() => setDisplayMode('map')}>{globalPreferencesOnly ? 'Preference map' : 'Memory map'}</button>
           <button type="button" aria-pressed={displayMode === 'index'} onClick={() => setDisplayMode('index')}>{globalPreferencesOnly ? 'Preference index' : 'Memory index'}</button>
         </div>
       </div>
-      <div className={`mem-graph-explorer mem-graph-explorer--${displayMode}`}>
+      <div className={EXPLORER_CLASS}>
         <MemoryGraphIndex
           hidden={displayMode === 'map'}
           nodes={visible.nodes}
@@ -359,8 +402,8 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
           onFocus={focusMemory}
         />
 
-        <div className="mem-graph-side">
-          <section className="mem-bubble-section" aria-label={globalPreferencesOnly ? 'Global preference bubble map' : 'Memory bubble map'}>
+        <div className={GRAPH_SIDE_CLASS}>
+          <section className={displayMode === 'index' ? `${BUBBLE_SECTION_CLASS} hidden` : BUBBLE_SECTION_CLASS} aria-label={globalPreferencesOnly ? 'Global preference bubble map' : 'Memory bubble map'}>
             <header className={BUBBLE_HEADING_CLASS}>
               <div>
                 <h4>{globalPreferencesOnly ? 'Global preference map' : 'Memory map'}</h4>
@@ -379,11 +422,11 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
               <span className={MAP_GESTURES_CLASS}>Drag empty map to pan · wheel to zoom · use Focus selected to recenter</span>
             </div>
             <div className={LEGEND_CLASS} aria-label={globalPreferencesOnly ? 'Global preference type' : 'Memory types'}>
-              {(globalPreferencesOnly ? ['preference'] : NODE_TYPES).map((type) => <span key={type}><i className={`mem-bubble-key-dot mem-type--${type}`} aria-hidden="true" />{type}</span>)}
+              {(globalPreferencesOnly ? ['preference'] : NODE_TYPES).map((type) => <span key={type}><i className={`${KEY_DOT_CLASS} ${TYPE_TONE(type)}`} aria-hidden="true" />{type}</span>)}
             </div>
             <div
               ref={bubbleViewportRef}
-              className={`mem-bubble-viewport${panning ? ' mem-bubble-viewport--panning' : ''}`}
+              className={panning ? `${VIEWPORT_CLASS} cursor-grabbing` : `${VIEWPORT_CLASS} cursor-grab`}
               role="region"
               aria-label={`${viewMode === 'network' ? 'Network' : 'Neighborhood'} bubble graph`}
               tabIndex={0}
@@ -395,7 +438,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
             >
               {bubbleView.nodes.length ? (
                 <div
-                  className="mem-bubble-canvas"
+                  className={panning ? `${CANVAS_CLASS} transition-none!` : CANVAS_CLASS}
                   style={{
                     width: bubbleView.width,
                     height: bubbleView.height,
@@ -414,7 +457,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
                       const active = edge.from === bubbleView.selected || edge.to === bubbleView.selected;
                       const markerEnd = `url(#memory-arrow-${edge.scope === 'global' ? 'global' : 'project'})`;
                       if (edge.from === edge.to) {
-                        return <path key={`${edge.scope}:${edge.from}:${edge.rel}:${edge.ts ?? index}`} className={`mem-bubble-edge mem-bubble-edge--${edge.scope}${active ? ' mem-bubble-edge--active' : ''}`} d={`M ${from.x - 10} ${from.y - 18} C ${from.x - 64} ${from.y - 72}, ${from.x + 64} ${from.y - 72}, ${from.x + 10} ${from.y - 18}`} markerEnd={markerEnd} />;
+                        return <path key={`${edge.scope}:${edge.from}:${edge.rel}:${edge.ts ?? index}`} className={edgeClass(edge.scope, active)} d={`M ${from.x - 10} ${from.y - 18} C ${from.x - 64} ${from.y - 72}, ${from.x + 64} ${from.y - 72}, ${from.x + 10} ${from.y - 18}`} markerEnd={markerEnd} />;
                       }
                       const dx = to.x - from.x;
                       const dy = to.y - from.y;
@@ -423,7 +466,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
                       const endGap = to.diameter / 2 + 7;
                       return <line
                         key={`${edge.scope}:${edge.from}:${edge.to}:${edge.rel}:${edge.ts ?? index}`}
-                        className={`mem-bubble-edge mem-bubble-edge--${edge.scope}${active ? ' mem-bubble-edge--active' : ''}`}
+                        className={edgeClass(edge.scope, active)}
                         x1={from.x + dx / distance * startGap}
                         y1={from.y + dy / distance * startGap}
                         x2={to.x - dx / distance * endGap}
@@ -440,7 +483,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
                         else bubbleRefs.current.delete(node.id);
                       }}
                       type="button"
-                      className={`mem-bubble-button mem-bubble-button--${node.scope}${node.focus ? ' mem-bubble-button--selected' : ''}${node.neighbor ? ' mem-bubble-button--neighbor' : ''}`}
+                      className={bubbleButtonClass(node.scope, Boolean(node.focus), Boolean(node.neighbor))}
                       style={{ left: node.x - node.diameter / 2, top: node.y - node.diameter / 2, width: node.diameter, height: node.diameter }}
                       data-memory-id={node.id}
                       data-scope={node.scope}
@@ -459,11 +502,11 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
                         (id) => bubbleRefs.current.get(id)?.focus(),
                       )}
                     >
-                      <span className={`mem-bubble-core mem-type--${node.type}`} aria-hidden="true" />
-                      <span className={`mem-bubble-disclosure${node.x > bubbleView.width / 2 ? ' mem-bubble-disclosure--right' : ''}${node.y > bubbleView.height / 2 ? ' mem-bubble-disclosure--above' : ''}`} aria-hidden="true">
+                      <span className={`${BUBBLE_CORE_CLASS} ${TYPE_TONE(node.type)}`} aria-hidden="true" />
+                      <span className={disclosureClass(node.x > bubbleView.width / 2, node.y > bubbleView.height / 2)} aria-hidden="true">
                         <strong>{node.intent || node.memoryId}</strong>
                         <span>{node.scope} · {node.type}</span>
-                        {node.summary && <span className="mem-bubble-disclosure-summary">{node.summary}</span>}
+                        {node.summary && <span>{node.summary}</span>}
                       </span>
                     </button>
                   ))}
@@ -481,7 +524,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
                     const to = nodesById.get(edge.to);
                     return <li key={`${edge.scope}:${edge.from}:${edge.to}:${edge.rel}:${edge.ts ?? index}`}>
                       <span className={memoryScopeClass(edge.scope)}>{edge.scope}</span>{' '}
-                      <span className="mem-bubble-edge-direction">{edge.from === bubbleView.selected ? 'Outgoing' : 'Incoming'}</span>
+                      <span className={EDGE_DIRECTION_CLASS}>{edge.from === bubbleView.selected ? 'Outgoing' : 'Incoming'}</span>
                       <span>{from?.intent || from?.memoryId || edge.memoryFrom} → {to?.intent || to?.memoryId || edge.memoryTo}</span>
                       <strong>{edge.rel}</strong>
                     </li>;
@@ -495,7 +538,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
         <section className={INSPECTOR_CLASS} aria-label={globalPreferencesOnly ? 'Selected global preference inspector' : 'Selected memory inspector'}>
           <div className={INSPECTOR_HEADING_CLASS}>
             <div>
-              <p className="mem-focus-label">{globalPreferencesOnly ? 'Selected global preference' : 'Selected memory'}</p>
+              <p className={FOCUS_LABEL_CLASS}>{globalPreferencesOnly ? 'Selected global preference' : 'Selected memory'}</p>
               <h4 className={SUB_TITLE_CLASS}><span className={TYPE_CLASS(selectedNode.type)}>{selectedNode.type}</span> {selectedNode.intent || selectedNode.memoryId}</h4>
               <div className={DETAIL_META_CLASS}>
                 <span className={memoryScopeClass(selectedNode.scope)}>Scope: {selectedNode.scope}</span>{' · '}
@@ -504,12 +547,12 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
               </div>
             </div>
           </div>
-          <h5 className="mem-detail-sub">Summary</h5>
+          <h5 className={DETAIL_SUB_CLASS}>Summary</h5>
           <p className={DETAIL_TEXT_CLASS}>{selectedNode.summary || 'No summary recorded.'}</p>
-          {selectedNode.decision && <><h5 className="mem-detail-sub">Decision</h5><p className={DETAIL_TEXT_CLASS}>{selectedNode.decision}</p></>}
+          {selectedNode.decision && <><h5 className={DETAIL_SUB_CLASS}>Decision</h5><p className={DETAIL_TEXT_CLASS}>{selectedNode.decision}</p></>}
           {selectedNode.rejectedAlternatives && selectedNode.rejectedAlternatives.length > 0 && <p className={DETAIL_TEXT_CLASS}><strong>rejected:</strong> {selectedNode.rejectedAlternatives.join(' · ')}</p>}
 
-          <h5 className="mem-detail-sub">Connected neighborhood</h5>
+          <h5 className={DETAIL_SUB_CLASS}>Connected neighborhood</h5>
           {neighbors.length === 0 && <p className={GRAPH_MUTED_CLASS}>No matching links to this memory.</p>}
           <ul className={DETAIL_LINKS_CLASS}>
             {neighbors.map(({ other, rel, direction, edge }, index) => (
@@ -524,8 +567,8 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
                   <span className={RELATIONSHIP_META_CLASS}><span className={memoryScopeClass(other.scope)}>{other.scope}</span> · {other.type}</span>
                   <p className={NEIGHBOR_SUMMARY_CLASS}>{other.summary || 'No summary recorded.'}</p>
                 </div>
-                <div className="mem-relationship-meta-row">
-                  <span className="mem-relationship-kind">{rel}</span>
+                <div className={RELATIONSHIP_META_ROW_CLASS}>
+                  <span className={RELATIONSHIP_KIND_CLASS}>{rel}</span>
                   <span className={memoryScopeClass(edge.scope)}>{edge.scope} link</span>
                   <span className={LINK_TS_CLASS}>{fmtTs(edge.ts)}</span>
                   {edge.scope === 'project' && selectedNode.scope === 'project' && (
@@ -549,7 +592,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
                 </button>
               </li>
             );
-            return <><h5 className="mem-detail-sub">decision lineage · supersedes</h5><ul className={DETAIL_LINKS_CLASS}>{older.map((node) => row(node, 'replaced'))}{row(selectedNode, 'this')}{newer.map((node) => row(node, 'replaced by'))}</ul></>;
+            return <><h5 className={DETAIL_SUB_CLASS}>decision lineage · supersedes</h5><ul className={DETAIL_LINKS_CLASS}>{older.map((node) => row(node, 'replaced'))}{row(selectedNode, 'this')}{newer.map((node) => row(node, 'replaced by'))}</ul></>;
           })()}
 
           {pendingDelete && <MemoryDeleteConfirmation
@@ -563,7 +606,7 @@ export function MemoryGraph({ nodes: rawNodes, edges: rawEdges, selected, onSele
 
           {source ? (
             <section className={SECTION_SPACED_CLASS} aria-label="Project relationship editor">
-              <h5 className="mem-detail-sub">Manage project links</h5>
+              <h5 className={DETAIL_SUB_CLASS}>Manage project links</h5>
               <p className={GRAPH_MUTED_CLASS}>Only confirmed project memories can be linked here. Global memories and links stay read-only.</p>
               <div className={LINK_FORM_CLASS}>
                 <label htmlFor="mem-link-target">Link this memory to

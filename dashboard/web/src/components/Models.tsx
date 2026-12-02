@@ -4,6 +4,7 @@ import { emptyProject, projectValues, settingsPayload, effectiveFieldValue } fro
 import { catalogStateFromResponse, retryModelCatalog } from './models/catalog.ts';
 import { createVariantLoader, fetchVariantSuggestions, loadConfiguredProjectVariants } from './models/variants.ts';
 import { ModelsForm } from './models/ModelsForm.tsx';
+import { MODELS_TITLE_CLASS } from './models/constants.ts';
 import type { CatalogState, ChangeHandler, ModelsSettings, Project, Role, RoleSettings, SettingsBody, VariantMap } from './models/types.ts';
 
 export { settingsPayload, effectiveFieldValue, fieldSource, providerModelMismatch, hasProviderModelMismatch, handleModelsSubmit, advisorCanEnable } from './models/settings.ts';
@@ -102,13 +103,13 @@ export function Models() {
 
   if (loadingError) {
     return (
-      <section id="models" aria-label="Models">
-        <h2 className="section-title">Models</h2>
+      <section id="models" className="min-w-0 max-w-full [overflow-wrap:anywhere] [&_*]:min-w-0 [&_fieldset:disabled]:opacity-[0.72] [&_fieldset:disabled_button]:cursor-wait" aria-label="Models">
+        <h2 className={MODELS_TITLE_CLASS}>Models</h2>
         <p className="my-[0.5rem] [overflow-wrap:anywhere] text-[0.82rem] text-[color:var(--guarana)]" role="alert">Unable to load model settings: {loadingError}</p>
       </section>
     );
   }
-  if (!settings) return <p className="loading" role="status">loading model settings…</p>;
+  if (!settings) return <p className="opacity-60" role="status">loading model settings…</p>;
   return (
     <ModelsForm
       project={project}

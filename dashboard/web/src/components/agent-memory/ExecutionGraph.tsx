@@ -24,7 +24,6 @@ const ARROW_PAN_STEPS: Partial<Record<string, [number, number]>> = {
   ArrowUp: [0, 1], ArrowDown: [0, -1],
 };
 
-// Utility strings sit beside the legacy hook names; elements pinned exactly by tests keep their markup unchanged.
 const CONTROL_BUTTON_BASE = 'min-w-[2rem] min-h-[1.9rem] py-[0.25rem] px-[0.45rem] text-[color:var(--am-text)] bg-[color:var(--am-panel)] border border-[color:var(--am-line-strong)] font-mono leading-[1] cursor-pointer focus-visible:outline-2 focus-visible:outline-[color:var(--am-amber)] focus-visible:outline-offset-2';
 const CONTROL_BUTTON_CLASS = `${CONTROL_BUTTON_BASE} text-[0.72rem]`;
 const CONTROL_BUTTON_LAST_CLASS = `${CONTROL_BUTTON_BASE} ml-[0.15rem] text-[0.62rem]`;
@@ -49,6 +48,26 @@ const LIVE_FLOW_LIST_CLASS = 'grid gap-[0.12rem] m-0 p-0 list-none';
 const LIVE_FLOW_ROW_CLASS = 'flex justify-between gap-[0.35rem] min-w-0 border-t border-[color:var(--am-line-subtle)] py-[0.22rem] px-[0.1rem] font-mono text-[0.56rem] leading-[1.35] [@media(max-width:760px)]:gap-[0.2rem] [@media(max-width:760px)]:text-[0.48rem]';
 const LIVE_FLOW_TEXT_CLASS = 'grid gap-[0.08rem] min-w-0';
 const LIVE_FLOW_TIME_CLASS = 'flex-none text-right text-[color:var(--am-muted)] [@media(max-width:760px)]:max-w-[38%] [@media(max-width:760px)]:[overflow-wrap:anywhere]';
+const MANAGER_LINKS_CLASS = 'absolute! inset-0 z-0! w-full h-full overflow-visible pointer-events-none';
+const SCAFFOLD_CLASS = 'relative grid content-start w-[960px] gap-4 isolate [&>*]:relative [&>*]:z-[1] [@media(max-width:760px)]:gap-[0.85rem]';
+const ROLES_GRID_CLASS = 'grid grid-cols-[repeat(5,176px)] items-start gap-[20px] w-[960px]';
+const ROLE_SLOT_CLASS = 'min-w-0';
+const ROLE_TILE_BASE_CLASS = 'grid content-start justify-items-start gap-[0.4rem] box-border w-full min-h-[6.25rem] m-0 mb-[0.5rem] py-[0.62rem] px-[0.7rem]';
+const ROLE_TILE_IDLE_CLASS = `${ROLE_TILE_BASE_CLASS} border border-[color:var(--am-node-line)] bg-[color:var(--am-node-bg)]`;
+const ROLE_TILE_ACTIVE_CLASS = `${ROLE_TILE_BASE_CLASS} border-2 border-b-4 border-[color:var(--am-green)] bg-[color:var(--am-activity-bg)]`;
+const ROLE_HEADING_CLASS = 'flex items-center gap-2 min-w-0';
+const ROLE_ICON_CLASS = 'flex-[0_0_1.35rem] w-[1.35rem] h-[1.35rem] text-[color:var(--am-green)] [stroke-width:1.7] [stroke-linecap:round] [stroke-linejoin:round] [@media(max-width:760px)]:flex-[0_0_1rem] [@media(max-width:760px)]:w-[1rem] [@media(max-width:760px)]:h-[1rem]';
+const ROLE_LABEL_CLASS = 'block m-0 text-[color:var(--am-secondary)] text-[0.92rem] leading-[1.15] [overflow-wrap:anywhere]';
+const ROLE_OBSERVATION_CLASS = 'grid gap-[0.12rem] w-full border-t border-[color:var(--am-line-subtle)] pt-[0.28rem]';
+const ROLE_STATUS_BASE_CLASS = 'font-mono font-semibold text-[0.68rem] leading-[1.15]';
+const ROLE_STATUS_DEFAULT_COLOR_CLASS = 'text-[color:var(--am-green)]';
+// Terminal outcomes recolour the status text only for a tile that is not currently active.
+const ROLE_STATUS_COLOR_CLASS_BY_TERMINAL_STATUS = new Map<string, string>([
+  ['failed', 'text-[color:var(--am-rust)]'],
+  ['interrupted', 'text-[color:var(--am-amber)]'],
+]);
+const MANAGER_CLASS = 'flex items-center self-center justify-self-center gap-[0.55rem] w-[min(100%,18rem)] min-w-0 min-h-[3.5rem] py-[0.55rem] px-[0.7rem] border border-[color:var(--am-line-strong)] border-l-[3px] border-l-[color:var(--am-green)] bg-[color:var(--am-panel)]';
+const MANAGER_ICON_CLASS = 'flex-[0_0_1.4rem] w-[1.4rem] h-[1.4rem] text-[color:var(--am-green)] [stroke-width:1.7]';
 
 interface Camera {
   x: number;
@@ -221,15 +240,15 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }: {
   };
 
   return <>
-    <div className={`${CONTROLS_CLASS} agent-graph-controls`} role="group" aria-label="Execution graph controls">
+    <div className={CONTROLS_CLASS} role="group" aria-label="Execution graph controls">
       <button type="button" className={CONTROL_BUTTON_CLASS} aria-label="Zoom in" onClick={() => zoomTo(camera.scale * 1.2)}>+</button>
       <button type="button" className={CONTROL_BUTTON_CLASS} aria-label="Zoom out" onClick={() => zoomTo(camera.scale / 1.2)}>−</button>
       <button type="button" className={CONTROL_BUTTON_CLASS} aria-label="Fit graph" onClick={fitView}>Fit graph</button>
       <button type="button" className={CONTROL_BUTTON_LAST_CLASS} aria-label="Reset graph view" onClick={resetView}>Reset view</button>
     </div>
-    <p className={`${INSTRUCTIONS_CLASS} agent-graph-instructions`} id="agent-graph-instructions">Drag to pan · +/− to zoom · Fit graph to inspect all roles · 0 to reset · arrow keys to pan</p>
+    <p className={INSTRUCTIONS_CLASS} id="agent-graph-instructions">Drag to pan · +/− to zoom · Fit graph to inspect all roles · 0 to reset · arrow keys to pan</p>
     <div
-      className={`${CANVAS_CLASS} agent-execution-canvas`}
+      className={CANVAS_CLASS}
       role="region"
       aria-label="Live execution graph"
       aria-describedby="agent-graph-instructions"
@@ -243,12 +262,12 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }: {
       onKeyDown={handleViewportKeyDown}
     >
       <div
-        className={`${WORLD_CLASS} agent-execution-world`}
+        className={WORLD_CLASS}
         style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}
       >
-        <div className="agent-execution-scaffold" ref={scaffoldRef}>
+        <div className={SCAFFOLD_CLASS} ref={scaffoldRef}>
           {(managerLinks?.paths.length ?? 0) > 0 && <svg
-            className="agent-manager-links"
+            className={MANAGER_LINKS_CLASS}
             viewBox={`0 0 ${managerLinks?.width} ${managerLinks?.height}`}
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -261,7 +280,7 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }: {
             projectName={execution.projectName}
             managerRef={managerRef}
           />
-          <div className="agent-execution-roles">
+          <div className={ROLES_GRID_CLASS}>
             {execution.roleSlots.map((slot) => {
               const RoleIcon = ROLE_ICON_COMPONENTS[slot.icon] || ROLE_ICON_COMPONENTS.generic;
               const terminalStatus = slot.latestRun?.status;
@@ -274,11 +293,13 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }: {
               const roleStatus = slot.active ? `${slot.activeCount} active` : resultLabel;
               const durationLabel = slot.active ? 'Elapsed' : 'Duration';
               const durationText = detail ? `${durationLabel} · ${detail}` : null;
-              const terminalClass = !slot.active && terminalStatus ? ` is-${terminalStatus}` : '';
+              const roleStatusColorClass = !slot.active && terminalStatus
+                ? ROLE_STATUS_COLOR_CLASS_BY_TERMINAL_STATUS.get(terminalStatus) ?? ROLE_STATUS_DEFAULT_COLOR_CLASS
+                : ROLE_STATUS_DEFAULT_COLOR_CLASS;
               const roleRecalls = recalls.filter((recall) => recall.workerRole === slot.label);
-              return <section className="agent-role-slot" aria-label={`${slot.label} role slot`} key={slot.id}>
+              return <section className={ROLE_SLOT_CLASS} aria-label={`${slot.label} role slot`} key={slot.id}>
                 <div
-                  className={`agent-role-slot-tile${slot.active ? ' is-active' : ''}${terminalClass}`}
+                  className={slot.active ? ROLE_TILE_ACTIVE_CLASS : ROLE_TILE_IDLE_CLASS}
                   role="group"
                   aria-label={`${slot.label} role · ${slot.active ? `${slot.activeCount} active` : terminalStatus || 'inactive'}`}
                   aria-description={durationText ? `Status or outcome: ${roleStatus} · ${durationText}` : `Status or outcome: ${roleStatus}`}
@@ -286,25 +307,25 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }: {
                     if (element) roleTileRefs.current.set(slot.id, element);
                     else roleTileRefs.current.delete(slot.id);
                   }}>
-                  <div className="agent-role-slot-heading">
-                    <RoleIcon className={`agent-role-icon agent-role-icon--${slot.icon}`} aria-hidden="true" focusable="false" />
-                    <strong className="agent-role-slot-label">{slot.label}</strong>
+                  <div className={ROLE_HEADING_CLASS}>
+                    <RoleIcon className={ROLE_ICON_CLASS} aria-hidden="true" focusable="false" />
+                    <strong className={ROLE_LABEL_CLASS}>{slot.label}</strong>
                   </div>
-                  <div className="agent-role-observation">
-                    <span>Status / outcome</span>
-                    <strong className="agent-role-slot-status">{roleStatus}</strong>
+                  <div className={ROLE_OBSERVATION_CLASS}>
+                    <span className={ROLE_CAPTION_CLASS}>Status / outcome</span>
+                    <strong className={`${ROLE_STATUS_BASE_CLASS} ${roleStatusColorClass}`}>{roleStatus}</strong>
                   </div>
-                  {durationText && <small className={`${ROLE_DETAIL_CLASS} agent-role-slot-detail`}>{durationText}</small>}
-                  {slot.skills.length > 0 && <div className={`${ROLE_CONTEXT_CLASS} agent-role-context`}>
+                  {durationText && <small className={ROLE_DETAIL_CLASS}>{durationText}</small>}
+                  {slot.skills.length > 0 && <div className={ROLE_CONTEXT_CLASS}>
                     <span className={ROLE_CAPTION_CLASS}>Observed skills</span>
-                    <div className={`${ROLE_BADGES_CLASS} agent-role-skill-badges`} aria-label={`${slot.label} observed skills`}>
-                      {slot.skills.map((skill) => <span className={`${ROLE_BADGE_CLASS} agent-role-skill-badge`} key={skill}>{skill}</span>)}
+                    <div className={ROLE_BADGES_CLASS} aria-label={`${slot.label} observed skills`}>
+                      {slot.skills.map((skill) => <span className={ROLE_BADGE_CLASS} key={skill}>{skill}</span>)}
                     </div>
                   </div>}
-                  {roleRecalls.length > 0 && <div className={`${ROLE_CONTEXT_CLASS} agent-role-context`}>
+                  {roleRecalls.length > 0 && <div className={ROLE_CONTEXT_CLASS}>
                     <span className={ROLE_CAPTION_CLASS}>Independent recall · role only</span>
-                    <div className={`${ROLE_RECALL_LIST_CLASS} agent-role-recall-list`}>
-                      {roleRecalls.map((recall, index) => <span className={`${ROLE_BADGE_CLASS} agent-role-recall-badge`} key={`${recall.trigger || 'unknown'}-${index}`}>
+                    <div className={ROLE_RECALL_LIST_CLASS}>
+                      {roleRecalls.map((recall, index) => <span className={ROLE_BADGE_CLASS} key={`${recall.trigger || 'unknown'}-${index}`}>
                         {recall.trigger || 'Trigger not reported'}
                       </span>)}
                     </div>
@@ -316,9 +337,9 @@ export function ExecutionGraph({ execution, graphState, recalls = [] }: {
         </div>
       </div>
     </div>
-    {graphState === 'unavailable' && <p className="agent-widget-state" role="status">Current subagent state could not be observed.</p>}
-    {graphState === 'loading' && <p className="agent-widget-state" role="status">Loading current subagent state…</p>}
-    {graphState === 'empty' && <p className="agent-widget-state" role="status">No active subagents reported.</p>}
+    {graphState === 'unavailable' && <p className={WIDGET_STATE_CLASS} role="status">Current subagent state could not be observed.</p>}
+    {graphState === 'loading' && <p className={WIDGET_STATE_CLASS} role="status">Loading current subagent state…</p>}
+    {graphState === 'empty' && <p className={WIDGET_STATE_CLASS} role="status">No active subagents reported.</p>}
   </>;
 }
 
@@ -327,11 +348,11 @@ export function ExecutionActivityFlow({ events, state }: {
   state: GraphState;
 }) {
   const rows = (events || []).slice(-8);
-  return <section className={`${LIVE_FLOW_CLASS} agent-live-flow`} aria-label="Live activity flow">
+  return <section className={LIVE_FLOW_CLASS} aria-label="Live activity flow">
     <h3 className={LIVE_FLOW_HEADING_CLASS}>Live activity flow</h3>
-    {state === 'loading' ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">Loading observed activity…</p>
-      : state === 'unavailable' ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">Activity flow unavailable.</p>
-        : !rows.length ? <p className={`${WIDGET_STATE_CLASS} agent-widget-state`} role="status">No safe live activity observed.</p>
+    {state === 'loading' ? <p className={WIDGET_STATE_CLASS} role="status">Loading observed activity…</p>
+      : state === 'unavailable' ? <p className={WIDGET_STATE_CLASS} role="status">Activity flow unavailable.</p>
+        : !rows.length ? <p className={WIDGET_STATE_CLASS} role="status">No safe live activity observed.</p>
           : <ol className={LIVE_FLOW_LIST_CLASS}>{rows.map((event, index) => <li className={LIVE_FLOW_ROW_CLASS} key={`${event.ts}:${event.type}:${event.role}:${index}`}>
             <span className={LIVE_FLOW_TEXT_CLASS}><strong className="text-[color:var(--am-text)] font-medium [overflow-wrap:anywhere]">{operationalEventLabel(event)}</strong><small className="text-[color:var(--am-secondary)] [overflow-wrap:anywhere]">{event.status}</small></span><time className={LIVE_FLOW_TIME_CLASS}>{timestamp(event.ts)}</time>
           </li>)}</ol>}
@@ -345,8 +366,8 @@ interface ExecutionManagerProps {
 }
 
 export function ExecutionManager({ managers, projectName, managerRef }: ExecutionManagerProps) {
-  return <article className="agent-graph-manager" ref={managerRef}>
-    <Sprout className="agent-manager-icon" aria-hidden="true" focusable="false" />
+  return <article className={MANAGER_CLASS} ref={managerRef}>
+    <Sprout className={MANAGER_ICON_CLASS} aria-hidden="true" focusable="false" />
     <div className={MANAGER_BODY_CLASS}>
       <strong className={MANAGER_TITLE_CLASS}>Manager</strong>
       <span className={MANAGER_TEXT_CLASS}>Project · {safeProjectLabel(projectName) || 'Project not observed'}</span>

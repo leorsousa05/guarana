@@ -97,15 +97,13 @@ test('Run event dialog retains close, Escape, focus containment, restoration, an
   const html = render(React.createElement(RunModal, { sessionID: 'run-alpha', onClose() {}, trigger: null }));
   const modalSource = readSource('RunModal.tsx');
   const runsSource = readSource('Runs.tsx');
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
 
-  assert.match(html, /class="modal-backdrop"/);
   assert.match(html, /role="dialog"/);
   assert.match(html, /aria-modal="true"/);
   assert.match(html, /aria-label="Event stream for run-alpha"/);
   assert.match(html, /Session event record/);
   assert.match(html, /role="status">loading events…/);
-  assert.match(html, /type="button" class="modal-close"/);
+  assert.match(html, /<button type="button" class="[^"]*">close<\/button>/);
   assert.match(modalSource, /onClick=\{onClose\}/); // backdrop
   assert.match(modalSource, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/); // dialog surface
   assert.match(modalSource, /e\.key === 'Escape'/);
@@ -117,11 +115,11 @@ test('Run event dialog retains close, Escape, focus containment, restoration, an
   assert.match(runsSource, /setSelected\(r\.sessionID\)/);
   assert.equal((runsSource.match(/setTrigger\(e\.currentTarget\);/g) || []).length, 2);
   assert.match(runsSource, /e\.key === 'Enter' \|\| e\.key === ' '/);
-  assert.match(css, /\.modal--run \.modal-body\s*\{[^}]*max-height:\s*72vh[^}]*overflow-y:\s*auto/s);
+  assert.match(modalSource, /min-h-0! max-h-\[72vh\]! overflow-y-auto overscroll-contain px-4 pb-4!/);
 });
 
 test('Runs has a labelled, contained horizontal ledger with visible focus and a narrow-screen cue', () => {
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
+  const css = fs.readFileSync(path.join(webRoot, 'src/tailwind.css'), 'utf8');
   const runsSource = readSource('Runs.tsx');
   assert.match(runsSource, /overflow-x-auto[^"]*\[overscroll-behavior-inline:contain\]/);
   assert.match(runsSource, /focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-\[color:var\(--guarana\)\]/);

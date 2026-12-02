@@ -309,7 +309,7 @@ export function KnowledgeSearch({ onSelect }: { onSelect?: SelectRoute }) {
   };
 
   return (
-    <section className="knowledge-search" aria-labelledby="knowledge-search-title">
+    <section className="min-w-0 mt-4 mb-[1.25rem]" aria-labelledby="knowledge-search-title">
       <header className="mb-[0.65rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[650] [&_h2]:text-[1rem] [&_h2]:leading-[1.3] [&_p]:max-w-[68ch] [&_p]:mt-[0.25rem] [&_p]:mb-0 [&_p]:text-[0.76rem] [&_p]:opacity-[0.76]">
         <h2 id="knowledge-search-title">Search knowledge</h2>
         <p>Search project records and documents alongside confirmed global preferences and skills. Reads happen only when submitted.</p>

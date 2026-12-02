@@ -13,6 +13,7 @@ import {
   SETTINGS_ROW_CLASS,
   SETTINGS_SAVE_CLASS,
   SETTINGS_SCOPE_NOTE_CLASS,
+  SETTINGS_SECTION_CLASS,
   SETTINGS_SECTION_HEAD_CLASS,
   SETTINGS_SOURCE_CLASS,
   SETTINGS_TOGGLE_CLASS,
@@ -54,7 +55,7 @@ export function WebPreferences({
       aria-labelledby="settings-tab-dashboard settings-web-title"
       tabIndex={0}
       hidden={hidden}
-      className="settings-section"
+      className={SETTINGS_SECTION_CLASS}
     >
       <div className={SETTINGS_SECTION_HEAD_CLASS}>
         <div>

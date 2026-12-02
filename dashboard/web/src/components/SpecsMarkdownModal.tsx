@@ -24,6 +24,15 @@ const focusables = (root: HTMLElement | null): FocusableElement[] =>
 
 const useFocusLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+const MODAL_BACKDROP_CLASS = 'fixed inset-0 z-[60] flex items-center justify-center bg-[rgba(30,23,16,0.42)]';
+const SPECS_MODAL_CLASS =
+  'relative flex flex-col w-[min(900px,94vw)] max-w-[900px] max-h-[88vh] overscroll-contain bg-[color:var(--aril)] border border-ink shadow-[6px_6px_0_rgba(30,23,16,0.2)] [@media(max-width:375px)]:w-full [@media(max-width:375px)]:max-h-[75vh]';
+const SPECS_MODAL_HEAD_CLASS = 'flex items-start justify-between gap-4 border-b border-[color:var(--hairline)] pt-[0.8rem] px-4 pb-[0.65rem]';
+const SPECS_MODAL_TITLE_CLASS = 'm-0 font-display font-semibold text-[1rem] leading-[normal] [overflow-wrap:anywhere]';
+const MODAL_CLOSE_CLASS =
+  'm-0 flex-none self-end border border-ink bg-transparent px-[0.6rem] py-[0.2rem] font-display text-[0.72rem] uppercase tracking-[0.06em] text-ink cursor-pointer hover:bg-ink hover:text-[color:var(--aril)]';
+const SPECS_MODAL_BODY_CLASS = 'flex-1 min-h-0 max-h-none overflow-y-auto overscroll-contain pt-[0.8rem] px-4 pb-4';
+
 type ScheduleFocusRestore = (
   opener?: HTMLElement | null,
   schedule?: (callback: () => void) => void,
@@ -39,6 +48,7 @@ export const scheduleFocusRestore: ScheduleFocusRestore = (opener, schedule = (c
 export function SpecsMarkdownModal({ title, text, path, onClose, onOpenFile, canOpen }: SpecsMarkdownModalProps) {
   const projectFetch = useProjectFetch();
   const boxRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const originalTriggerRef = useRef(null) as MutableRefObject<HTMLElement | null>;
   const originalTriggerCapturedRef = useRef(false);
   const displayedDocumentRef = useRef<SpecsDocumentIdentity>({ title, text, path });
@@ -50,14 +60,13 @@ export function SpecsMarkdownModal({ title, text, path, onClose, onOpenFile, can
       originalTriggerRef.current = document.activeElement as HTMLElement | null;
       originalTriggerCapturedRef.current = true;
     }
-    const box = boxRef.current;
-    ((box?.querySelector('.modal-close') as HTMLElement | null) || box)?.focus();
+    (closeRef.current || boxRef.current)?.focus();
   }, []);
 
   useFocusLayoutEffect(() => {
     const previous = displayedDocumentRef.current;
     if (previous.title !== title || previous.text !== text || previous.path !== path) {
-      ((boxRef.current?.querySelector('.modal-close') as HTMLElement | null) || boxRef.current)?.focus();
+      (closeRef.current || boxRef.current)?.focus();
     }
     displayedDocumentRef.current = { title, text, path };
   }, [title, text, path]);
@@ -116,10 +125,10 @@ export function SpecsMarkdownModal({ title, text, path, onClose, onOpenFile, can
   };
 
   return (
-    <div className="modal-backdrop" onClick={handleClose}>
+    <div className={MODAL_BACKDROP_CLASS} onClick={handleClose}>
       <div
         ref={boxRef}
-        className="modal modal--specs"
+        className={SPECS_MODAL_CLASS}
         role="dialog"
         aria-modal="true"
         aria-labelledby="specs-modal-title"
@@ -127,13 +136,13 @@ export function SpecsMarkdownModal({ title, text, path, onClose, onOpenFile, can
         onClick={(event) => event.stopPropagation()}
         onKeyDown={onKeyDown}
       >
-        <header className="specs-modal-head">
-          <h2 id="specs-modal-title">{title}</h2>
-          <button type="button" className="modal-close" onClick={handleClose}>close</button>
+        <header className={SPECS_MODAL_HEAD_CLASS}>
+          <h2 id="specs-modal-title" className={SPECS_MODAL_TITLE_CLASS}>{title}</h2>
+          <button ref={closeRef} type="button" className={MODAL_CLOSE_CLASS} onClick={handleClose}>close</button>
         </header>
-        <div className="modal-body specs-modal-body">
+        <div className={SPECS_MODAL_BODY_CLASS}>
           {error ? <ErrorBanner text={`Unable to load document: ${error}`} /> : null}
-          {content === null && !error ? <p className="loading" role="status">loading document…</p> : null}
+          {content === null && !error ? <p className="opacity-60" role="status">loading document…</p> : null}
           {content !== null ? <Markdown text={content} onOpenFile={onOpenFile} canOpen={canOpen} /> : null}
         </div>
       </div>

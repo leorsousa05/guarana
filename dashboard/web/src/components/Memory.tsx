@@ -11,7 +11,7 @@ import { MemorySearchForm, MemorySearchResults, memorySearchUrl } from './memory
 import { MemorySummary, memorySummaryRows } from './memory/MemorySummary.tsx';
 import { RecallObservability } from './memory/RecallObservability.tsx';
 import { PROJECT_TABS, WORKSPACES } from './memory/memoryConstants.ts';
-import { LOCAL_TABS_CLASS, LOCAL_TAB_CLASS, PANEL_HEADING_CLASS, WORKSPACE_HEADING_CLASS } from './memory/memoryClasses.ts';
+import { LOADING_CLASS, LOCAL_TABS_CLASS, LOCAL_TAB_CLASS, PANEL_HEADING_CLASS, WORKSPACE_HEADING_CLASS } from './memory/memoryClasses.ts';
 import type { DraftAction, GraphPayload, LearningProposalEntry, MemoryDraft, MemorySearchPayload, MemorySummaryData, RecallPayload } from './memory/memoryTypes.ts';
 
 export { MEMORY_DRAFT_DISCARD_WARNING, MEMORY_PROJECT_TYPES } from './memory/memoryConstants.ts';
@@ -31,8 +31,13 @@ const LOCAL_TAB_ACTIVE_CLASS = 'min-w-0 border-0 border-b-2 border-b-[color:var(
 const DRAFT_NOTICE_CLASS = 'text-[color:var(--leaf)] font-mono text-[0.72rem] leading-[normal]';
 const APPROVALS_CLASS = 'min-w-0';
 const APPROVALS_HEAD_CLASS = 'flex items-start justify-between gap-[0.8rem] border-b-2 border-b-ink mb-[0.4rem] pt-[0.2rem] pb-[0.65rem] [&_h4]:my-[0.15rem] [&_h4]:font-display [&_h4]:font-[650] [&_h4]:text-[1.05rem] [&_h4]:leading-[normal] [&>div>p:last-child]:mt-[0.2rem] [&>div>p:last-child]:mb-0 [&>div>p:last-child]:text-[0.75rem]';
-// Pinned exact by the test suite: styled by the legacy rule in style.css.
-const APPROVALS_COUNT_CLASS = 'learning-approvals-count';
+const APPROVALS_COUNT_CLASS = 'flex-none my-[0.3rem] [font:0.68rem_var(--mono)] [&_strong]:text-[1.25rem] [&_strong]:text-[color:var(--guarana)]';
+const APPROVAL_RAW_CLASS = 'mt-[0.65rem] text-[0.7rem] [&>summary]:min-h-8 [&>summary]:text-ink [&>summary]:opacity-[0.68] [&>summary]:cursor-pointer [&>summary]:[font:0.64rem_var(--mono)] [&>pre]:max-w-full [&>pre]:overflow-x-auto [&>pre]:whitespace-pre-wrap [&>pre]:[overflow-wrap:anywhere] [&>pre]:[font:0.65rem/1.5_var(--mono)]';
+const WORKSPACE_LABEL_CLASS = 'min-w-0 [overflow-wrap:anywhere] [font:600_clamp(0.96rem,2vw,1.2rem)/1.2_var(--display)]';
+const WORKSPACE_SCOPE_CLASS: Readonly<Record<string, string>> = {
+  project: 'justify-self-start text-[color:var(--leaf)] [font:0.58rem_var(--mono)] tracking-[0.04em] uppercase',
+  preferences: 'justify-self-start text-[color:var(--global-accent)] [font:0.58rem_var(--mono)] tracking-[0.04em] uppercase',
+};
 const APPROVALS_LIST_CLASS = 'list-none m-0 p-0 [&>li]:min-w-0 [&>li]:border-b [&>li]:border-[color:var(--hairline)]';
 const APPROVAL_CLASS = 'min-w-0 grid grid-cols-[minmax(0,1fr)_9rem] gap-[1.2rem] border-l-[3px] border-l-[color:var(--guarana)] pt-4 pb-4 pl-[0.9rem] [&_:focus-visible]:[outline:2px_solid_var(--guarana)] [&_:focus-visible]:outline-offset-2 [@media(max-width:700px)]:grid-cols-[minmax(0,1fr)] [@media(max-width:700px)]:gap-[0.7rem]';
 const APPROVAL_LABEL_CLASS = 'block mb-[0.12rem] text-ink opacity-[0.68] [font:0.62rem/1.4_var(--mono)]';
@@ -150,7 +155,7 @@ function ProjectKnowledge({ tab, setTab }: { tab: string; setTab: (tab: string) 
             <h4>Project memory overview</h4>
             <p>Counts include only confirmed and draft records in the selected project.</p>
           </header>
-          {!summary.data && !summary.error && <p className="loading" role="status">loading project summary…</p>}
+          {!summary.data && !summary.error && <p className={LOADING_CLASS} role="status">loading project summary…</p>}
           {sdata && <MemorySummary data={sdata} />}
           <RecallObservability data={recallData.data} />
           {sdata && memorySummaryRows(sdata)[0]?.[1] === 0 && <EmptyState copy="No project memories are recorded for this project yet." />}
@@ -175,7 +180,7 @@ function ProjectKnowledge({ tab, setTab }: { tab: string; setTab: (tab: string) 
             <h4>Project memory graph</h4>
             <p>Explore confirmed relationships in this project only. User preferences are shown separately.</p>
           </header>
-          {!graph.data && !graph.error && <p className="loading" role="status">loading project memory graph…</p>}
+          {!graph.data && !graph.error && <p className={LOADING_CLASS} role="status">loading project memory graph…</p>}
           {hasGraph ? <MemoryGraph nodes={graph.data?.nodes} edges={graph.data?.edges} selected={sel} onSelect={setSel as () => void} onChange={graph.refetch} projectOnly />
             : graph.data && graph.data.nodes?.length === 0 ? <EmptyState copy="No confirmed project memories in the graph yet. Save a project decision to get started." /> : null}
         </>}
@@ -185,7 +190,7 @@ function ProjectKnowledge({ tab, setTab }: { tab: string; setTab: (tab: string) 
             <h4>Project memory drafts</h4>
             <p>Review pending drafts for this project. Draft details cannot be edited here.</p>
           </header>
-          {draftLoading && <p className="loading" role="status">loading project drafts…</p>}
+          {draftLoading && <p className={LOADING_CLASS} role="status">loading project drafts…</p>}
           {draftError && <ErrorBanner text={draftError} />}
           {draftNotice && <p className={DRAFT_NOTICE_CLASS} role="status" aria-live="polite">{draftNotice}</p>}
           {drafts && !draftLoading && drafts.length === 0 && <EmptyState copy="No project drafts to review." />}
@@ -248,11 +253,11 @@ export function LearningApprovals() {
       return <li key={entry.id}>
       <article className={APPROVAL_CLASS}>
         <div className="min-w-0">
-          <div className="learning-approval-meta flex flex-wrap gap-[0.35rem_0.8rem] text-ink opacity-[0.68] [font:0.62rem/1.4_var(--mono)]"><span>{isMemory ? `Memory · ${proposal.memory.type}` : `Skill · ${proposal.action === 'create_skill' ? 'create' : 'update'}`}</span><span className="text-[color:var(--guarana)] font-[600]">Pending</span></div>
+          <div className="flex flex-wrap gap-[0.35rem_0.8rem] text-ink opacity-[0.68] [font:0.62rem/1.4_var(--mono)]"><span>{isMemory ? `Memory · ${proposal.memory.type}` : `Skill · ${proposal.action === 'create_skill' ? 'create' : 'update'}`}</span><span className="text-[color:var(--guarana)] font-[600]">Pending</span></div>
           <h5 className="mt-[0.35rem] mb-[0.65rem] font-display font-[650] text-[1rem] leading-[1.3] [overflow-wrap:anywhere]">{title}</h5>
           <p className={APPROVAL_TEXT_CLASS}><span className={APPROVAL_LABEL_CLASS}>Reason</span>{proposal.reason}</p>
-          <div className={`learning-approval-summary ${APPROVAL_TEXT_CLASS} [&>p]:m-0 [&>p]:[overflow-wrap:anywhere]`}><span className={APPROVAL_LABEL_CLASS}>{isMemory ? 'Summary' : 'Description'}</span><p>{isMemory ? proposal.memory.summary : proposal.skill.description || proposal.skill.content}</p></div>
-          <details className="learning-approval-raw"><summary>Inspect full proposal data</summary><pre>{JSON.stringify(proposal, null, 2)}</pre></details>
+          <div className={`${APPROVAL_TEXT_CLASS} [&>p]:m-0 [&>p]:[overflow-wrap:anywhere]`}><span className={APPROVAL_LABEL_CLASS}>{isMemory ? 'Summary' : 'Description'}</span><p>{isMemory ? proposal.memory.summary : proposal.skill.description || proposal.skill.content}</p></div>
+          <details className={APPROVAL_RAW_CLASS}><summary>Inspect full proposal data</summary><pre>{JSON.stringify(proposal, null, 2)}</pre></details>
         </div>
         <div className={APPROVAL_ACTIONS_CLASS} role="group" aria-label={`Review proposal: ${title}`}>
           <button type="button" disabled={Boolean(busy)} onClick={() => review(entry.id, 'approve')}>Approve</button>
@@ -286,9 +291,9 @@ export function Memory() {
             className={workspace === id ? WORKSPACE_TAB_ACTIVE_CLASS : WORKSPACE_TAB_CLASS}
             onClick={() => setWorkspace(id)}
           >
-            <span className="mem-workspace-tab-label">{label}</span>
+            <span className={WORKSPACE_LABEL_CLASS}>{label}</span>
             <span className="max-w-[30rem] text-ink [font:0.66rem/1.45_var(--mono)] opacity-[0.72] [overflow-wrap:anywhere]">{description}</span>
-            <span className={`mem-workspace-scope mem-workspace-scope--${id}`}>
+            <span className={WORKSPACE_SCOPE_CLASS[id]}>
               {id === 'project' ? 'Selected project' : 'Global · read-only'}
             </span>
           </button>

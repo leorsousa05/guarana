@@ -103,7 +103,7 @@ test('Knowledge search lazily queries read-only project and global sources with 
 
   const initial = render(React.createElement(KnowledgeSearch));
   assert.match(initial, /type="search"[^>]*required/);
-  assert.doesNotMatch(initial, /knowledge-results/);
+  assert.doesNotMatch(initial, /aria-label="Search results for/);
 });
 
 test('Knowledge source errors and empty states stay independent from successful groups', async (t) => {

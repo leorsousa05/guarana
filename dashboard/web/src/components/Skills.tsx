@@ -59,8 +59,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 const isSkillScope = (id: string): id is SkillScope => TABS.some(([tab]) => tab === id);
 
-// Utilities are layered, while style.css rules are not. Overrides of unlayered
-// base rules (.section-title, `*` border-radius) therefore use `!`.
+// Utilities are layered, while tailwind.css base rules are not. Overrides of unlayered
+// base rules (`*` border-radius) therefore use `!`.
 const TAB_CLASS = 'border-0 border-b-2 bg-transparent text-ink min-h-[2.65rem] px-[0.1rem] py-[0.5rem] font-display font-semibold text-[0.75rem] leading-[normal] uppercase tracking-[0.07em] cursor-pointer hover:border-b-ink';
 const KICKER_CLASS = 'm-0 mb-[0.12rem] text-ink font-display font-medium text-[0.64rem] leading-[normal] tracking-[0.1em] uppercase opacity-[0.65]';
 const PANEL_KICKER_CLASS = 'm-0 text-ink font-display font-bold text-[0.78rem] leading-[normal] tracking-[0.1em] uppercase opacity-100';
@@ -184,7 +184,7 @@ function ScopePanel({ response, data, scope, active, search, onSearch, onRead, s
 
       {error ? <ErrorBanner text={`Unable to load ${label} skills: ${error}`} /> : null}
       {!error && !data && (
-        <p className="loading" role="status">Loading {label.toLowerCase()} skills…</p>
+        <p className="opacity-60" role="status">Loading {label.toLowerCase()} skills…</p>
       )}
       {!error && data && skills.length === 0 && (
         <EmptyState copy={`No generated ${label} skills yet. Reusable procedures will appear here when Guarana creates them.`} />
@@ -271,7 +271,7 @@ export function SkillsRegistry({
       <header className="flex [align-items:end] justify-between gap-[0.6rem_1.5rem] m-0 mb-[1rem] pb-[0.65rem] border-b border-[color:var(--hairline)] [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:items-start">
         <div>
           <p className={KICKER_CLASS}>Generated skill library</p>
-          <h2 className="section-title !m-0 !border-0 !p-0 ![font-size:clamp(1.2rem,2.5vw,1.55rem)] !tracking-[0.015em]">Skills</h2>
+          <h2 className="m-0 border-0 p-0 font-display font-bold uppercase [font-size:clamp(1.2rem,2.5vw,1.55rem)] tracking-[0.015em]">Skills</h2>
         </div>
         <p className="max-w-[48ch] m-0 text-ink text-[0.76rem] leading-[1.5] opacity-[0.74]">
           Reusable procedures created by Guarana. Global skills are available across projects; Project skills belong to this workspace.

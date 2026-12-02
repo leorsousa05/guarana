@@ -11,9 +11,10 @@ export const SETTINGS_CONTROL_CLASS = 'grid grid-cols-[minmax(0,1fr)_minmax(7rem
 export const SETTINGS_FIELD_CLASS = 'min-w-0 min-h-[2.6rem] border border-[color:var(--hairline)] border-b-2 border-b-ink bg-[color:var(--aril)] text-ink px-[0.55rem] py-[0.45rem] font-mono text-[0.78rem] leading-[normal] focus-visible:outline-offset-[3px]!';
 export const SETTINGS_SOURCE_CLASS = 'col-start-1 m-0 text-[0.64rem] [overflow-wrap:anywhere] opacity-[0.74]';
 export const SETTINGS_CLEAR_CLASS = 'col-start-2 row-[1/span_2] self-center border-0 border-b border-ink bg-transparent py-[0.15rem] text-ink text-left font-display font-medium text-[0.65rem] leading-[normal] cursor-pointer enabled:hover:text-[color:var(--guarana)] enabled:hover:border-b-[color:var(--guarana)] focus-visible:outline-offset-[3px]!';
+export const SETTINGS_SECTION_CLASS = 'border-t border-ink mt-[1.2rem] pt-[0.7rem]';
 export const SETTINGS_FEEDBACK_CLASS = 'my-[0.45rem] text-[0.74rem] [overflow-wrap:anywhere]';
 export const SETTINGS_FEEDBACK_TONE: Record<string, string> = {
   error: 'text-[color:var(--guarana)]',
   success: 'text-[color:var(--leaf)]',
 };
-export const SETTINGS_SAVE_CLASS = 'settings-save min-h-[2.4rem] border border-[color:var(--guarana)] bg-[color:var(--guarana)] text-[color:var(--aril)] px-[0.8rem] py-[0.4rem] font-display font-semibold text-[0.76rem] leading-[normal] cursor-pointer enabled:hover:bg-ink enabled:hover:border-ink disabled:cursor-wait disabled:opacity-[0.55] focus-visible:outline-offset-[3px]!';
+export const SETTINGS_SAVE_CLASS = 'min-h-[2.4rem] border border-[color:var(--guarana)] bg-[color:var(--guarana)] text-[color:var(--aril)] px-[0.8rem] py-[0.4rem] font-display font-semibold text-[0.76rem] leading-[normal] cursor-pointer enabled:hover:bg-ink enabled:hover:border-ink disabled:cursor-wait disabled:opacity-[0.55] focus-visible:outline-offset-[3px]!';

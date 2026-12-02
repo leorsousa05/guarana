@@ -8,6 +8,7 @@ import {
   AGENT_ROW_SELECTED_CLASS,
   AGENT_ROW_STATUS_CLASS,
 } from './activity/AgentSessionTree.tsx';
+import { activityStatusColorClass } from './activity/classes.ts';
 
 export interface CompletedSubagentRow {
   sessionID: string;
@@ -43,10 +44,11 @@ function restoreFocus(trigger: HTMLElement | null | undefined) {
 
 export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelectSession, onClose }: CompletedSubagentsModalProps) {
   const boxRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const recentRows = (Array.isArray(rows) ? rows : []).slice(0, 20);
 
   useFocusLayoutEffect(() => {
-    (boxRef.current?.querySelector<HTMLElement>('.modal-close') || boxRef.current)?.focus();
+    (closeRef.current || boxRef.current)?.focus();
   }, []);
 
   const close = () => {
@@ -98,14 +100,13 @@ export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelect
           <h2 id="completed-subagents-title" className="m-0 font-display font-semibold text-[1rem] leading-[normal] [overflow-wrap:anywhere]">Completed subagent history</h2>
           <p id="completed-subagents-description" className="mt-[0.25rem] mb-0 text-[0.72rem] opacity-75">{totalCount} completed or terminal subagents, newest observed first.</p>
         </div>
-        {/* modal-close stays as the focus hook (see the querySelector above); m-0! overrides its shared margin. */}
-        <button type="button" className="modal-close flex-none m-0!" onClick={close}>close</button>
+        <button ref={closeRef} type="button" className="self-end flex-none border border-ink bg-transparent text-ink py-[0.2rem] px-[0.6rem] font-display text-[0.72rem] uppercase tracking-[0.06em] cursor-pointer [&:hover]:bg-ink [&:hover]:text-[color:var(--aril)]" onClick={close}>close</button>
       </header>
       <div className="flex-1 min-h-0 max-h-none overflow-y-auto overscroll-contain pt-[0.8rem] px-4 pb-4">
         {totalCount > recentRows.length && <p className="mt-[0.2rem] mb-[0.45rem] text-[0.68rem] opacity-75">Showing the 20 most recently observed.</p>}
         {!recentRows.length && <p role="status">No completed subagents observed.</p>}
         {!!recentRows.length && <ul className={AGENT_LIST_CLASS} aria-label="Completed subagents">
-          {recentRows.map((row) => <li key={row.sessionID} className="activity-agent-node">
+          {recentRows.map((row) => <li key={row.sessionID} className="min-w-0">
             <button
               type="button"
               className={`${AGENT_ROW_BUTTON_CLASS}${row.selected ? ` ${AGENT_ROW_SELECTED_CLASS}` : ''}`}
@@ -116,7 +117,7 @@ export function CompletedSubagentsModal({ rows, totalCount, triggerRef, onSelect
               }}
             >
               <span className={AGENT_ROW_NAME_CLASS}>{row.agent} · <code>{row.sessionID}</code></span>
-              <span className={`activity-status--${row.status} ${AGENT_ROW_STATUS_CLASS}`}>{row.status}</span>
+              <span className={`${activityStatusColorClass(row.status)} ${AGENT_ROW_STATUS_CLASS}`}>{row.status}</span>
               <span className={AGENT_ROW_DETAIL_CLASS}>{row.activity}</span>
               <span className={AGENT_ROW_DETAIL_CLASS}>Started · {row.started} · elapsed {row.elapsed}</span>
               <span className={AGENT_ROW_DETAIL_CLASS}>{row.terminalTime}</span>

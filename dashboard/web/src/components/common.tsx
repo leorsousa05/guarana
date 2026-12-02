@@ -41,7 +41,7 @@ export function handleTabKeyDown(
 const GOOD = new Set(['pass', 'shipped', 'ok', 'live', 'done']);
 const BAD = new Set(['fail', 'error', 'failed', 'blocked']);
 // `stamp` stays as the element hook: Runs targets `.stamp` from its status variants.
-// Tone utilities use `!` because the unlayered `.stamp` base rule in style.css sets the same colors.
+// Tone utilities use `!` because the unlayered `.stamp` base rule in tailwind.css sets the same colors.
 const STAMP_BAD_CLASS = 'border-[color:var(--guarana)]! text-[color:var(--guarana)]!';
 const STAMP_GOOD_CLASS = 'border-[color:var(--leaf)]! text-[color:var(--leaf)]!';
 

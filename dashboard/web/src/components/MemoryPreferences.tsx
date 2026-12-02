@@ -3,7 +3,7 @@ import { fmtTs, type Timestamp } from '../lib/format.ts';
 import { EmptyState, ErrorBanner, handleTabKeyDown } from './common.tsx';
 import { MemoryGraph } from './MemoryGraph.tsx';
 import { MemoryInjections } from './MemoryInjections.tsx';
-import { LOCAL_TABS_CLASS, LOCAL_TAB_CLASS, PANEL_HEADING_CLASS, WORKSPACE_HEADING_CLASS } from './memory/memoryClasses.ts';
+import { LOADING_CLASS, LOCAL_TABS_CLASS, LOCAL_TAB_CLASS, PANEL_HEADING_CLASS, WORKSPACE_HEADING_CLASS } from './memory/memoryClasses.ts';
 
 type PreferenceFilters = { query?: string; category?: string; status?: string };
 type MemoryPreference = {
@@ -38,6 +38,9 @@ const ENTRY_HEADING_CLASS = 'flex flex-wrap items-baseline justify-between gap-[
 const META_CLASS = 'flex flex-wrap gap-[0.25rem_0.85rem] mt-[0.35rem] mx-0 mb-0 text-[color:var(--global-accent)] font-mono text-[0.63rem] leading-[normal] [&>div]:inline-flex [&>div]:flex-wrap [&>div]:gap-[0.25rem] [&>div]:min-w-0 [&_dt]:uppercase [&_dt]:opacity-[0.65] [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere]';
 const SUMMARY_CLASS = 'mt-[0.45rem] mb-0 mx-0 [overflow-wrap:anywhere] whitespace-pre-wrap [font:0.72rem/1.55_var(--mono)]';
 const TAGS_CLASS = 'mt-[0.35rem] mb-0 mx-0 text-[color:var(--global-accent)] font-mono text-[0.62rem] leading-[normal] [overflow-wrap:anywhere] [&>span]:uppercase [&>span]:opacity-[0.65]';
+const STATUS_BASE_CLASS = 'uppercase [font:0.63rem_var(--mono)]';
+const STATUS_ACTIVE_CLASS = `${STATUS_BASE_CLASS} text-[color:var(--leaf)]`;
+const STATUS_SUPERSEDED_CLASS = `${STATUS_BASE_CLASS} text-[color:var(--amber)]`;
 
 
 // MemoryInjections is an untyped or loosely typed module; this adapter declares the props this file passes.
@@ -99,7 +102,7 @@ export function MemoryPreferenceRecords({ preferences }: { preferences: MemoryPr
                   <article className={ENTRY_CLASS}>
                     <header className={ENTRY_HEADING_CLASS}>
                       <h6>{preference.intent || 'Untitled preference'}</h6>
-                      <span className={`memory-preference-status memory-preference-status--${status}`}>{status}</span>
+                      <span className={status === 'superseded' ? STATUS_SUPERSEDED_CLASS : STATUS_ACTIVE_CLASS}>{status}</span>
                     </header>
                     <dl className={META_CLASS}>
                       <div><dt>scope</dt><dd>Global</dd></div>
@@ -208,7 +211,7 @@ export function MemoryPreferences({ tab = 'library', setTab = noop }: MemoryPref
               </select>
             </label>
           </div>
-          {loading && <p className="loading" role="status">loading global preferences…</p>}
+          {loading && <p className={LOADING_CLASS} role="status">loading global preferences…</p>}
           {error && <ErrorBanner text={`Global preference library failed: ${error}`} />}
           {preferences && !error && <MemoryPreferenceRecords preferences={preferences} />}
         </>}
@@ -218,7 +221,7 @@ export function MemoryPreferences({ tab = 'library', setTab = noop }: MemoryPref
             <h4>Global preference graph</h4>
             <p>Explore confirmed global preferences and their relationships. This graph is read-only and independent of the selected project.</p>
           </header>
-          {graphLoading && <p className="loading" role="status">loading global preference graph…</p>}
+          {graphLoading && <p className={LOADING_CLASS} role="status">loading global preference graph…</p>}
           {graphError && <ErrorBanner text={`Global preference graph failed: ${graphError}`} />}
           {graph && !graphError && <MemoryGraph
             nodes={graph.nodes}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FIELDS, ROLES } from './constants.ts';
+import { FIELDS, MODELS_TITLE_CLASS, ROLES } from './constants.ts';
 import { validCatalogModels, filterCatalogProviders, filterCatalogModels, catalogMessage, modelChoiceValue } from './catalog.ts';
 import { updateCatalogSearch, comboboxKeyAction, optionId } from './combobox.ts';
 import { commitProviderSearchSelection, commitCatalogModelSelection, commitManualModelId } from './selection.ts';
@@ -13,10 +13,10 @@ const MODEL_FIELD_CLASS = 'flex flex-col min-w-0 gap-[0.35rem]';
 const OPTION_LIST_CLASS = 'relative z-2 list-none m-0 mt-[-0.35rem] p-0 max-h-[12rem] overflow-auto border border-ink bg-[color:var(--aril)] [&_small]:[overflow-wrap:anywhere] [&_small]:font-mono [&_small]:text-[0.7rem] [&_small]:leading-[normal] [&_small]:opacity-[0.75]';
 const OPTION_BUTTON_CLASS = 'flex flex-col items-start gap-[0.1rem] w-full border-0 border-b border-[color:var(--hairline)] bg-transparent text-ink text-left py-[0.55rem] px-[0.6rem] font-display font-medium text-[0.82rem] leading-[normal] cursor-pointer [overflow-wrap:anywhere] hover:bg-hover hover:shadow-[inset_3px_0_var(--guarana)] aria-selected:bg-hover aria-selected:shadow-[inset_3px_0_var(--guarana)]';
 const INHERIT_BASE_CLASS = 'self-start border-0 border-b border-ink bg-transparent py-[0.15rem] px-0 font-display text-[0.72rem] leading-[normal] text-left cursor-pointer hover:text-[color:var(--guarana)] hover:border-b-[color:var(--guarana)] focus-visible:outline-offset-[3px]!';
-const LOOKUP_CLASS = 'models-lookup'; // w-auto min-w-0 max-w-full self-start border-0 border-b border-ink bg-transparent text-ink py-[0.15rem] px-0 font-display font-semibold text-[0.72rem] leading-[normal] cursor-pointer enabled:hover:text-[color:var(--guarana)] enabled:hover:border-b-[color:var(--guarana)] disabled:cursor-not-allowed disabled:opacity-50';
-const SPINNER_CLASS = 'models-variant-spinner'; // flex-[0_0_0.8rem] w-[0.8rem] h-[0.8rem] border-2 border-[color:var(--hairline)] border-t-[color:var(--guarana)] !rounded-[50%] animate-[models-variant-spin_0.8s_linear_infinite] motion-reduce:animate-none';
-const SOURCE_LABEL_CLASS = 'models-source-label'; // pl-[0.38rem] border-l border-[color:var(--hairline)] text-ink opacity-[0.68] font-mono font-semibold text-[0.57rem] leading-[normal] tracking-[0.04em] uppercase';
-const ROLE_KIND_CLASS = 'models-role-kind'; // pl-[0.55rem] border-l border-[color:var(--hairline)] text-ink opacity-[0.68] font-mono font-semibold text-[0.58rem] leading-[normal] tracking-[0.04em] uppercase';
+const LOOKUP_CLASS = 'w-auto min-w-0 max-w-full self-start border-0 border-b border-ink bg-transparent text-ink py-[0.15rem] px-0 font-display font-semibold text-[0.72rem] leading-[normal] cursor-pointer enabled:hover:text-[color:var(--guarana)] enabled:hover:border-b-[color:var(--guarana)] disabled:cursor-not-allowed disabled:opacity-50';
+const SPINNER_CLASS = 'flex-[0_0_0.8rem] w-[0.8rem] h-[0.8rem] border-2 border-[color:var(--hairline)] border-t-[color:var(--guarana)] !rounded-[50%] animate-[models-variant-spin_0.8s_linear_infinite] motion-reduce:animate-none';
+const SOURCE_LABEL_CLASS = 'pl-[0.38rem] border-l border-[color:var(--hairline)] text-ink opacity-[0.68] font-mono font-semibold text-[0.57rem] leading-[normal] tracking-[0.04em] uppercase';
+const ROLE_KIND_CLASS = 'pl-[0.55rem] border-l border-[color:var(--hairline)] text-ink opacity-[0.68] font-mono font-semibold text-[0.58rem] leading-[normal] tracking-[0.04em] uppercase';
 const READOUT_CLASS = 'grid grid-cols-[repeat(3,minmax(0,1fr))] gap-[0.35rem] mt-0 mb-[0.65rem] border-t border-b border-[color:var(--hairline)] py-[0.4rem] [@media(max-width:375px)]:grid-cols-[minmax(0,1fr)] [&>div]:min-w-0 [&_dt]:text-ink [&_dt]:font-mono [&_dt]:text-[0.56rem] [&_dt]:leading-[normal] [&_dt]:uppercase [&_dt]:opacity-[0.68] [&_dd]:grid [&_dd]:gap-[0.1rem] [&_dd]:mt-[0.12rem] [&_dd]:mb-0 [&_dd]:mx-0 [&_dd]:font-mono [&_dd]:text-[0.68rem] [&_dd]:font-semibold [&_dd]:leading-[1.35] [&_dd]:[overflow-wrap:anywhere] [&_dd_span]:font-mono [&_dd_span]:text-[0.56rem] [&_dd_span]:leading-[normal] [&_dd_span]:uppercase';
 const DISCOVERY_CLASS = 'grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-[0.65rem] items-start [@media(max-width:600px)]:grid-cols-[minmax(0,1fr)] [@media(max-width:600px)]:gap-[0.4rem]';
 const FIELDS_CLASS = 'grid grid-cols-[minmax(0,1fr)] gap-[0.65rem] border-t border-[color:var(--hairline)] pt-[0.75rem]';
@@ -28,27 +28,35 @@ const FEEDBACK_TONE: Record<string, string> = {
 
 function inheritButtonClass(manual = false, extra = '') {
   const tone = manual ? 'text-[color:var(--guarana)] font-bold' : 'text-ink font-medium';
-  return `models-inherit ${INHERIT_BASE_CLASS} ${tone}${extra ? ` ${extra}` : ''}`;
+  return `${INHERIT_BASE_CLASS} ${tone}${extra ? ` ${extra}` : ''}`;
 }
+
+const SOURCE_BASE_CLASS = 'flex flex-wrap items-baseline gap-[0.2rem_0.4rem] min-h-[1em] text-[0.65rem] [overflow-wrap:anywhere] [&_code]:[overflow-wrap:anywhere] [&_code]:font-mono [&_code]:text-[0.68rem]';
 
 function sourceClass(source: string) {
-  return `models-source models-source--${source}`;
+  return `${SOURCE_BASE_CLASS} ${source === 'unset' ? 'opacity-[0.68]' : 'opacity-[0.82]'}`;
 }
 
+const CATALOG_STATUS_BASE_CLASS = 'flex-[1_1_24rem] m-0 border-t border-b border-[color:var(--hairline)] py-[0.5rem] text-[0.75rem] [overflow-wrap:anywhere]';
+
 function catalogStatusClass(loading: boolean) {
-  return loading ? 'models-catalog-status models-catalog-status--loading' : 'models-catalog-status';
+  return loading
+    ? `${CATALOG_STATUS_BASE_CLASS} flex items-center gap-[0.45rem] text-[color:var(--amber)] font-semibold`
+    : `${CATALOG_STATUS_BASE_CLASS} text-[color:var(--leaf)]`;
 }
 
 function variantStatusClass(loading: boolean) {
   return `text-[0.7rem] [overflow-wrap:anywhere]${loading ? ' flex items-center gap-[0.45rem] text-[color:var(--amber)] font-semibold' : ''}`;
 }
 
+const MODELS_SECTION_BASE_CLASS = 'm-0 mb-[0.9rem] min-w-0 pt-[0.65rem] pb-0 pr-0 [&_legend]:flex [&_legend]:items-baseline [&_legend]:flex-wrap [&_legend]:gap-[0.3rem_0.65rem] [&_legend]:py-0 [&_legend]:pl-0 [&_legend]:pr-[0.6rem] [&_legend]:font-display [&_legend]:font-bold [&_legend]:text-[1.15rem] [&_legend]:leading-[normal] [&_legend]:tracking-[-0.025em]';
+
 function roleSectionClass(role: Role) {
-  return `models-section models-section--${role}`;
-  const base = 'm-0 mb-[0.9rem] min-w-0 border-0 p-0 pt-[0.65rem] [&_legend]:flex [&_legend]:items-baseline [&_legend]:flex-wrap [&_legend]:gap-[0.3rem_0.65rem] [&_legend]:p-0 [&_legend]:pr-[0.6rem] [&_legend]:font-display [&_legend]:font-bold [&_legend]:text-[1.15rem] [&_legend]:leading-[normal] [&_legend]:tracking-[-0.025em]';
-  if (role === 'primary') return `${base} border-t-[3px] border-t-ink`;
-  return `${base} border-t border-t-[color:var(--global-accent)] border-l border-l-[color:var(--hairline)] pl-[0.9rem] [@media(max-width:600px)]:border-t-2`;
+  if (role === 'primary') return `${MODELS_SECTION_BASE_CLASS} pl-0 border-x-0 border-b-0 border-t-[3px] border-t-ink`;
+  return `${MODELS_SECTION_BASE_CLASS} pl-[0.9rem] border-r-0 border-b-0 border-t border-t-[color:var(--global-accent)] border-l border-l-[color:var(--hairline)] [@media(max-width:600px)]:border-t-2`;
 }
+
+const MODELS_SAVE_CLASS = 'min-h-[2.5rem] border border-[color:var(--guarana)] bg-[color:var(--guarana)] text-[color:var(--aril)] px-[0.9rem] py-[0.45rem] font-display font-semibold text-[0.82rem] leading-[normal] cursor-pointer enabled:hover:bg-ink enabled:hover:border-ink disabled:cursor-wait disabled:opacity-[0.55]';
 
 type ModelsFormProps = {
   project: Project;
@@ -110,8 +118,8 @@ export function ModelsForm({
     }
   };
   return (
-    <section id="models" aria-label="Models">
-      <h2 className="section-title">Models</h2>
+    <section id="models" className="min-w-0 max-w-full [overflow-wrap:anywhere] [&_*]:min-w-0 [&_fieldset:disabled]:opacity-[0.72] [&_fieldset:disabled_button]:cursor-wait" aria-label="Models">
+      <h2 className={MODELS_TITLE_CLASS}>Models</h2>
       <p className="max-w-[76ch] mt-0 mb-[0.7rem] text-[0.8rem] leading-[1.45]">Project defaults for Guarana profiles; running OpenCode sessions are unchanged. Credentials stay OpenCode-managed.</p>
       <p className="max-w-[76ch] mt-0 mb-[0.8rem] border-l-2 border-l-[color:var(--guarana)] px-[0.6rem] py-[0.35rem] text-[0.72rem] [&_strong:first-child]:text-[color:var(--guarana)] [&_strong:last-of-type]:text-[color:var(--global-accent)]"><strong>Primary</strong> sets project profile defaults. <strong>Advisor</strong> is optional and read-only. Effective values are shown separately from project edits below.</p>
       <div className="flex items-center flex-wrap gap-[0.5rem_1rem] mb-[0.9rem]">
@@ -119,10 +127,10 @@ export function ModelsForm({
           {catalogLoading && <span className={SPINNER_CLASS} aria-hidden="true" />}
           {message}
         </p>
-        {catalog?.status === 'error' && <button type="button" className="models-inherit models-catalog-retry" aria-label="Retry OpenCode model discovery" onClick={onRetryCatalog}>Retry discovery</button>}
+        {catalog?.status === 'error' && <button type="button" className={`${inheritButtonClass()} flex-none`} aria-label="Retry OpenCode model discovery" onClick={onRetryCatalog}>Retry discovery</button>}
       </div>
       <form className="max-w-[76rem] min-w-0" onSubmit={(event) => handleModelsSubmit(event, project, baseSettings, onSubmit)}>
-        <div className="models-roles">{ROLES.map(([role, title]) => {
+        <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] items-start gap-[clamp(1rem,2.5vw,2rem)] [@media(max-width:600px)]:grid-cols-[minmax(0,1fr)] [@media(max-width:600px)]:gap-[0.25rem]">{ROLES.map(([role, title]) => {
           const provider = effectiveFieldValue(project, baseSettings, role, 'provider');
           const model = effectiveFieldValue(project, baseSettings, role, 'model');
           const providerSource = fieldSource(project, baseSettings, role, 'provider');
@@ -239,7 +247,7 @@ export function ModelsForm({
         {notice && <p className={`${FEEDBACK_CLASS} ${FEEDBACK_TONE.success}`} role="status">{notice}</p>}
         <p className="max-w-[70ch] mt-[0.65rem] mb-[0.45rem] pt-[0.55rem] border-t border-[color:var(--hairline)] text-[0.69rem] leading-[1.45] [overflow-wrap:anywhere]">Applies to this project’s model settings and managed profiles. Running OpenCode sessions stay unchanged.</p>
         {saving && <p className={FEEDBACK_CLASS} role="status" aria-live="polite">Saving project settings and refreshing managed profiles… Editing is paused until the save finishes.</p>}
-        <button className="models-save" type="submit" disabled={saving || hasProviderModelMismatch(project, baseSettings)}>
+        <button className={MODELS_SAVE_CLASS} type="submit" disabled={saving || hasProviderModelMismatch(project, baseSettings)}>
           {saving ? 'Saving…' : 'Save project models'}
         </button>
       </form>

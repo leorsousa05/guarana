@@ -297,7 +297,7 @@ function PreferencesSnapshot({ preferences, onSelect }: { preferences: Preferenc
 
 export function KnowledgeAtAGlance({ sources = INITIAL_SOURCES, onSelect }: { sources?: KnowledgeSources; onSelect?: SelectRoute }) {
   return (
-    <section className="knowledge-ledger" aria-label="Knowledge at a glance">
+    <section className="grid grid-cols-[minmax(0,1.65fr)_minmax(13rem,0.8fr)] items-start gap-[0.8rem] my-[0.9rem] mb-[1.1rem] min-w-0 [@media(max-width:520px)]:grid-cols-[minmax(0,1fr)]" aria-label="Knowledge at a glance">
       <div className="min-w-0 grid grid-cols-[repeat(2,minmax(0,1fr))] content-start gap-[0.75rem] [@media(max-width:520px)]:grid-cols-[minmax(0,1fr)]">
         <KnowledgeSource id="tracker" title="Implementation tracker" scope="Selected project · Specs" state={sources.tracker} className="col-span-full border-t-2! bg-paper pt-[0.6rem]! px-[0.7rem]! pb-[0.7rem]! [@media(max-width:520px)]:col-auto">
           {(data) => <TrackerSnapshot data={data} onSelect={onSelect} />}

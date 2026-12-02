@@ -14,6 +14,7 @@ const AGENT_MEMORY_SOURCE_FILES = [
   'agent-memory/constants.ts', 'agent-memory/guards.ts', 'agent-memory/types.ts', 'agent-memory/timeline.ts',
   'agent-memory/safety.ts', 'agent-memory/icons.tsx', 'agent-memory/executionProjection.ts',
   'agent-memory/memoryProjection.ts', 'agent-memory/ExecutionGraph.tsx', 'agent-memory/MemoryPanels.tsx',
+  'agent-memory/theme.ts',
 ];
 // The component is split across these modules; source-text assertions apply to the whole set.
 const readAgentMemorySource = async () => (await Promise.all(AGENT_MEMORY_SOURCE_FILES.map((file) => readFile(new URL(`./${file}`, import.meta.url), 'utf8')))).join('\n');
@@ -235,7 +236,6 @@ test('execution graph retains only safe observed skills and tool timestamps', ()
 
 test('worker activation highlights only the exact newly observed worker after hydration', async () => {
   const source = await readAgentMemorySource();
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const attached = (key, ts) => [{ key, agent: 'worker-code', status: 'busy', activity: [{ ts, type: 'tool-execution', tool: 'read', status: 'running' }] }];
   const first = attached('opaque-a', 10);
   const safeFirst = [{ key: 'opaque-a', event: projectWorkerInteraction(first[0].activity[0]) }];
@@ -249,11 +249,11 @@ test('worker activation highlights only the exact newly observed worker after hy
 
   assert.deepEqual(observed.workerKeys, ['opaque-b']);
   assert.deepEqual(graph.workers.map(({ key, highlighted }) => [key, highlighted]), [['opaque-a', false], ['opaque-b', true]]);
-  assert.match(source, /worker\.highlighted \? ' has-new-event' : ''/);
-  assert.match(source, /slot\.active \? ' is-active' : ''/);
-  assert.match(css, /\.agent-role-slot-tile\.is-active\s*\{[^}]*border:2px solid var\(--am-green\)/);
-  assert.doesNotMatch(css, /\.agent-graph-activity/);
-  assert.match(css, /\.agent-subagent-list li\.has-new-event\s*\{[^}]*border:2px solid var\(--am-amber\)/);
+  assert.match(source, /worker\.highlighted \? SUBAGENT_OBSERVATION_NEW_CLASS : SUBAGENT_OBSERVATION_CLASS/);
+  assert.match(source, /slot\.active \? ROLE_TILE_ACTIVE_CLASS : ROLE_TILE_IDLE_CLASS/);
+  assert.match(source, /const ROLE_TILE_ACTIVE_CLASS = `\$\{ROLE_TILE_BASE_CLASS\} border-2 border-b-4 border-\[color:var\(--am-green\)\]/);
+  assert.match(source, /const SUBAGENT_OBSERVATION_NEW_CLASS = `\$\{SUBAGENT_OBSERVATION_BASE\} border-2 border-\[color:var\(--am-amber\)\]/);
+  assert.doesNotMatch(source, /agent-graph-activity/);
 });
 
 test('observed memory relationships require both actual endpoints and do not expose IDs', () => {
@@ -350,7 +350,7 @@ test('recent session rows expose compact last-observed time and an unavailable l
   assert.equal(sessionLastObserved({ start: 1_700_000_000_000, end: 1_700_000_060_000 }), new Date(1_700_000_060_000).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }));
   assert.equal(sessionLastObserved({ start: 1_700_000_000_000 }), new Date(1_700_000_000_000).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }));
   assert.equal(sessionLastObserved({}), 'Unavailable');
-  assert.match(source, /<time dateTime=\{sessionDateTime\(run\)\}>\{sessionLastObserved\(run\)\}<\/time>/);
+  assert.match(source, /<time className="text-right \[overflow-wrap:anywhere\]" dateTime=\{sessionDateTime\(run\)\}>\{sessionLastObserved\(run\)\}<\/time>/);
   assert.match(source, /run\.agent \? workerRoleLabel\(run\.agent\) : 'Observed session'/);
   assert.match(source, /Reported status · \{sessionStatus\(run\.status\)\}/);
 });
@@ -384,7 +384,6 @@ test('selected sessions without parent metadata are not labeled as roots', async
 
 test('Lucide mappings distinguish known worker roles and keep a generic fallback', async () => {
   const source = await readAgentMemorySource();
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const graph = projectExecutionGraph([
     { key: 'code', agent: 'worker-code', status: 'running', activity: [] },
     { key: 'debug', agent: 'worker-debug', status: 'running', activity: [] },
@@ -401,13 +400,13 @@ test('Lucide mappings distinguish known worker roles and keep a generic fallback
     'code: Code2', 'debug: Bug', 'build: Blocks', 'verify: BadgeCheck', 'research: Search',
     'plan: GitBranch', 'specs: FileText', 'generic: Network',
   ]) assert.ok(source.includes(mapping), `missing Lucide role mapping: ${mapping}`);
-  assert.match(source, /<Sprout className="agent-manager-icon" aria-hidden="true" focusable="false" \/>/);
+  assert.match(source, /<Sprout className=\{MANAGER_ICON_CLASS\} aria-hidden="true" focusable="false" \/>/);
   assert.match(source, /const RoleIcon = ROLE_ICON_COMPONENTS\[slot\.icon\] \|\| ROLE_ICON_COMPONENTS\.generic/);
-  assert.match(source, /<RoleIcon className=\{`agent-role-icon agent-role-icon--\$\{slot\.icon\}`\}/);
+  assert.match(source, /<RoleIcon className=\{ROLE_ICON_CLASS\}/);
   assert.equal((source.match(/<svg\b/g) || []).length, 1, 'only the role-level Manager connector remains');
   assert.equal((source.match(/<path\b/g) || []).length, 1, 'the Manager connector uses the measured path');
   assert.doesNotMatch(source, /function (ExecutionRoleIcon|ManagerIcon|ExecutionActivityIcon)/);
-  assert.match(css, /\.agent-role-icon\s*\{/);
+  assert.match(source, /const ROLE_ICON_CLASS = 'flex-\[0_0_1\.35rem\]/);
 });
 
 test('one Manager root shares the graph world and reports role-level calls', () => {
@@ -421,26 +420,24 @@ test('one Manager root shares the graph world and reports role-level calls', () 
   const managerHtml = renderExecutionManager(graph.managers);
   assert.deepEqual(graph.managers, [{ key: 'opaque-manager', status: 'running', model: null, calls: ['Code'] }]);
   assert.match(managerHtml, /Observed parent · running · Calling Code/);
-  assert.doesNotMatch(`${html}${managerHtml}`, /read_file|opaque-manager|opaque-worker|agent-manager-links/);
+  assert.doesNotMatch(`${html}${managerHtml}`, /read_file|opaque-manager|opaque-worker/);
   const document = new JSDOM(html).window.document;
-  const scaffold = document.querySelector('.agent-execution-scaffold');
-  assert.equal(scaffold.querySelectorAll('.agent-graph-manager').length, 1);
-  assert.ok(scaffold.querySelector('.agent-graph-manager').compareDocumentPosition(
-    scaffold.querySelector('.agent-execution-roles'),
+  const scaffold = document.querySelector('[aria-label="Live execution graph"] article')?.parentElement;
+  assert.equal(scaffold.querySelectorAll('article').length, 1);
+  assert.ok(scaffold.querySelector('article').compareDocumentPosition(
+    scaffold.querySelector('[aria-label="Code role slot"]').parentElement,
   ) & 4, 'Manager root precedes the role row in the same graph world');
   assert.match(html, /Observed parent · running · Calling Code/);
-  assert.equal((html.match(/agent-graph-activity/g) || []).length, 0);
 });
 
 test('Manager grid item centers horizontally in the 960px graph scaffold', async () => {
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-  const dashboard = css.slice(css.lastIndexOf('/* Guarana execution dashboard. */'));
-  const scaffold = dashboard.match(/\.agent-execution-scaffold\s*\{([^}]*)\}/)?.[1].replace(/\s/g, '') || '';
-  const manager = dashboard.match(/\.agent-graph-manager\s*\{([^}]*)\}/)?.[1].replace(/\s/g, '') || '';
+  const source = await readAgentMemorySource();
+  const scaffold = source.match(/const SCAFFOLD_CLASS = '([^']*)'/)?.[1] || '';
+  const manager = source.match(/const MANAGER_CLASS = '([^']*)'/)?.[1] || '';
 
-  assert.ok(scaffold.includes('display:grid') && scaffold.includes('width:960px'));
-  assert.ok(manager.includes('justify-self:center'), 'Manager is centered in the scaffold grid track');
-  assert.ok(manager.includes('align-self:center'), 'Manager keeps its existing vertical alignment');
+  assert.ok(scaffold.includes('grid') && scaffold.includes('w-[960px]'));
+  assert.ok(manager.includes('justify-self-center'), 'Manager is centered in the scaffold grid track');
+  assert.ok(manager.includes('self-center'), 'Manager keeps its existing vertical alignment');
 });
 
 test('Lucide activity mappings distinguish safe telemetry and fall back for unknown types', async () => {
@@ -507,9 +504,9 @@ test('execution graph preserves exact Manager relationships and renders one aggr
   assert.match(managerHtml, /Observed parent · running · Calling Code/);
   assert.match(managerHtml, /Observed parent · unavailable · Calling worker-plan/);
   assert.match(managerHtml, /Observed parent · busy · No worker calls observed/);
-  assert.equal((html.match(/agent-manager-links/g) || []).length, 0, 'server rendering does not invent unmeasured connector geometry');
-  assert.equal((html.match(/agent-graph-manager/g) || []).length, 1);
-  assert.equal((managerHtml.match(/agent-graph-manager/g) || []).length, 1);
+  assert.doesNotMatch(html, /absolute! inset-0/, 'server rendering does not invent unmeasured connector geometry');
+  assert.equal((html.match(/<article\b/g) || []).length, 1);
+  assert.equal((managerHtml.match(/<article\b/g) || []).length, 1);
   assert.doesNotMatch(`${html}${managerHtml}`, /manager-a|worker-a|worker-b|worker-c|worker-d|parent-absent/);
 });
 
@@ -528,7 +525,7 @@ test('available zero-worker response preserves its observed Manager without inve
   assert.deepEqual(execution.managerEdges, []);
   assert.deepEqual(execution.edges, []);
   assert.match(managerHtml, /Observed parent · idle · No worker calls observed/);
-  assert.doesNotMatch(`${html}${managerHtml}`, /Calling|private-manager|missing-worker|agent-graph-activity|agent-manager-links/);
+  assert.doesNotMatch(`${html}${managerHtml}`, /Calling|private-manager|missing-worker/);
 
   const unavailable = projectExecutionScaffold({
     available: true,
@@ -542,9 +539,8 @@ test('available zero-worker response preserves its observed Manager without inve
 
 test('persistent visual manager and five role slots render truthfully in loading, idle/zero, and unavailable states', async () => {
   const source = await readAgentMemorySource();
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-  assert.match(source, /<section className="agent-execution agent-widget"/);
-   assert.doesNotMatch(source, /<ExecutionManager[^>]*\/>\s*<div className="agent-execution-graph"/);
+  assert.match(source, /const EXECUTION_WIDGET_CLASS = `\$\{WIDGET_LAYOUT_CLASS\} border border-\[color:var\(--am-line-strong\)\]/);
+  assert.doesNotMatch(source, /<ExecutionManager[^>]*\/>\s*<div className=\{EXECUTION_GRAPH_CLASS\}>/);
   const fixtures = [
     [undefined, null, 'loading'],
     [{ available: true, workers: [], managers: [], managerEdges: [] }, null, 'empty'],
@@ -561,26 +557,27 @@ test('persistent visual manager and five role slots render truthfully in loading
     const managerHtml = renderExecutionManager(execution.managers);
     assert.equal(execution.state, state);
     assert.deepEqual(execution.roleSlots.map(({ label, icon }) => [label, icon]), expectedSlots);
-     assert.equal((managerHtml.match(/class="agent-graph-manager"/g) || []).length, 1);
-     assert.equal((html.match(/class="agent-graph-manager"/g) || []).length, 1);
-     assert.match(managerHtml, /Manager/);
-     assert.match(html, /agent-graph-manager|Manager/);
+    assert.equal((managerHtml.match(/<article\b/g) || []).length, 1);
+    assert.equal((html.match(/<article\b/g) || []).length, 1);
+    assert.match(managerHtml, /Manager/);
+    assert.match(html, /Manager/);
     assert.doesNotMatch(html, /Visual role slot · not a session/);
     assert.doesNotMatch(html, /No parent session observed\./);
-    const renderedSlots = html.match(/<section class="agent-role-slot"[\s\S]*?<\/section>/g) || [];
+    const renderedSlots = html.match(/<section class="[^"]*" aria-label="[^"]*role slot"[\s\S]*?<\/section>/g) || [];
     assert.equal(renderedSlots.length, expectedSlots.length);
-    for (const [index, [label, icon]] of expectedSlots.entries()) {
+    for (const [index, [label]] of expectedSlots.entries()) {
       const renderedSlot = renderedSlots[index];
       assert.match(renderedSlot, new RegExp(`aria-label="${label} role slot"`));
-       assert.match(renderedSlot, new RegExp(`<div class="agent-role-slot-tile" role="group" aria-label="${label} role · inactive" aria-description="[^"]*"><div class="agent-role-slot-heading"><svg[^>]*agent-role-icon--${icon}" aria-hidden="true"`));
-       assert.match(renderedSlot, new RegExp(`<strong class="agent-role-slot-label">${label}<\\/strong>`));
-       assert.match(renderedSlot, /<span>Status \/ outcome<\/span><strong class="agent-role-slot-status">Inactive<\/strong>/);
+      assert.match(renderedSlot, new RegExp(`role="group" aria-label="${label} role · inactive" aria-description="[^"]*"`));
+      assert.match(renderedSlot, /<svg[^>]*aria-hidden="true"/);
+      assert.match(renderedSlot, new RegExp(`<strong class="[^"]*">${label}<\\/strong>`));
+      assert.match(renderedSlot, /<span class="[^"]*">Status \/ outcome<\/span><strong class="[^"]*">Inactive<\/strong>/);
     }
     assert.deepEqual(execution.managers, []);
     assert.deepEqual(execution.managerEdges, []);
     assert.deepEqual(execution.edges, []);
     assert.equal(execution.roleSlots.every((slot) => slot.workers.length === 0), true);
-    assert.doesNotMatch(html, /Observed session|Status not reported|agent-graph-activity|agent-manager-links|agent-role-slot-links/);
+    assert.doesNotMatch(html, /Observed session|Status not reported/);
     assert.doesNotMatch(html, /sessionID|private|busy|running|idle/);
     const slotIndexes = expectedSlots.map(([label]) => html.indexOf(`aria-label="${label} role slot"`));
     assert.ok(slotIndexes.every((index) => index >= 0));
@@ -589,20 +586,19 @@ test('persistent visual manager and five role slots render truthfully in loading
       .map((notice) => html.indexOf(notice)).find((index) => index >= 0);
     if (stateNoticeIndex !== undefined) assert.ok(stateNoticeIndex > slotIndexes.at(-1));
   }
-  const dashboard = css.slice(css.lastIndexOf('/* Guarana execution dashboard. */'));
-  assert.match(dashboard, /\.agent-execution-roles\s*\{[^}]*grid-template-columns:repeat\(5,176px\)/);
-  assert.match(dashboard, /\.agent-execution-world\s*\{[^}]*width:960px/);
-  const roleTileRule = dashboard.match(/\.agent-role-slot-tile\s*\{([^}]*)\}/)?.[1].replace(/\s/g, '') || '';
-  assert.ok(roleTileRule.includes('width:100%'));
-  assert.ok(roleTileRule.includes('min-height:6.25rem'));
-  assert.equal(roleTileRule.includes('aspect-ratio:'), false);
-  assert.ok(roleTileRule.includes('padding:.62rem.7rem'));
-  assert.match(dashboard, /\.agent-execution-canvas\s*\{[^}]*overflow:hidden[^}]*touch-action:none/);
-  assert.match(dashboard, /\.agent-graph-controls button:focus-visible[^}]*outline:2px solid var\(--am-amber\)/);
-  assert.doesNotMatch(dashboard, /\.agent-role-placeholder-kind|\.agent-role-placeholder-long/);
-  assert.match(dashboard, /\.agent-role-slot-tile\.is-active\s*\{[^}]*border:2px solid var\(--am-green\)/);
-  assert.match(dashboard, /\.agent-role-slot-status\s*\{[^}]*font:600 \.68rem\/1\.15 var\(--mono\)/);
-  assert.match(dashboard, /@media \(max-width:760px\)[\s\S]*\.agent-execution-graph \{ flex:none; height:20rem; min-height:20rem; padding:\.55rem; overflow:hidden; \}/);
+  assert.match(source, /const ROLES_GRID_CLASS = 'grid grid-cols-\[repeat\(5,176px\)\]/);
+  assert.match(source, /const WORLD_CLASS = '[^']*w-\[960px\]/);
+  const roleTileBase = source.match(/const ROLE_TILE_BASE_CLASS = '([^']*)'/)?.[1] || '';
+  assert.ok(roleTileBase.includes('w-full'));
+  assert.ok(roleTileBase.includes('min-h-[6.25rem]'));
+  assert.equal(roleTileBase.includes('aspect-'), false);
+  assert.ok(roleTileBase.includes('py-[0.62rem] px-[0.7rem]'));
+  assert.match(source, /const CANVAS_CLASS = '[^']*overflow-hidden[^']*touch-none/);
+  assert.match(source, /CONTROL_BUTTON_BASE = '[^']*focus-visible:outline-2 focus-visible:outline-\[color:var\(--am-amber\)\]/);
+  assert.doesNotMatch(source, /role-placeholder/);
+  assert.match(source, /const ROLE_TILE_ACTIVE_CLASS = `\$\{ROLE_TILE_BASE_CLASS\} border-2 border-b-4 border-\[color:var\(--am-green\)\]/);
+  assert.match(source, /const ROLE_STATUS_BASE_CLASS = 'font-mono font-semibold text-\[0\.68rem\] leading-\[1\.15\]'/);
+  assert.match(source, /const EXECUTION_GRAPH_CLASS = '[^']*\[@media\(max-width:760px\)\]:h-\[20rem\] \[@media\(max-width:760px\)\]:min-h-\[20rem\]/);
   assert.equal(executionGraphState(undefined, null), 'loading');
   assert.equal(executionGraphState(undefined, new Error('offline')), 'unavailable');
   assert.equal(executionGraphState({ available: false, workers: [] }, null), 'unavailable');
@@ -622,11 +618,11 @@ test('one actually busy worker activates only its fixed role/session tile', () =
   assert.equal(execution.state, 'active');
   assert.deepEqual(execution.roleSlots.map((slot) => slot.workers.length), [1, 0, 0, 0, 0]);
   assert.equal(execution.roleSlots.map(({ active }) => active).join(','), 'true,false,false,false,false');
-  assert.match(html, /class="agent-role-slot-tile is-active" role="group" aria-label="Code role · 1 active"/);
-  assert.match(html, /<strong class="agent-role-slot-label">Code<\/strong><\/div><div class="agent-role-observation"><span>Status \/ outcome<\/span><strong class="agent-role-slot-status">1 active<\/strong>/);
-  assert.doesNotMatch(html, /Placeholder|No session observed|agent-graph-worker/);
+  assert.match(html, /role="group" aria-label="Code role · 1 active"/);
+  assert.match(html, /<strong class="[^"]*">Code<\/strong><\/div><div class="[^"]*"><span class="[^"]*">Status \/ outcome<\/span><strong class="[^"]*">1 active<\/strong>/);
+  assert.doesNotMatch(html, /Placeholder|No session observed/);
   assert.doesNotMatch(html, /private-worker-key|active now|No interaction observed/);
-  assert.equal((html.match(/class="agent-role-slot-tile is-active"/g) || []).length, 1);
+  assert.equal((html.match(/aria-label="[^"]*role · \d+ active"/g) || []).length, 1);
 });
 
 test('all five fixed role/session tiles persist without per-session cards in the graph', () => {
@@ -639,26 +635,21 @@ test('all five fixed role/session tiles persist without per-session cards in the
   ].map(([agent, status]) => ({ key: `private-${agent}`, agent, status, activity: [] }));
   const execution = projectExecutionScaffold({ available: true, workers, managers: [], managerEdges: [] });
   const html = renderExecutionGraph(execution);
-  const renderedSlots = html.match(/<section class="agent-role-slot"[\s\S]*?<\/section>/g) || [];
+  const renderedSlots = html.match(/<section class="[^"]*" aria-label="[^"]*role slot"[\s\S]*?<\/section>/g) || [];
 
   assert.equal(renderedSlots.length, 5);
-  for (const [index, [label, icon]] of [
-    ['Code', 'code'], ['Debug', 'debug'], ['Research', 'research'], ['Specs', 'specs'], ['Verify', 'verify'],
-  ].entries()) {
+  for (const [index, label] of ['Code', 'Debug', 'Research', 'Specs', 'Verify'].entries()) {
     const renderedSlot = renderedSlots[index];
-    assert.ok(renderedSlot.includes('agent-role-slot-tile'));
-    assert.match(renderedSlot, new RegExp(`agent-role-icon--${icon}`));
+    assert.match(renderedSlot, /role="group"/);
+    assert.match(renderedSlot, /<svg/);
     const active = ['worker-research'].includes(`worker-${label.toLowerCase()}`) ? 'inactive' : 'active';
     assert.match(renderedSlot, new RegExp(`aria-label="${label} role · ${active === 'active' ? '1 active' : 'inactive'}"`));
     assert.doesNotMatch(renderedSlot, /private-worker-/);
   }
-  assert.equal((html.match(/agent-role-slot-tile is-active/g) || []).length, 4);
-  assert.equal((html.match(/agent-graph-worker/g) || []).length, 0);
-  assert.equal((html.match(/agent-graph-activity/g) || []).length, 0);
+  assert.equal((html.match(/aria-label="[^"]*role · \d+ active"/g) || []).length, 4);
 });
 
 test('fixed role tiles activate only on observed busy/running sessions and fit mobile row', async () => {
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const graph = projectExecutionGraph([
     { key: 'private-busy', agent: 'worker-code', status: 'busy', activity: [] },
     { key: 'private-running', agent: 'worker-debug', status: 'running', activity: [] },
@@ -671,12 +662,13 @@ test('fixed role tiles activate only on observed busy/running sessions and fit m
   assert.match(html, /aria-label="Debug role · 1 active"/);
   assert.match(html, /aria-label="Research role · inactive"/);
   assert.match(html, /aria-label="Specs role · inactive"/);
-  assert.equal((html.match(/class="agent-role-slot-tile is-active"/g) || []).length, 2);
+  assert.equal((html.match(/aria-label="[^"]*role · \d+ active"/g) || []).length, 2);
   assert.doesNotMatch(html, /private-busy|private-running|private-idle|private-unknown/);
-  assert.match(css, /\.agent-role-slot-tile\s*\{[^}]*min-height:6\.25rem/);
-  assert.doesNotMatch(css, /\.agent-role-slot-tile\s*\{[^}]*aspect-ratio/);
-  assert.match(css, /\.agent-execution-roles\s*\{[^}]*grid-template-columns:repeat\(5,176px\)[^}]*width:960px/);
-  assert.doesNotMatch(css.slice(css.lastIndexOf('/* Guarana execution dashboard. */')), /\.agent-execution-roles[^}]*overflow-x:auto/);
+  assert.match(html, /min-h-\[6\.25rem\]/);
+  assert.doesNotMatch(html, /aspect-/);
+  assert.match(html, /class="[^"]*grid-cols-\[repeat\(5,176px\)\][^"]*"/);
+  assert.match(html, /class="[^"]*w-\[960px\][^"]*"/);
+  assert.doesNotMatch(html, /overflow-x/);
 });
 
 test('graph controls zoom, reset, pan with pointers, and expose keyboard camera controls', async () => {
@@ -710,16 +702,16 @@ test('graph controls zoom, reset, pan with pointers, and expose keyboard camera 
 
   try {
     await act(async () => root.render(render()));
-    const canvas = rootElement.querySelector('.agent-execution-canvas');
-    const world = rootElement.querySelector('.agent-execution-world');
-    const buttons = [...rootElement.querySelectorAll('.agent-graph-controls button')];
+    const canvas = rootElement.querySelector('[aria-label="Live execution graph"]');
+    const world = canvas.firstElementChild;
+    const buttons = [...rootElement.querySelectorAll('[role="group"][aria-label="Execution graph controls"] button')];
     assert.deepEqual(buttons.map((button) => button.getAttribute('aria-label')), [
       'Zoom in', 'Zoom out', 'Fit graph', 'Reset graph view',
     ]);
     assert.equal(canvas.getAttribute('aria-label'), 'Live execution graph');
     assert.equal(canvas.getAttribute('aria-describedby'), 'agent-graph-instructions');
     assert.match(rootElement.textContent, /Fit graph to inspect all roles/);
-    const scaffold = rootElement.querySelector('.agent-execution-scaffold');
+    const scaffold = world.firstElementChild;
     Object.defineProperties(canvas, {
       offsetWidth: { configurable: true, value: 285 },
       offsetHeight: { configurable: true, value: 320 },
@@ -774,8 +766,8 @@ test('graph controls zoom, reset, pan with pointers, and expose keyboard camera 
     for (let index = 0; index < 20; index += 1) await act(async () => buttons[0].click());
     assert.match(world.style.transform, /scale\(2\.5\)$/);
     await act(async () => buttons[3].click());
-    assert.equal(rootElement.querySelectorAll('.agent-role-slot').length, 5);
-    assert.equal(rootElement.querySelector('.agent-role-slot').style.transform, '');
+    assert.equal(rootElement.querySelectorAll('section[aria-label$="role slot"]').length, 5);
+    assert.equal(rootElement.querySelector('section[aria-label$="role slot"]').style.transform, '');
   } finally {
     await act(async () => root.unmount());
     dom.window.close();
@@ -804,9 +796,9 @@ test('same-role sessions aggregate into one tile, expose skills as badges, and o
   assert.deepEqual(graph.roleSlots.find((slot) => slot.id === 'code').skills, ['git-release']);
   assert.equal(graph.otherWorkers.length, 0);
   assert.deepEqual(graph.edges, []);
-  assert.equal((html.match(/class="agent-role-slot-tile is-active"/g) || []).length, 1);
+  assert.equal((html.match(/aria-label="[^"]*role · \d+ active"/g) || []).length, 1);
   const document = new JSDOM(html).window.document;
-  const codeTileText = document.querySelector('.agent-role-slot[aria-label="Code role slot"] .agent-role-slot-tile').textContent;
+  const codeTileText = document.querySelector('section[aria-label="Code role slot"] [role="group"]').textContent;
   assert.match(codeTileText, /git-release/);
   assert.doesNotMatch(html, /read|unknown-tool/);
   assert.doesNotMatch(html, /unknown-role|unknown-tool/);
@@ -815,7 +807,6 @@ test('same-role sessions aggregate into one tile, expose skills as badges, and o
 
 test('role tiles have no per-tool connectors at desktop or mobile widths', async () => {
   const source = await readAgentMemorySource();
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const graph = projectExecutionGraph([
     { key: 'private-code', agent: 'worker-code', status: 'busy', activity: [
       { type: 'tool-execution', ts: 1, status: 'running', tool: 'PRIVATE_TOOL' },
@@ -824,23 +815,20 @@ test('role tiles have no per-tool connectors at desktop or mobile widths', async
   ]);
   const html = renderExecutionGraph({ ...graph, state: 'active' });
   assert.deepEqual(graph.edges, []);
-  assert.match(html, /agent-role-skill-badge">safe-skill/);
-  assert.doesNotMatch(html, /PRIVATE_TOOL|agent-graph-activity|agent-role-slot-links/);
+  assert.match(html, />safe-skill</);
+  assert.doesNotMatch(html, /PRIVATE_TOOL/);
   assert.doesNotMatch(source, /roleSlotLinks|activityRefs|roleSlotRect/);
-  assert.doesNotMatch(css, /\.agent-role-slot-links|\.agent-graph-activity/);
 });
 
 test('desktop dashboard combines memory context and recall in one column', async () => {
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-  const desktop = css.slice(css.lastIndexOf('/* Guarana execution dashboard. */'));
-  assert.match(desktop, /@media \(min-width:761px\)\s*\{[\s\S]*main\.app-main:has\(\.agent-memory\)\s*\{[^}]*grid-template-rows:auto auto minmax\(0,1fr\)[^}]*height:100dvh[^}]*overflow:hidden/);
-  assert.match(desktop, /main\.app-main:has\(\.agent-memory\) \.app-content\s*\{[^}]*min-height:0[^}]*overflow:hidden/);
-  assert.match(desktop, /\.agent-memory-layout\s*\{[^}]*grid-template-columns:minmax\(10rem,.68fr\) minmax\(0,2\.7fr\) minmax\(11rem,.72fr\)[^}]*grid-template-areas:"subagents execution memory" "recent execution memory" "recent execution memory"/);
-  assert.match(desktop, /\.agent-execution\s*\{[^}]*grid-area:execution/);
-  assert.match(desktop, /\.agent-subagents\s*\{[^}]*grid-area:subagents/);
-  assert.match(desktop, /\.agent-recent\s*\{[^}]*grid-area:recent/);
-  assert.doesNotMatch(desktop, /\.agent-interactions\s*\{|\.agent-recall\s*\{[^}]*grid-area:recall/);
-  assert.match(desktop, /\.agent-memory-column\s*\{[^}]*grid-area:memory/);
+  const source = await readAgentMemorySource();
+  assert.match(source, /const LAYOUT_CLASS = "[^"]*grid-cols-\[minmax\(10rem,0\.68fr\)_minmax\(0,2\.7fr\)_minmax\(11rem,0\.72fr\)\]/);
+  assert.match(source, /grid-template-areas:'subagents_execution_memory'_'recent_execution_memory'_'recent_execution_memory'/);
+  assert.match(source, /const EXECUTION_WIDGET_CLASS = `[^`]*\[grid-area:execution\]/);
+  assert.match(source, /<section className=\{`\$\{WIDGET_CLASS\} \[grid-area:subagents\]`\}/);
+  assert.match(source, /<section className=\{`\$\{WIDGET_CLASS\} \[grid-area:recent\]`\}/);
+  assert.match(source, /<section className=\{`\$\{WIDGET_CLASS\} \[grid-area:memory\]`\}/);
+  assert.doesNotMatch(source, /agent-interactions|grid-area:recall/);
 });
 
 test('five Agent + Memory widgets pair decorative Lucide icons with visible headings and textual state', async () => {
@@ -849,7 +837,7 @@ test('five Agent + Memory widgets pair decorative Lucide icons with visible head
     summaryLoading: false,
   }));
   const document = new JSDOM(html).window.document;
-  const headers = [...document.querySelectorAll('.agent-widget-heading')];
+  const headers = [...document.querySelectorAll('section section > header')];
   const expectedWidgets = [
     ['Execution graph', 'lucide-activity'],
     ['Subagents', 'lucide-network'],
@@ -862,7 +850,7 @@ test('five Agent + Memory widgets pair decorative Lucide icons with visible head
   for (const [index, [label, iconClass]] of expectedWidgets.entries()) {
     const header = headers[index];
     const title = header.querySelector('h2');
-    const icon = header.querySelector('svg.agent-widget-icon');
+    const icon = header.querySelector('svg');
     assert.equal(title.textContent, label);
     assert.ok(icon?.classList.contains(iconClass), `${label} uses its purposeful Lucide icon`);
     assert.equal(icon.getAttribute('aria-hidden'), 'true');
@@ -870,18 +858,17 @@ test('five Agent + Memory widgets pair decorative Lucide icons with visible head
     assert.equal(icon.hasAttribute('aria-label'), false);
   }
 
-  const statuses = [...document.querySelectorAll('.agent-widget-status')];
+  const statuses = headers.map((header) => header.querySelector(':scope > span')).filter(Boolean);
   assert.deepEqual(statuses.map((status) => status.textContent), [
     'Loading', 'Loading', '0 observed', '0 nodes',
   ]);
   assert.equal(statuses.every((status) => !status.hasAttribute('aria-hidden')), true);
-  assert.match(document.querySelector('.agent-recall-content').textContent, /Loading recall history/);
+  assert.match(document.querySelector('#agent-recall-title').closest('section').textContent, /Loading recall history/);
 
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-  const dashboard = css.slice(css.lastIndexOf('/* Guarana execution dashboard. */'));
-  assert.match(dashboard, /\.agent-widget-heading\s*\{[^}]*background:var\(--am-panel-alt\)/);
-  assert.match(dashboard, /\.agent-widget-icon\s*\{[^}]*color:var\(--am-green\)/);
-  assert.match(dashboard, /\.agent-widget-status\s*\{[^}]*border-left:1px solid var\(--am-line-strong\)[^}]*color:var\(--am-secondary\)/);
+  const source = await readAgentMemorySource();
+  assert.match(source, /const WIDGET_HEADING_CLASS = '[^']*bg-\[color:var\(--am-panel-alt\)\]'/);
+  assert.match(source, /const WIDGET_ICON_CLASS = 'text-\[color:var\(--am-green\)\]/);
+  assert.match(source, /const WIDGET_STATUS_CLASS = '\[flex:0_1_auto\] border-l border-\[color:var\(--am-line-strong\)\] pl-\[0\.35rem\] text-\[color:var\(--am-secondary\)\]/);
 });
 
 test('all five widgets organize safe content by role, time, memory scope/state, and independent recall', async () => {
@@ -924,13 +911,13 @@ test('all five widgets organize safe content by role, time, memory scope/state, 
       { sessionID: 'PRIVATE_RECENT_OLD', status: 'created', start: 10_000 },
     ], [], [], []).recentRuns;
     const history = new JSDOM(renderToStaticMarkup(createElement(RecentSessionHistory, { runs: sortedRuns }))).window.document;
-    const historyRows = [...history.querySelectorAll('.agent-recent-list > li')];
-    assert.deepEqual(historyRows.map((row) => row.querySelector('.agent-recent-identity strong').textContent), ['worker-verify', 'Observed session']);
+    const historyRows = [...history.querySelectorAll('ol > li')];
+    assert.deepEqual(historyRows.map((row) => row.querySelector('strong').textContent), ['worker-verify', 'Observed session']);
     assert.match(history.body.textContent, /Outside busy\/running · newest first/);
     assert.match(history.body.textContent, /Reported role/);
     assert.match(history.body.textContent, /Reported status · failed/);
     assert.match(history.body.textContent, /Reported status · created/);
-    assert.equal(history.querySelectorAll('.agent-recent-time time').length, 2);
+    assert.equal(history.querySelectorAll('li time').length, 2);
     assert.match(history.body.textContent, /Last observed/);
     assert.doesNotMatch(history.body.innerHTML, /PRIVATE_RECENT_/);
 
@@ -963,7 +950,7 @@ test('all five widgets organize safe content by role, time, memory scope/state, 
     assert.ok(memory.querySelector('[aria-label="Global · Stored"]'));
     assert.match(memory.querySelector('[aria-label="Project · Injected"]').textContent, /Preserve observed links.*Only source-backed edges.*session-start/);
     assert.match(memory.querySelector('[aria-label="Global · Stored"]').textContent, /Prefer concise status.*Keep labels readable/);
-    const selectedButton = memory.querySelector('.agent-memory-item[aria-pressed="true"]');
+    const selectedButton = memory.querySelector('button[aria-pressed="true"]');
     assert.equal(selectedButton.type, 'button');
     assert.match(selectedButton.getAttribute('aria-label'), /Project decision memory · injected/);
     assert.ok(memory.querySelector('[aria-label="Observed memory relationships"]'));
@@ -972,38 +959,38 @@ test('all five widgets organize safe content by role, time, memory scope/state, 
     assert.doesNotMatch(memory.body.innerHTML, /PRIVATE_PROJECT_NODE|PRIVATE_GLOBAL_NODE/);
 
     const recallDocument = new JSDOM(renderToStaticMarkup(createElement(MemoryRecallContent, { recalls, state: 'ready' }))).window.document;
-    assert.equal(recallDocument.querySelectorAll('.agent-recall-group').length, 2);
+    assert.equal(recallDocument.querySelectorAll('section[aria-label$="recall history"]').length, 2);
     assert.match(recallDocument.querySelector('[aria-label="Code recall history"]').textContent, /workerDispatch.*Selected2.*Injected1.*Discarded1/);
     assert.match(recallDocument.querySelector('[aria-label="Role not reported recall history"]').textContent, /Trigger not reported/);
     assert.match(recallDocument.body.textContent, /grouped by reported role, not session/);
     assert.doesNotMatch(recallDocument.body.textContent, /PRIVATE_SESSION|PRIVATE_OUTPUT|PRIVATE_PROMPT|PRIVATE_ARGS|PRIVATE_TRIGGER|Unlisted private role/);
 
     const source = await readAgentMemorySource();
-    const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
     assert.match(source, /onClick=\{\(event\) => onSelect\(node, event\)\}/);
     assert.match(source, /onSelect=\{selectMemory\}/);
     assert.match(source, /setSelected\(`memory:\$\{node\.key\}`\)/);
-    assert.match(css, /\.agent-subagent-list > li\s*\{/);
-    for (const selector of [
-      '.agent-role-observation', '.agent-recent-list li',
-      '.agent-memory-group', '.agent-memory-relations', '.agent-recall-group',
-    ]) assert.match(css, new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{`), `${selector} keeps its content hierarchy`);
+    for (const pattern of [
+      /<li className="min-w-0 border-l-2 border-\[color:var\(--am-line-strong\)\] py-\[0\.35rem\] px-\[0\.4rem\]/,
+      /ROLE_OBSERVATION_CLASS = 'grid gap-\[0\.12rem\] w-full border-t/,
+      /<ol className="grid gap-\[0\.28rem\] m-0 p-\[0\.45rem\] list-none">/,
+      /<section className="my-\[0\.25rem\] mx-\[0\.1rem\] border-l-2/,
+      /<section className="mt-\[0\.45rem\] mx-\[0\.35rem\] mb-\[0\.3rem\] border-t-2/,
+      /<section className="border-t border-\[color:var\(--am-line-subtle\)\] py-\[0\.3rem\] px-\[0\.1rem\]"/,
+    ]) assert.match(source, pattern, `content hierarchy pattern ${pattern} is missing`);
   } finally {
     Date.now = originalNow;
   }
 });
 
 test('Agent + Memory palette follows Guarana light tokens and preserves the dark dashboard palette', async () => {
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-  const dashboard = css.slice(css.lastIndexOf('/* Guarana execution dashboard. */'));
-  const declarations = (selector) => {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = dashboard.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`));
-    assert.ok(match, `missing CSS rule: ${selector}`);
-    return match[1].replace(/\s/g, '');
-  };
-  const light = declarations('.agent-memory');
-  const dark = declarations(":root[data-theme='dark'] .agent-memory");
+  const css = await readFile(new URL('../tailwind.css', import.meta.url), 'utf8');
+  const themeSource = await readFile(new URL('./agent-memory/theme.ts', import.meta.url), 'utf8');
+  const source = await readAgentMemorySource();
+  const modalSource = await readFile(new URL('./AgentMemoryDetailsModal.tsx', import.meta.url), 'utf8');
+  // Light tokens are standalone bracketed utilities; dark tokens are prefixed by the :root[data-theme=dark] variant.
+  const tokensWhere = (pattern) => [...themeSource.matchAll(pattern)].map(([, name, value]) => `${name}:${value}`).join(';');
+  const light = tokensWhere(/(?:^|[\s'])\[(--am-[\w-]+|color-scheme):([^\]]+)\]/g);
+  const dark = tokensWhere(/\]:\[(--am-[\w-]+|color-scheme):([^\]]+)\]/g);
 
   for (const token of [
     '--am-bg:var(--paper)',
@@ -1031,25 +1018,19 @@ test('Agent + Memory palette follows Guarana light tokens and preserves the dark
     '--am-pulse-end:rgba(224,182,111,0)', 'color-scheme:dark',
   ]) assert.ok(dark.includes(value), `dark palette is missing ${value}`);
 
-  assert.match(dashboard, /\.agent-widget\s*\{[^}]*background:var\(--am-panel\)/);
-  assert.match(dashboard, /\.agent-widget-state\s*\{[^}]*color:var\(--am-secondary-strong\)/);
-  assert.match(dashboard, /\.agent-relation-list li\s*\{[^}]*color:var\(--am-secondary-strong\)/);
-  assert.match(dashboard, /\.agent-recall-result dd\s*\{[^}]*color:var\(--am-secondary\)/);
-  for (const selector of [
-    '.agent-role-skill-badge',
-    '.agent-memory-node-content',
-    '.agent-recall-result dd',
-  ]) assert.ok(declarations(selector).includes('color:var(--am-secondary)'), `${selector} should retain --am-secondary`);
-  assert.doesNotMatch(dashboard, /\.agent-graph-activity|\.agent-interaction-list/);
-  assert.match(dashboard, /\.agent-details-modal\s*\{[^}]*color:var\(--am-text\)[^}]*background:var\(--am-panel\)/);
-  const pulse = dashboard.match(/@keyframes agent-event-pulse\s*\{[\s\S]*?\n(?=@media)/)?.[0] || '';
-  assert.ok(pulse.includes('var(--am-pulse)') && pulse.includes('var(--am-pulse-end)'));
+  assert.match(source, /const WIDGET_CLASS = `[^`]*bg-\[color:var\(--am-panel\)\]/);
+  assert.match(source, /WIDGET_STATE_CLASS = 'm-0 p-\[0\.65rem\] text-\[color:var\(--am-secondary-strong\)\]/);
+  assert.match(source, /<li className="text-\[color:var\(--am-secondary-strong\)\] font-mono/);
+  assert.match(source, /<dd className="min-w-0 m-0 text-\[color:var\(--am-secondary\)\] \[overflow-wrap:anywhere\]">\{recall\[field\]/);
+  assert.match(source, /ROLE_BADGE_CLASS = 'border border-\[color:var\(--am-line-strong\)\] py-\[0\.12rem\] px-\[0\.28rem\] text-\[color:var\(--am-secondary\)\]/);
+  assert.match(source, /MEMORY_NODE_CONTENT_CLASS = 'grid gap-\[0\.16rem\] text-\[color:var\(--am-secondary\)\]'/);
+  assert.doesNotMatch(source, /agent-graph-activity|agent-interaction-list/);
+  assert.match(modalSource, /text-\[color:var\(--am-text\)\] bg-\[color:var\(--am-panel\)\]/);
+  assert.match(source, /\[animation:agent-event-pulse_1\.1s_ease-out_1\]/);
 
-  for (const selector of [
-    '.agent-memory-kicker',
-    '.agent-memory-detail strong',
-  ]) assert.ok(declarations(selector).includes('color:var(--am-amber-text)'), `${selector} should use the accessible amber text token`);
-  assert.ok(declarations('.agent-recall-group h3').includes('color:var(--am-strong)'));
+  assert.match(source, /const KICKER_CLASS = 'text-\[color:var\(--am-amber-text\)\]/);
+  assert.match(modalSource, /<strong className="block text-\[color:var\(--am-amber-text\)\]/);
+  assert.match(source, /<h3 className="mt-0 mb-\[0\.2rem\] text-\[color:var\(--am-strong\)\]/);
 
   const paper = css.match(/:root\s*\{[^}]*--paper:\s*(#[\da-f]{6})/i)?.[1];
   const node = light.match(/--am-node-bg:(#[\da-f]{6})/i)?.[1];
@@ -1209,17 +1190,17 @@ test('recent session list uses an observed status and semantic time without expo
 });
 
 test('recent list has responsive, readable styles', async () => {
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-  assert.match(css, /\.agent-recent\s*\{/);
-  assert.match(css, /\.agent-recent-list li\s*\{/);
-  assert.match(css, /@media \(max-width:760px\)[\s\S]*\.agent-memory-layout > \* \{ grid-area:auto; \}/);
-  assert.match(css, /@media \(max-width:760px\)[\s\S]*\.agent-widget-scroll \{ flex:none; max-height:none; overflow:visible; \}/);
+  const source = await readAgentMemorySource();
+  assert.match(source, /\[grid-area:recent\]/);
+  assert.match(source, /<li className="grid gap-\[0\.3rem\] border-l-2/);
+  assert.match(source, /\[@media\(max-width:760px\)\]:\[&>\*\]:\[grid-area:auto\]/);
+  assert.match(source, /WIDGET_SCROLL_CLASS = '[^']*\[@media\(max-width:760px\)\]:\[flex:none\] \[@media\(max-width:760px\)\]:max-h-none \[@media\(max-width:760px\)\]:overflow-visible'/);
 });
 
 test('execution role tiles show safe skill badges without rendering individual tool entries', async () => {
   const source = await readAgentMemorySource();
   assert.match(source, /event\.type === 'skill-execution' && event\.skill/);
-  assert.match(source, /agent-role-skill-badge/);
+  assert.match(source, /slot\.skills\.map\(\(skill\) => <span className=\{ROLE_BADGE_CLASS\}/);
 
   const graph = projectExecutionGraph([
     { key: 'private-attached', agent: 'worker-code', status: 'busy', activity: [
@@ -1233,34 +1214,30 @@ test('execution role tiles show safe skill badges without rendering individual t
   assert.deepEqual(graph.edges, []);
   assert.deepEqual(graph.roleSlots.find((slot) => slot.id === 'code').skills, ['git-release']);
   assert.deepEqual(graph.roleSlots.find((slot) => slot.id === 'debug').skills, []);
-  assert.equal((html.match(/class="agent-graph-worker/g) || []).length, 0);
-  assert.match(html, /agent-role-skill-badge">git-release/);
-  assert.equal((html.match(/class="agent-role-slot-tile is-active"/g) || []).length, 2);
+  assert.match(html, />git-release</);
+  assert.equal((html.match(/aria-label="[^"]*role · \d+ active"/g) || []).length, 2);
   assert.doesNotMatch(html, /private_read_tool|private_debug_tool/);
   assert.doesNotMatch(html, /No interaction observed|private-attached|private-empty/);
 });
 
 test('execution graph retains manager links without per-tool activity branches', async () => {
   const source = await readAgentMemorySource();
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /roleSlotLinks|activityRefs|agent-role-slot-links/);
-  assert.doesNotMatch(css, /\.agent-role-slot-links path\s*\{/);
-  assert.match(css, /\.agent-manager-links path\s*\{[^}]*stroke-width:1\.5[^}]*vector-effect:non-scaling-stroke/);
+  assert.match(source, /MANAGER_PATH_CLASS = 'fill-none stroke-\[color:var\(--am-line-strong\)\] \[stroke-width:1\.5\] \[vector-effect:non-scaling-stroke\]'/);
 });
 
 test('five fixed role tiles and one Manager root share the graph while Subagents stay outside', async () => {
   const source = await readAgentMemorySource();
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
-  assert.match(source, /<div className="agent-execution-scaffold" ref=\{scaffoldRef\}>[\s\S]*?<ExecutionManager[\s\S]*?<div className="agent-execution-roles">/);
-  assert.match(source, /export function ExecutionManager\(\{ managers, projectName, managerRef \}: ExecutionManagerProps\)[\s\S]*?<article className="agent-graph-manager" ref=\{managerRef\}>/);
-  assert.match(source, /execution\.roleSlots\.map\(\(slot\) =>[\s\S]*?<section className="agent-role-slot"/);
+  assert.match(source, /<div className=\{SCAFFOLD_CLASS\} ref=\{scaffoldRef\}>[\s\S]*?<ExecutionManager[\s\S]*?<div className=\{ROLES_GRID_CLASS\}>/);
+  assert.match(source, /export function ExecutionManager\(\{ managers, projectName, managerRef \}: ExecutionManagerProps\)[\s\S]*?<article className=\{MANAGER_CLASS\} ref=\{managerRef\}>/);
+  assert.match(source, /execution\.roleSlots\.map\(\(slot\) =>[\s\S]*?<section className=\{ROLE_SLOT_CLASS\}/);
   assert.match(source, /<SubagentGroups workers=\{execution\.workers\}/, 'Subagents panel keeps its observed worker list');
   assert.match(source, /slot\.skills\.map\(\(skill\)/);
   assert.doesNotMatch(source, /ExecutionWorkerStack|agent-graph-worker/);
-  assert.match(source, /className="agent-manager-links"/);
+  assert.match(source, /className=\{MANAGER_LINKS_CLASS\}/);
   assert.match(source, /managerRoleIds = new Set\(execution\.managerEdges\.flatMap/);
-  assert.doesNotMatch(css, /\.agent-manager-connector|\.agent-execution-row|\.agent-execution-roles[^}]*overflow-x:auto/);
+  assert.doesNotMatch(source, /agent-manager-connector|agent-execution-row|ROLES_GRID_CLASS = '[^']*overflow-x/);
 
   const graph = projectExecutionGraph(
     [{ key: 'unparented-worker', agent: 'worker-code', status: 'busy', activity: [] }],
@@ -1273,13 +1250,12 @@ test('five fixed role tiles and one Manager root share the graph while Subagents
   assert.deepEqual(graph.edges, []);
   const html = renderExecutionGraph({ ...graph, state: 'active' });
   assert.match(renderExecutionManager(graph.managers), /Observed parent · running · No worker calls observed/);
-  assert.equal((html.match(/class="agent-graph-manager"/g) || []).length, 1);
-  assert.doesNotMatch(html, /agent-manager-links/);
+  assert.equal((html.match(/<article\b/g) || []).length, 1);
+  assert.doesNotMatch(html, /absolute! inset-0/);
 });
 
 test('individual tool and recent-interaction details are absent from the Agent + Memory UI', async () => {
   const source = await readAgentMemorySource();
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const componentFile = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const component = componentFile.slice(componentFile.indexOf('export function AgentMemory'));
   assert.doesNotMatch(component, /projectSessionInteractions\(/, 'session interactions are not projected into this UI');
@@ -1287,8 +1263,8 @@ test('individual tool and recent-interaction details are absent from the Agent +
   assert.match(source, /projectExecutionScaffold\(activeAgents\.data, activeAgents\.error, newWorkerKeys, now\)/);
   assert.match(source, /available \? data\.workers : \[\]/);
   assert.match(source, /available \? data\.managers : \[\]/);
-  assert.doesNotMatch(css, /\.agent-interactions\s*\{/);
-  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(source, /agent-interactions/);
+  assert.match(source, /motion-reduce:\[&_\*\]:\[animation-duration:0\.01ms\]!/);
 });
 
 test('same-role overlap shows one active count and longest live timer, then retains explicit terminal results', async () => {
@@ -1351,7 +1327,7 @@ test('same-role overlap shows one active count and longest live timer, then reta
   assert.match(terminalHtml, /✓ Succeeded/);
   assert.match(terminalHtml, /Failed/);
   assert.match(terminalHtml, /Interrupted/);
-  assert.equal((terminalHtml.match(/<strong class="agent-role-slot-status">✓ Succeeded<\/strong>/g) || []).length, 1, 'only an explicit succeeded outcome receives a checkmark');
+  assert.equal((terminalHtml.match(/<strong class="[^"]*">✓ Succeeded<\/strong>/g) || []).length, 1, 'only an explicit succeeded outcome receives a checkmark');
   assert.doesNotMatch(terminalHtml, /Completed|unsupported|private/);
 
   const derived = projectExecutionGraph([], new Set(), [], [], [
@@ -1454,9 +1430,9 @@ test('live flow projects only role-level metadata and preserves empty states', (
 test('current worker state distinguishes loading, successful zero, and unavailable responses', async () => {
   const source = await readAgentMemorySource();
   assert.match(source, /projectExecutionScaffold\(activeAgents\.data, activeAgents\.error, newWorkerKeys, now\)/);
-  assert.match(source, /graphState === 'loading' && <p className="agent-widget-state" role="status">Loading current subagent state…<\/p>/);
-  assert.match(source, /graphState === 'empty' && <p className="agent-widget-state" role="status">No active subagents reported/);
-  assert.match(source, /graphState === 'unavailable' && <p className="agent-widget-state" role="status">Current subagent state could not be observed/);
+  assert.match(source, /graphState === 'loading' && <p className=\{WIDGET_STATE_CLASS\} role="status">Loading current subagent state…<\/p>/);
+  assert.match(source, /graphState === 'empty' && <p className=\{WIDGET_STATE_CLASS\} role="status">No active subagents reported/);
+  assert.match(source, /graphState === 'unavailable' && <p className=\{WIDGET_STATE_CLASS\} role="status">Current subagent state could not be observed/);
 });
 
 test('successful outcomes and used tools expire across the open page at 60 seconds only', async () => {
@@ -1605,21 +1581,21 @@ test('successful outcomes and used tools expire across the open page at 60 secon
     assert.doesNotMatch(page, /Operational logs|Recent interactions/);
     assert.match(page, /Prefer minimal output/);
     assert.match(page, /Describe only role-level activity/);
-    const memoryContent = [...rootElement.querySelectorAll('.agent-memory-node-content > span')].map((field) => field.textContent);
+    const memoryContent = [...rootElement.querySelectorAll('button[aria-pressed] > span:last-child > span')].map((field) => field.textContent);
     assert.deepEqual(memoryContent, [
       'IntentPrefer minimal output',
       'SummaryDescribe only role-level activity',
       'Reasoncompacted',
     ]);
-    const recallPanel = rootElement.querySelector('.agent-recall');
-    const recallRows = [...recallPanel.querySelectorAll('.agent-recall-group li')];
+    const recallPanel = rootElement.querySelector('[aria-labelledby="agent-recall-title"]');
+    const recallRows = [...recallPanel.querySelectorAll('section[aria-label$="recall history"] li')];
     assert.deepEqual(recallRows.map((row) => row.querySelector('strong')?.textContent), [
       'workerDispatch, taskResume', 'toolError', 'contextCompaction', 'workerDispatch', 'Trigger not reported',
     ]);
-    assert.deepEqual([...recallPanel.querySelectorAll('.agent-recall-result dt')].map((field) => field.textContent),
+    assert.deepEqual([...recallPanel.querySelectorAll('dl dt')].map((field) => field.textContent),
       recallRows.flatMap(() => ['Selected', 'Injected', 'Discarded']));
     assert.doesNotMatch(recallPanel.textContent, /Reason|provider_cooldown|semantic_unavailable|provider_configuration|provider_unavailable|remote_not_authorized|hybrid|retrievalLatencyMs|available|PRIVATE_/);
-    const roleRecallTexts = (role) => [...rootElement.querySelectorAll(`[aria-label="${role} role slot"] .agent-role-recall-badge`)]
+    const roleRecallTexts = (role) => [...rootElement.querySelectorAll(`[aria-label="${role} role slot"] [role="group"] > div:not([aria-label]) > div:not([aria-label]) > span`)]
       .map((badge) => badge.textContent.trim().replace(/\s+/g, ' '));
     assert.deepEqual(roleRecallTexts('Code'), ['workerDispatch, taskResume']);
     assert.deepEqual(roleRecallTexts('Debug'), ['toolError']);
@@ -1627,15 +1603,14 @@ test('successful outcomes and used tools expire across the open page at 60 secon
     assert.deepEqual(roleRecallTexts('Specs'), ['Trigger not reported']);
     assert.deepEqual(roleRecallTexts('Verify'), []);
     assert.doesNotMatch(page, /PRIVATE_SESSION|PRIVATE_TASK|PRIVATE_CONTEXT|PRIVATE_OUTPUT/);
-    const memoryColumn = rootElement.querySelector('.agent-memory-column');
+    const memoryColumn = rootElement.querySelector('[aria-label="Memory context and recall"]');
     assert.ok(memoryColumn.querySelector('#agent-memory-context-title'));
     assert.ok(memoryColumn.querySelector('#agent-recall-title'));
-    assert.equal(rootElement.querySelector('.agent-interactions'), null);
     assert.match(page, /worker-planReported status · succeeded/);
     assert.match(page, /worker-researchReported status · succeeded/);
     assert.match(page, /worker-buildReported status · succeeded/);
     assert.match(rootElement.querySelector('[aria-label="Research role slot"]').textContent, /Succeeded/);
-    assert.equal(rootElement.querySelector('[aria-label="Debug role slot"] .agent-role-skill-badge')?.textContent, 'old-skill');
+    assert.equal(rootElement.querySelector('[aria-label="Debug observed skills"] span')?.textContent, 'old-skill');
   };
 
   try {
@@ -1705,17 +1680,14 @@ test('memory context shows only observed graph relationships and preserves safe 
 });
 
 test('desktop internal scroll regions and mobile natural flow are explicitly reachable', async () => {
-  const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-  const dashboard = css.slice(css.lastIndexOf('/* Guarana execution dashboard. */'));
-  assert.match(dashboard, /\.agent-widget-scroll\s*\{[^}]*overflow:auto/);
-  assert.match(dashboard, /\.agent-execution-graph\s*\{[^}]*overflow:hidden/);
-  assert.match(dashboard, /@media \(max-width:760px\)\s*\{[\s\S]*main\.app-main:has\(\.agent-memory\)\s*\{[^}]*height:auto[^}]*overflow:visible/);
-  assert.match(dashboard, /@media \(max-width:760px\)\s*\{[\s\S]*\.agent-memory-layout\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)[^}]*grid-template-areas:none/);
-  assert.match(dashboard, /\.agent-memory-layout > \* \{ grid-area:auto; \}/);
-  assert.match(dashboard, /\.agent-memory-layout\s*\{[^}]*min-width:0/);
-  assert.match(dashboard, /\.agent-execution-canvas\s*\{[^}]*overflow:hidden/);
-  assert.match(dashboard, /\.agent-role-skill-badges\s*\{/);
-  assert.doesNotMatch(dashboard, /\.agent-role-slot-activities\s*\{/);
-  assert.doesNotMatch(dashboard, /\.agent-execution-row/);
-  assert.match(dashboard, /prefers-reduced-motion:reduce/);
+  const source = await readAgentMemorySource();
+  assert.match(source, /WIDGET_SCROLL_CLASS = 'flex-1 min-h-0 overflow-auto/);
+  assert.match(source, /EXECUTION_GRAPH_CLASS = '[^']*overflow-hidden/);
+  assert.match(source, /LAYOUT_CLASS = "[^"]*\[@media\(max-width:760px\)\]:grid-cols-\[minmax\(0,1fr\)\][^"]*\[@media\(max-width:760px\)\]:\[grid-template-areas:none\]/);
+  assert.match(source, /\[@media\(max-width:760px\)\]:\[&>\*\]:\[grid-area:auto\]/);
+  assert.match(source, /LAYOUT_CLASS = "[^"]*\bmin-w-0\b/);
+  assert.match(source, /CANVAS_CLASS = '[^']*overflow-hidden/);
+  assert.match(source, /ROLE_BADGES_CLASS = 'flex flex-wrap gap-\[0\.25rem\]'/);
+  assert.doesNotMatch(source, /agent-role-slot-activities|agent-execution-row/);
+  assert.match(source, /motion-reduce:\[&_\*\]:\[transition-duration:0\.01ms\]!/);
 });

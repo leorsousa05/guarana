@@ -45,8 +45,8 @@ test('Specs Overview preserves tracker links, priority roadmap, and project-stat
   assert.match(html, /Implementation tracker/);
   assert.match(html, /guarana:specs/);
   assert.match(html, /VALIDATED/);
-  assert.match(html, /class="md-link">verification<\/button>/);
-  assert.match(html, /class="md-link">redesign<\/button>/);
+  assert.match(html, /<button type="button"[^>]*>verification<\/button>/);
+  assert.match(html, /<button type="button"[^>]*>redesign<\/button>/);
   assert.match(html, /BLOCKED roadmap items/);
   assert.match(html, /NEXT roadmap items/);
   assert.match(html, /DONE roadmap items/);
@@ -132,7 +132,7 @@ test('Specs rollup groups tracker rows by their final recognized stage and prior
     },
     state: { projectState: 'Current state.', knownIssues: 'Known issues.' },
   }));
-  const summaryStart = html.indexOf('class="spec-status-strip"');
+  const summaryStart = html.indexOf('aria-label="Tracker status summary"');
   const summaryEnd = html.indexOf('</section>', summaryStart);
   const summary = html.slice(summaryStart, summaryEnd);
   assert.match(summary, /data-tracked-count="9"/);
@@ -141,19 +141,19 @@ test('Specs rollup groups tracker rows by their final recognized stage and prior
     ['Unspecified', 3], ['Other', 1],
   ]) {
     const escaped = stage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    assert.match(summary, new RegExp(`<li class="spec-status-count" data-status="${escaped}"><span>${escaped}<\\/span><b>${count}<\\/b><\\/li>`));
+    assert.match(summary, new RegExp(`<li class="[^"]*" data-status="${escaped}"><span>${escaped}<\\/span><b[^>]*>${count}<\\/b><\\/li>`));
   }
   assert.doesNotMatch(summary, /%|percent|progress/i, 'the ledger makes no percentage or progress claim');
   assert.doesNotMatch(html, /spec-status-bar|spec-status-segment/);
   assert.match(html, /SPECIFIED → IMPLEMENTED → VALIDATED/, 'the full source status remains in the register');
   assert.match(html, /Design completed; IMPLEMENTED/, 'descriptive table status keeps its raw capitalization');
 
-  const statusIndex = html.indexOf('class="spec-status-strip"');
-  const priorityIndex = html.indexOf('class="spec-priority-grid"');
-  const decisionsIndex = html.indexOf('class="spec-decision-queue"');
-  const roadmapIndex = html.indexOf('class="spec-roadmap"');
-  const contextIndex = html.indexOf('class="spec-state spec-context"');
-  const trackerIndex = html.indexOf('class="spec-tracker-details"');
+  const statusIndex = html.indexOf('aria-label="Tracker status summary"');
+  const priorityIndex = html.indexOf('<div class="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]');
+  const decisionsIndex = html.indexOf('aria-labelledby="spec-decisions-title"');
+  const roadmapIndex = html.indexOf('aria-labelledby="spec-roadmap-title"');
+  const contextIndex = html.indexOf('aria-labelledby="spec-state-title"');
+  const trackerIndex = html.indexOf('<details class="min-w-0 border-t border-ink">');
   assert.ok(statusIndex >= 0 && priorityIndex > statusIndex);
   assert.ok(priorityIndex > statusIndex && priorityIndex < contextIndex);
   assert.ok(decisionsIndex > priorityIndex && decisionsIndex < roadmapIndex);
@@ -161,12 +161,12 @@ test('Specs rollup groups tracker rows by their final recognized stage and prior
   assert.ok(priorityIndex < trackerIndex, 'action queue and roadmap precede the full register');
   assert.ok(html.indexOf('role="tablist"') < decisionsIndex, 'decision actions are inside Overview, after the view tabs');
   assert.ok(decisionsIndex < roadmapIndex, 'the action queue leads the roadmap');
-  assert.match(html, /<details class="spec-roadmap-collapsible">/);
+  assert.match(html, /<details><summary[^>]*>[\s\S]*?Show completed items/);
   assert.match(html, /Done four\./, 'collapsed DONE entries remain reachable in the roadmap');
-  assert.match(html, /Done four\.<\/p><button type="button" class="spec-read-button">Read<\/button>/, 'collapsed DONE entries retain their Read action');
-  assert.equal((html.match(/class="spec-read-button">Read<\/button>/g) || []).length, 6, 'every BLOCKED, NEXT, and DONE item keeps a Read action');
+  assert.match(html, /Done four\.<\/p><button type="button" class="[^"]*">Read<\/button>/, 'collapsed DONE entries retain their Read action');
+  assert.equal((html.match(/<button type="button" class="[^"]*">Read<\/button>/g) || []).length, 6, 'every BLOCKED, NEXT, and DONE item keeps a Read action');
 
-  const trackerDetailsStart = html.indexOf('<details class="spec-tracker-details">');
+  const trackerDetailsStart = html.indexOf('<details class="min-w-0 border-t border-ink">');
   const trackerDetailsEnd = html.indexOf('</details>', trackerDetailsStart);
   const trackerDetails = html.slice(trackerDetailsStart, trackerDetailsEnd);
   assert.ok(trackerDetailsStart > contextIndex);
@@ -174,8 +174,8 @@ test('Specs rollup groups tracker rows by their final recognized stage and prior
   assert.match(trackerDetails, /Implementation tracker/);
   assert.equal((trackerDetails.match(/<tr>/g) || []).length, 10, 'the full table retains all nine rows and its header');
   for (const column of ['skill', 'status', 'proof', 'change']) assert.match(trackerDetails, new RegExp(`<th scope="col">${column}<\\/th>`));
-  assert.match(trackerDetails, /class="md-link">verification<\/button>/);
-  assert.match(trackerDetails, /class="md-link">redesign<\/button>/);
+  assert.match(trackerDetails, /<button type="button"[^>]*>verification<\/button>/);
+  assert.match(trackerDetails, /<button type="button"[^>]*>redesign<\/button>/);
 });
 
 test('Specs keeps Unknown-schema, loading, empty-roadmap, and state-only Overview content', async (t) => {
@@ -205,8 +205,8 @@ test('Specs keeps Unknown-schema, loading, empty-roadmap, and state-only Overvie
   assert.match(emptyRoadmap, /no tracker rows/);
   assert.match(emptyRoadmap, /No roadmap items recorded\./);
   assert.match(emptyRoadmap, /data-tracked-count="0"/);
-  assert.match(emptyRoadmap, /data-status="Unspecified"><span>Unspecified<\/span><b>0<\/b>/);
-  assert.match(emptyRoadmap, /<details class="spec-tracker-details">/);
+  assert.match(emptyRoadmap, /data-status="Unspecified"><span>Unspecified<\/span><b[^>]*>0<\/b>/);
+  assert.match(emptyRoadmap, /<details class="min-w-0 border-t border-ink">/);
 });
 
 test('Specs decision queue presents pending actions, states, and documents file-wide resolution limits', async (t) => {
@@ -332,7 +332,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   assert.match(html, /Reading surface/);
   assert.match(html, /Filed under/);
   assert.match(html, /shared\/foreign\/guide\.md/);
-  assert.match(html, /doc-toggle-label">Dashboard/);
+  assert.match(html, /<span class="[^"]*">Dashboard<\/span>/);
   assert.match(html, /aria-expanded="true" aria-controls="spec-doc-list-other"/);
   assert.match(html, /aria-expanded="true" aria-controls="spec-doc-list-other%2Fshared"/);
   assert.match(html, /aria-expanded="true" aria-controls="spec-doc-list-other%2Fshared%2Fforeign"/);
@@ -356,7 +356,7 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   const { Markdown, MdLink, isSpecPath } = await vite.ssrLoadModule('/src/lib/markdown.tsx');
   assert.match(render(React.createElement(MdLink, {
     text: '[Read the ADR](decisions/ADR-003-first.md)', onOpenFile() {}, canOpen: isSpecPath,
-  })), /class="md-link">Read the ADR<\/button>/);
+  })), /<button type="button"[^>]*>Read the ADR<\/button>/);
   assert.match(render(React.createElement(Markdown, {
     text: '[Related record](decisions/ADR-003-first.md)', onOpenFile() {}, canOpen: isSpecPath,
   })), /data-specfile="decisions\/ADR-003-first\.md"/);
@@ -385,7 +385,7 @@ test('Specs modal local-link focus recovery keeps the original opener without re
   }));
 
   assert.match(html, /role="dialog"[^>]*aria-modal="true"/);
-  assert.match(html, /class="modal-close"/);
+  assert.match(html, /<button type="button" class="[^"]*">close<\/button>/);
   assert.match(html, /data-specfile="features\/related\.md"/);
   const modalUsage = specsSource.match(/<SpecsMarkdownModal[\s\S]*?\/>/)?.[0] || '';
   assert.ok(modalUsage, 'the modal remains rendered at its stable reader position');
@@ -393,7 +393,7 @@ test('Specs modal local-link focus recovery keeps the original opener without re
   assert.match(markdownSource, /const path = el\?\.dataset\.specfile;\s*if \(path && canOpen\(path\)\)/);
   assert.match(markdownSource, /onOpenFile\(path\)/);
   assert.match(source, /if \(!originalTriggerCapturedRef\.current\) \{\s*originalTriggerRef\.current = document\.activeElement/);
-  assert.match(source, /if \(previous\.title !== title \|\| previous\.text !== text \|\| previous\.path !== path\)[\s\S]*?querySelector\('\.modal-close'\)[\s\S]*?\.focus\(\)/);
+  assert.match(source, /if \(previous\.title !== title \|\| previous\.text !== text \|\| previous\.path !== path\)[\s\S]*?\(closeRef\.current \|\| boxRef\.current\)\?\.focus\(\)/);
   assert.equal((source.match(/originalTriggerRef\.current = document\.activeElement/g) || []).length, 1);
   assert.match(source, /if \(event\.key === 'Escape'\)[\s\S]*?handleClose\(\)/);
 
@@ -417,21 +417,17 @@ test('Specs modal local-link focus recovery keeps the original opener without re
 });
 
 test('Specs layout keeps narrow content contained, scrolls dense tables locally, and respects reduced motion', () => {
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  assert.match(css, /\.spec-priority-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 0\.9fr\) minmax\(0, 1\.1fr\)/s);
-  assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.spec-priority-grid\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/);
-  assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.spec-state-pages\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/);
-  assert.match(css, /\.spec-status-counts\s*\{[^}]*flex-wrap:\s*wrap/s);
-  assert.match(css, /\.spec-tracker-summary\s*\{[^}]*cursor:\s*pointer/s);
-  assert.match(css, /\.spec-documents\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1\.25fr\) minmax\(15rem, 0\.75fr\)/s);
-  assert.match(css, /@media \(max-width: 700px\)[\s\S]*?\.spec-documents\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/);
-  assert.match(css, /\.spec-tracker-scroll\s*\{[^}]*overflow-x:\s*auto[^}]*overscroll-behavior-inline:\s*contain/s);
-  assert.match(css, /\.spec-tracker-scroll:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
-  assert.match(css, /\.spec-tracker-raw-status\s*\{[^}]*overflow-wrap:\s*anywhere/s);
-  assert.match(css, /\.specs-screen,\s*\.specs-screen \*\s*\{\s*min-width:\s*0;/);
-  assert.match(css, /\.specs-screen \.doc-children\s*\{[^}]*margin-left:\s*0\.75rem/s);
-  assert.match(css, /\.specs-screen \.doc-group-content\s*\{\s*min-width:\s*0;/);
-  assert.match(css, /\.specs-screen \.doc-item\s*\{[^}]*overflow-wrap:\s*anywhere/s);
-  assert.match(css, /\.spec-reading-path\s*\{[^}]*overflow-wrap:\s*anywhere/s);
+  const css = fs.readFileSync(path.join(webRoot, 'src/tailwind.css'), 'utf8');
+  const specsSource = readSource('Specs.tsx');
+  const documentsSource = readSource('Documents.tsx');
+  const statusSource = readSource('specs/TrackerStatusStrip.tsx');
+  assert.match(specsSource, /grid-cols-\[minmax\(0,0\.9fr\)_minmax\(0,1\.1fr\)\][\s\S]*?\[@media\(max-width:700px\)\]:grid-cols-\[minmax\(0,1fr\)\]/);
+  assert.match(statusSource, /grid-cols-\[minmax\(8rem,0\.65fr\)_minmax\(0,2fr\)\][\s\S]*?\[@media\(max-width:700px\)\]:grid-cols-\[minmax\(0,1fr\)\]/);
+  assert.match(statusSource, /<ul className="flex flex-wrap items-baseline/);
+  assert.match(specsSource, /SPEC_TRACKER_SUMMARY_CLASS = "[^"]*cursor-pointer/);
+  assert.match(documentsSource, /grid-cols-\[minmax\(0,1\.25fr\)_minmax\(15rem,0\.75fr\)\]/);
+  assert.match(documentsSource, /ml-\[0\.75rem\]/);
+  assert.match(specsSource, /<section id="specs" className="min-w-0 \[&_\*\]:min-w-0"/);
+  assert.match(specsSource, /<table className="w-full min-w-\[560px\][^"]*\[&_td\]:\[overflow-wrap:anywhere\]/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });

@@ -63,9 +63,9 @@ const STATS_CLASS = [
   '[&_dt]:text-ink [&_dt]:font-mono [&_dt]:text-[0.58rem] [&_dt]:leading-[normal] [&_dt]:[overflow-wrap:anywhere] [&_dt]:opacity-[0.68]',
   '[&_dd]:m-0 [&_dd]:font-mono [&_dd]:font-[600] [&_dd]:text-[1rem] [&_dd]:leading-[1.2] [&_dd]:tabular-nums',
 ].join(' ');
-// Pinned by the test suite: these legacy names are styled by style.css.
-const METER_CLASS = 'operation-pulse-meter';
-const METER_FILL_CLASS = 'operation-pulse-meter-fill';
+const METER_CLASS = 'block h-[0.34rem] min-w-0 mt-[0.3rem] border border-[color:var(--rule)] bg-canvas';
+const METER_FILL_CLASS = 'block h-full bg-healthy';
+const EMPTY_METER_CLASS = `${METER_CLASS} [&>span]:w-0`;
 
 function safeTimestamp(value: number): number | null {
   return Number.isFinite(value) && Number.isFinite(new Date(value).getTime()) ? value : null;
@@ -153,7 +153,7 @@ export function OperationPulse({
                   />
                 </div>
               ) : (
-                <div className={`${METER_CLASS} operation-pulse-meter--empty`} role="img"
+                <div className={EMPTY_METER_CLASS} role="img"
                   aria-label="No observed sessions; 0 active of 0 observed sessions">
                   <span className={METER_FILL_CLASS} aria-hidden="true" />
                 </div>

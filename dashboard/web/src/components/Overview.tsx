@@ -24,6 +24,8 @@ export const OVERVIEW_GRAPH_ENDPOINTS = {
 
 const MEMORY_SCOPES = ['project', 'global'];
 
+// `ov` is kept as a hook only; tailwind.css `main.app-main:has(#overview-root)` still drops the mobile bottom padding.
+const ROOT_CLASS = 'ov grid grid-rows-[auto_auto_minmax(0,1fr)] gap-[0.55rem] h-[calc(100dvh_-_210px)] min-h-0 overflow-hidden [@media(max-width:840px)]:h-[calc(100dvh_-_280px)] [@media(max-width:420px)]:gap-[0.35rem] motion-reduce:[&_*]:[scroll-behavior:auto] motion-reduce:[&_*]:[transition-duration:0.01ms]! motion-reduce:[&_*]:[animation-duration:0.01ms]!';
 const WORKBENCH_CLASS = 'grid grid-cols-[minmax(14rem,0.78fr)_minmax(0,1.22fr)] gap-[clamp(0.7rem,2vw,1.4rem)] min-h-0 overflow-hidden [@media(max-width:840px)]:grid-cols-[minmax(0,1fr)] [@media(max-width:840px)]:grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)] [@media(max-width:840px)]:gap-[0.35rem]';
 const OPERATIONS_CLASS = 'grid grid-rows-[minmax(0,1.35fr)_repeat(3,minmax(4.5rem,0.65fr))] gap-[0.55rem] min-w-0 min-h-0 [@media(max-width:840px)]:grid-cols-[repeat(2,minmax(0,1fr))] [@media(max-width:840px)]:grid-rows-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] [@media(max-width:840px)]:gap-[0.2rem_0.75rem]';
 const GRAPHS_CLASS = 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[clamp(0.4rem,1vw,0.8rem)] min-w-0 min-h-0 overflow-hidden';
@@ -72,7 +74,7 @@ export function OverviewContent({ summary, summaryError, summaryLoading, workflo
   }, [epochs.project, epochs.global, selectedIds.project, selectedIds.global]);
 
   return (
-    <div className="ov" aria-label="Overview">
+    <div className={ROOT_CLASS} id="overview-root" aria-label="Overview">
       <ContextStrip workflow={workflow} workflowLoading={workflowLoading} workflowError={workflowError} state={state} />
       <InnerLoop />
       <div className={WORKBENCH_CLASS}>

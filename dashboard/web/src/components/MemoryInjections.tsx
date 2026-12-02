@@ -3,6 +3,7 @@ import { fmtTs } from '../lib/format.ts';
 import { usePoll, type PollState } from '../hooks/usePoll.ts';
 import { EmptyState, ErrorBanner } from './common.tsx';
 import { memoryScopeClass } from './memory/memoryGraphModel.ts';
+import { LOADING_CLASS } from './memory/memoryClasses.ts';
 
 const ROOT_CLASS = 'min-w-0';
 const HEADING_CLASS = 'flex items-baseline justify-between gap-4 mt-[0.4rem] mb-4 mx-0 border-b border-ink pb-[0.65rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[1.35rem] [&_h3]:leading-[normal] [&_p]:max-w-[38rem] [&_p]:mt-[0.25rem] [&_p]:mb-0 [&_p]:text-ink [&_p]:[font-family:system-ui,sans-serif] [&_p]:text-[0.88rem] [&_time]:font-mono [&_time]:text-[0.75rem] [&_time]:leading-[normal] [&_time]:whitespace-nowrap';
@@ -14,6 +15,15 @@ const RECORD_META_CLASS = 'flex flex-wrap items-baseline gap-[0.25rem_0.65rem]';
 const RECORD_INTENT_CLASS = '[overflow-wrap:anywhere] font-display font-[600] text-[0.98rem] leading-[1.35]';
 const LINKS_CLASS = 'mt-4 min-w-0 [&>ul]:list-none [&>ul]:min-w-0 [&>ul]:m-0 [&>ul]:p-0 [&>ul]:border-t [&>ul]:border-ink [&>ul>li]:min-w-0 [&>ul>li]:border-b [&>ul>li]:border-[color:var(--hairline)] [&>ul>li]:py-[0.45rem] [&>ul>li]:px-[0.35rem] [&>ul>li]:[overflow-wrap:anywhere] [&>ul>li]:[font:0.83rem/1.45_system-ui,sans-serif] [&_h4]:m-0 [&_h4]:mb-[0.45rem] [&_h4]:font-display [&_h4]:font-[600] [&_h4]:text-[0.9rem] [&_h4]:leading-[normal]';
 const LINK_PHRASE_CLASS = 'text-[color:var(--leaf)] font-mono text-[0.68rem] leading-[normal] uppercase';
+const FOLIO_TYPE_CLASS = 'text-ink [font:0.67rem_var(--mono)] uppercase tracking-[0.045em] opacity-[0.78]';
+const UNAVAILABLE_CLASS = 'text-[color:var(--guarana)] [font:0.65rem_var(--mono)]';
+const INJECTED_SUMMARY_CLASS = '[overflow-wrap:anywhere] whitespace-pre-wrap [font:0.88rem/1.55_system-ui,sans-serif]';
+const HISTORY_CLASS = 'min-w-0 border-l border-[color:var(--hairline)] pl-4 [&_h4]:m-0 [&_h4]:mb-2 [&_h4]:[font:600_0.95rem_var(--display)] [&>ol]:list-none [&>ol]:max-h-[29rem] [&>ol]:overflow-y-auto [&>ol]:overscroll-contain [&_li]:min-w-0 [&_li]:border-b [&_li]:border-[color:var(--hairline)] [@media(max-width:840px)]:border-t [@media(max-width:840px)]:border-l-0 [@media(max-width:840px)]:pl-0 [@media(max-width:840px)]:pt-3 [@media(max-width:840px)]:[&>ol]:max-h-[14rem]';
+const ENTRY_CLASS = 'grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-[0.2rem_0.5rem] border-0 border-l-[3px] border-l-transparent bg-transparent text-ink py-[0.6rem] px-[0.5rem] text-left cursor-pointer hover:border-l-[color:var(--guarana)] hover:bg-hover focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-[-2px]';
+const ENTRY_ACTIVE_CLASS = 'grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-[0.2rem_0.5rem] border-0 border-l-[3px] border-l-[color:var(--guarana)] bg-hover text-ink py-[0.6rem] px-[0.5rem] text-left cursor-pointer hover:border-l-[color:var(--guarana)] hover:bg-hover focus-visible:[outline:2px_solid_var(--guarana)] focus-visible:outline-offset-[-2px]';
+const ENTRY_COUNT_CLASS = 'text-[color:var(--leaf)] [font:0.72rem_var(--mono)]';
+const ENTRY_SESSION_CLASS = 'col-span-full overflow-hidden text-ink [font:0.65rem_var(--mono)] opacity-[0.65] text-ellipsis whitespace-nowrap';
+const ENTRY_REASON_CLASS = 'col-span-full text-[color:var(--leaf)] [font:0.65rem_var(--mono)]';
 
 interface InjectedMemory {
   scope: string;
@@ -115,7 +125,7 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
   };
 
   if (history.error) return <ErrorBanner text={history.error} />;
-  if (!history.data) return <p className="opacity-[0.6]" role="status">loading memory history…</p>;
+  if (!history.data) return <p className={LOADING_CLASS} role="status">loading memory history…</p>;
   if (history.data.error) return <ErrorBanner text={history.data.error} />;
 
   if (!injections.length) {
@@ -177,12 +187,12 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
                     onClick={() => setSelectedNodeKey(key)}
                   >
                     <span className={RECORD_META_CLASS}>
-                      <span className="memory-folio-type">{node.type}</span>
+                      <span className={FOLIO_TYPE_CLASS}>{node.type}</span>
                       <span className={memoryScopeClass(node.scope)}>{node.scope}</span>
-                      {node.available === false && <span className="memory-unavailable">node no longer exists</span>}
+                      {node.available === false && <span className={UNAVAILABLE_CLASS}>node no longer exists</span>}
                     </span>
                     <span className={RECORD_INTENT_CLASS}>{node.intent || node.id}</span>
-                    <span className="memory-injected-summary">
+                    <span className={INJECTED_SUMMARY_CLASS}>
                       {node.summary || (node.available === false ? 'Memory text is no longer available.' : 'No summary stored.')}
                     </span>
                   </button>
@@ -210,21 +220,21 @@ export function MemoryInjections({ sessionID, scope, historical = false }: {
           )}
         </section>
 
-        <aside className="memory-injection-history" aria-label={historyHeading}>
+        <aside className={HISTORY_CLASS} aria-label={historyHeading}>
           <h4>{historyHeading}</h4>
           <ol>
             {injections.map((entry) => (
               <li key={entry.id}>
                 <button
                   type="button"
-                  className={entry.id === injection.id ? 'memory-injection-entry memory-injection-entry--active' : 'memory-injection-entry'}
+                  className={entry.id === injection.id ? ENTRY_ACTIVE_CLASS : ENTRY_CLASS}
                   aria-pressed={entry.id === injection.id}
                   onClick={() => selectInjection(entry)}
                 >
                   <time dateTime={entry.ts ? new Date(entry.ts).toISOString() : undefined}>{fmtTs(entry.ts)}</time>
-                  <span className="memory-injection-count">{entry.memories.length} {entry.memories.length === 1 ? 'memory' : 'memories'}</span>
-                  <span className="memory-injection-session">{entry.sessionID}</span>
-                  {entry.reason && <span className="memory-injection-reason">{reasonLabel(entry.reason)}</span>}
+                  <span className={ENTRY_COUNT_CLASS}>{entry.memories.length} {entry.memories.length === 1 ? 'memory' : 'memories'}</span>
+                  <span className={ENTRY_SESSION_CLASS}>{entry.sessionID}</span>
+                  {entry.reason && <span className={ENTRY_REASON_CLASS}>{reasonLabel(entry.reason)}</span>}
                 </button>
               </li>
             ))}

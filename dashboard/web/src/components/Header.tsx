@@ -16,7 +16,7 @@ export function Header({ lastEventTs, tickerTick, projectSelector }: HeaderProps
   void tickerTick;
   const live = lastEventTs != null && Date.now() - lastEventTs < LIVE_WINDOW_MS;
   return (
-    <header className="mb-[1rem] flex flex-wrap items-end justify-between gap-[0.75rem_1.5rem] border-b border-rule pt-[0.2rem] pb-[0.85rem] min-[761px]:[main.app-main:has(.agent-memory)>&]:mb-[0.4rem] min-[761px]:[main.app-main:has(.agent-memory)>&]:pb-[0.45rem]">
+    <header className="mb-[1rem] flex flex-wrap items-end justify-between gap-[0.75rem_1.5rem] border-b border-rule pt-[0.2rem] pb-[0.85rem] min-[761px]:[main.app-main:has(#agent-memory-title)>&]:mb-[0.4rem] min-[761px]:[main.app-main:has(#agent-memory-title)>&]:pb-[0.45rem]">
       <div className="min-w-0">
         <p className="m-0 mb-[0.1rem] font-mono text-[0.62rem] leading-[normal] font-semibold tracking-[0.1em] uppercase text-critical">Current workspace</p>
         <h1 className="m-0 font-display text-[clamp(1.05rem,1.6vw,1.3rem)] leading-[1.15] font-[650] tracking-[-0.035em]">

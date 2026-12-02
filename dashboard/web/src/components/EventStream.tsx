@@ -27,7 +27,7 @@ export function EventStream({ sessionID }: EventStreamProps) {
   if (!data) return <p className="opacity-60" role="status">loading events…</p>;
   return (
     <div>
-      {/* Margin-top matches the run modal's sub-title spacing, which used to come from the legacy .events scope. */}
+      {/* Margin-top matches the run modal's sub-title spacing. */}
       <h3 className="font-display text-[0.9rem] font-medium mt-[0.8rem] mb-[0.4rem]">event stream — {sessionID}</h3>
       <ul className="list-none m-0 pl-0 border-t border-[color:var(--hairline)]">
         {data.events.map((ev, i) => (

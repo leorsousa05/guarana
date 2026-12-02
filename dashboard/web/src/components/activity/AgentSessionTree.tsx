@@ -5,7 +5,7 @@ import { safeAgentLabel } from './privacy.ts';
 import { sessionLabel, terminalTimeLabel } from './sessionStatus.ts';
 import { eventActivity, latestEventForSession } from './telemetryEvents.ts';
 import type { SessionNode, TelemetryEvent } from './types.ts';
-import { ACTIVITY_STATUS_TEXT_CLASS } from './classes.ts';
+import { ACTIVITY_STATUS_TEXT_CLASS, activityStatusColorClass } from './classes.ts';
 
 // Row-button pattern shared with the worker list and the completed-subagents modal.
 export const AGENT_LIST_CLASS = 'list-none m-0 p-0 border-t border-ink';
@@ -32,7 +32,7 @@ export function AgentSessionNode({ node, ancestors = new Set<string>(), selected
   const latest = latestEventForSession(observedEvents, run.sessionID);
   const label = safeAgentLabel(run.agent);
   const selected = selectedSessionID === run.sessionID;
-  return <li className="activity-agent-node">
+  return <li className="min-w-0">
     <button
       type="button"
       className={`${AGENT_ROW_BUTTON_CLASS}${selected ? ` ${AGENT_ROW_SELECTED_CLASS}` : ''}`}
@@ -40,7 +40,7 @@ export function AgentSessionNode({ node, ancestors = new Set<string>(), selected
       onClick={() => onSelect(run.sessionID)}
     >
       <span className={AGENT_ROW_NAME_CLASS}>{label || (run.parentSessionID ? 'Subagent' : 'Session')} · <code>{run.sessionID}</code></span>
-      <span className={`activity-status--${active ? 'running' : sessionLabel(run.status)} ${AGENT_ROW_STATUS_CLASS}`}>{sessionLabel(run.status)}</span>
+      <span className={`${activityStatusColorClass(active ? 'running' : sessionLabel(run.status))} ${AGENT_ROW_STATUS_CLASS}`}>{sessionLabel(run.status)}</span>
       <span className={AGENT_ROW_DETAIL_CLASS}>{eventActivity(latest, run)}</span>
       <span className={AGENT_ROW_DETAIL_CLASS}>Started · {fmtTs(run.start)} · elapsed {fmtDur(run.durationMs)}</span>
       <span className={AGENT_ROW_DETAIL_CLASS}>{active ? `Last observed · ${fmtTs(run.end)}` : terminalTimeLabel(run)}</span>

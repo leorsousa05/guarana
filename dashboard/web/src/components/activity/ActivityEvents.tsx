@@ -3,7 +3,7 @@ import { fmtTs } from '../../lib/format.ts';
 import { EVENT_LABELS } from './constants.ts';
 import { safeToolName } from './privacy.ts';
 import type { EventsPayload, TelemetryEvent } from './types.ts';
-import { ACTIVITY_STATUS_TEXT_CLASS, EVENT_LIST_CLASS, EVENT_NAME_CLASS, EVENT_ROW_CLASS, EVENT_TIME_CLASS } from './classes.ts';
+import { ACTIVITY_STATUS_TEXT_CLASS, EVENT_LIST_CLASS, EVENT_NAME_CLASS, EVENT_ROW_CLASS, EVENT_TIME_CLASS, activityStatusColorClass } from './classes.ts';
 
 const ERROR_EVENT_TYPES = new Set(['telemetry-error', 'memory-error', 'orchestrator-error', 'error']);
 const PAGE_SIZE = 12;
@@ -28,7 +28,7 @@ export function ActivityEvents({ data }: { data: EventsPayload }) {
         return (
           <li key={`${event.ts}-${index + offset}`} className={EVENT_ROW_CLASS}>
             <span className={EVENT_NAME_CLASS}>{EVENT_LABELS[event.type]}{toolName && <> · <code>{toolName}</code></>}</span>
-            <span className={`activity-status--${status} ${ACTIVITY_STATUS_TEXT_CLASS}`}>{status}</span>
+            <span className={`${activityStatusColorClass(status)} ${ACTIVITY_STATUS_TEXT_CLASS}`}>{status}</span>
             <time className={EVENT_TIME_CLASS} dateTime={typeof event.ts === 'number' ? new Date(event.ts).toISOString() : undefined}>{fmtTs(event.ts)}</time>
           </li>
         );

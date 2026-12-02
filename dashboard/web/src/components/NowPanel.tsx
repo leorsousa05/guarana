@@ -155,7 +155,7 @@ export function NowPanel({
   const hasRuns = summary && summary.runs.length > 0;
   return (
     <section id="now" className="now" aria-label="Current session">
-      <h2 className="section-title">Now</h2>
+      <h2 className="font-display text-[1.05rem] font-bold uppercase tracking-[0.06em] mt-6 mb-3 pb-[0.3rem] border-b border-[color:var(--hairline)]">Now</h2>
       {!hasRuns ? (
         <EmptyState copy="No telemetry yet. Install the plugin:" hint="guarana plugin install --project" />
       ) : (
@@ -201,7 +201,7 @@ export function NowPanel({
             <Stamp word="resume" />
             <CopyButton text={buildResumePrompt(goal)} />
           </div>
-          <div className="m-0 text-[0.9rem] [overflow-wrap:anywhere] [&_.md]:mt-[0.45rem] [&_.md>:first-child]:mt-0">
+          <div className="m-0 text-[0.9rem] [overflow-wrap:anywhere] [&>div]:mt-[0.45rem] [&>div>:first-child]:mt-0">
             {goal ? (
               <>
                 <strong>open goal:</strong>

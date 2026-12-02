@@ -176,7 +176,7 @@ test('Overview state and workflow strip render truthful loading, unavailable, an
 
 test('Overview presents the ordered inner loop as a model and keeps live operational states separate', () => {
   const html = markup();
-  assert.match(html, /<section class="ov-inner-loop" aria-labelledby="ov-inner-loop-title">/);
+  assert.match(html, /<section class="[^"]*" aria-labelledby="ov-inner-loop-title">/);
   assert.match(html, /<h2 id="ov-inner-loop-title">Guarana inner loop<\/h2>/);
   assert.match(html, /aria-label="Four ordered stages of the Guarana inner loop"/);
   assert.match(html, /A working model, not a live status\./);
@@ -195,7 +195,7 @@ test('Overview presents the ordered inner loop as a model and keeps live operati
   assert.match(html, /Running · observed in the active root\./);
   assert.match(html, /1 memory observed/);
   assert.match(html, /Project knowledge/);
-  assert.doesNotMatch(html, /<section class="ov-inner-loop"[^>]*role="status"/);
+  assert.doesNotMatch(html, /<section class="[^"]*" aria-labelledby="ov-inner-loop-title"[^>]*role="status"/);
 });
 
 test('each graph qualifies only its scope and injection highlighting follows scope-qualified references', () => {
@@ -220,8 +220,8 @@ test('each graph qualifies only its scope and injection highlighting follows sco
   const html = markup();
   assert.match(html, /injected into active root/);
   assert.match(html, /Read-only project knowledge map; scroll within this region/);
-  assert.match(html, /Project knowledge <span class="ov-read-only">read-only/);
-  assert.match(html, /User preferences <span class="ov-read-only">read-only/);
+  assert.match(html, /Project knowledge <span class="[^"]*">read-only/);
+  assert.match(html, /User preferences <span class="[^"]*">read-only/);
 });
 
 test('Overview uses exact scope-filtered graph endpoints and keeps graph states independent', () => {
@@ -268,8 +268,8 @@ test('scope modes expose independent Network defaults, Neighborhood controls, ar
   assert.match(html, /aria-label="User preferences graph view mode"/);
   assert.match(html, /marker-end="url\(#ov-map-arrow-project\)"/);
   assert.match(html, /marker-end="url\(#ov-map-arrow-global\)"/);
-  assert.match(html, /ov-map-edge-label--project[^>]*>fixes</);
-  assert.match(html, /ov-map-edge-label--global[^>]*>depends-on</);
+  assert.match(html, /<text [^>]*>fixes<\/text>/);
+  assert.match(html, /<text [^>]*>depends-on<\/text>/);
   assert.match(html, /Incoming · caused-by · project/);
   assert.match(html, /Outgoing · fixes · project/);
   assert.match(html, /data-memory-id="project:a"/);
@@ -306,10 +306,10 @@ test('graph marks every memory in the active root latest injection and ignores o
   });
   assert.match(html, /Current project memory/);
   assert.match(html, /Current global memory/);
-  assert.doesNotMatch(html, /ov-map-node--injected[^>]*Another session injection|ov-map-node--injected[^>]*Older root injection/);
+  assert.doesNotMatch(html, /aria-label="[^"]*Another session injection, injected into active root"|aria-label="[^"]*Older root injection, injected into active root"/);
   assert.match(html, /2 memories observed/);
   const failed = markup({ injections: { error: 'unavailable' } });
-  assert.doesNotMatch(failed, /ov-map-node--injected/);
+  assert.doesNotMatch(failed, /injected into active root/);
 });
 
 test('active-root injection lists every readable memory and marks graph-missing references unavailable', () => {
@@ -454,21 +454,23 @@ test('Overview removes former summaries and roadmap while retaining compact work
   for (const retired of ['Runs', 'Decisions', 'Roadmap', 'supernodes', 'memory summary']) assert.doesNotMatch(html, new RegExp(retired));
 });
 
-test('Overview CSS bounds the page, worker overflow, and graph navigation at desktop and mobile sizes', () => {
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  assert.match(css, /\.ov\s*\{[^}]*height:\s*calc\(100dvh\s*-\s*210px\)[^}]*overflow:\s*hidden/);
-  assert.match(css, /@media \(max-width:\s*840px\)[\s\S]*?\.ov\s*\{[^}]*height:\s*calc\(100dvh\s*-\s*280px\)/);
-  assert.match(css, /@media \(max-width:\s*840px\)[\s\S]*?main\.app-main:has\(\.ov\)\s*\{\s*padding-bottom:\s*0;\s*\}/);
+test('Overview Tailwind classes bound the page, worker overflow, and graph navigation at desktop and mobile sizes', () => {
+  const css = fs.readFileSync(path.join(webRoot, 'src/tailwind.css'), 'utf8');
+  const source = (name) => fs.readFileSync(path.join(webRoot, 'src/components', name), 'utf8');
+  const html = markup();
+  assert.match(html, /<div class="ov grid [^"]*" id="overview-root" aria-label="Overview">/);
+  assert.match(source('Overview.tsx'), /const ROOT_CLASS = 'ov grid [^']*h-\[calc\(100dvh_-_210px\)\][^']*overflow-hidden [^']*\[@media\(max-width:840px\)\]:h-\[calc\(100dvh_-_280px\)\]/);
+  assert.match(source('Overview.tsx'), /const GRAPHS_CLASS = 'grid grid-cols-\[repeat\(2,minmax\(0,1fr\)\)\]/);
+  // tailwind.css keeps the shell rule that keys on the Overview root id.
+  assert.match(css, /@media \(max-width:\s*840px\)[\s\S]*?main\.app-main:has\(#overview-root\)\s*\{\s*padding-bottom:\s*0;\s*\}/);
   assert.match(css, /main\.app-main\s*\{\s*padding:\s*1rem 0\.75rem 4\.5rem;/);
-  assert.match(css, /\.ov-worker-list\s*\{[^}]*max-height:\s*100%[^}]*overflow-y:\s*auto/);
-  assert.match(css, /\.ov-injection-list\s*\{[^}]*max-height:\s*100%[^}]*overflow-y:\s*auto/);
-  assert.match(css, /\.ov-injection\s*\{[^}]*overflow:\s*hidden/);
-  assert.match(css, /\.ov-map-viewport\s*\{[^}]*overflow:\s*auto[^}]*overscroll-behavior:\s*contain/);
-  assert.match(css, /\.ov-graphs\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(css, /\.ov-inner-loop-steps\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(css, /@media \(max-width:\s*560px\)[\s\S]*?\.ov-inner-loop-steps\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(css, /\.ov-inner-loop-steps > li:nth-child\(1\)\s*\{\s*--ov-loop-accent:\s*var\(--guarana\)/);
-  assert.match(css, /\.ov-map-modes button:focus-visible/);
-  assert.match(css, /\.ov-map-viewport:focus-visible/);
-  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.ov \*/);
+  assert.match(source('overview/StatePanels.tsx'), /const WORKER_LIST_CLASS = '[^']*max-h-full overflow-y-auto/);
+  assert.match(source('overview/InjectionPanel.tsx'), /const LIST_CLASS = '[^']*max-h-full overflow-y-auto/);
+  assert.match(source('overview/InjectionPanel.tsx'), /const PANEL_CLASS = '[^']*overflow-hidden/);
+  assert.match(source('overview/ReadOnlyMemoryGraph.tsx'), /const VIEWPORT_CLASS = '[^']*overflow-auto overscroll-contain/);
+  assert.match(source('overview/ReadOnlyMemoryGraph.tsx'), /const MODES_CLASS = '[^']*\[&_button:focus-visible\]/);
+  assert.match(source('overview/ReadOnlyMemoryGraph.tsx'), /const VIEWPORT_CLASS = '[^']*focus-visible:\[outline:2px_solid_var\(--guarana\)\]/);
+  assert.match(source('overview/InnerLoop.tsx'), /grid-cols-\[repeat\(4,minmax\(0,1fr\)\)\][^"]*\[@media\(max-width:560px\)\]:grid-cols-\[repeat\(2,minmax\(0,1fr\)\)\]/);
+  assert.match(source('overview/InnerLoop.tsx'), /\[&>li:nth-child\(1\)\]:\[--ov-loop-accent:var\(--guarana\)\]/);
+  assert.match(source('Overview.tsx'), /motion-reduce:\[&_\*\]:\[transition-duration:0\.01ms\]!/);
 });

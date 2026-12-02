@@ -18,6 +18,7 @@ import { RecentActivity } from './activity/RecentActivity.tsx';
 import { SessionDetail } from './activity/SessionDetail.tsx';
 import { OpenCodeWorkerDetail } from './activity/OpenCodeWorkerDetail.tsx';
 import { RUNNING_STATUSES, TERMINAL_STATUSES } from './activity/constants.ts';
+import { activityStatusColorClass } from './activity/classes.ts';
 import { configuredAdvisor, latestAdvisorForRoot } from './activity/advisor.ts';
 import { collectOpenCodeWorkers } from './activity/openCodeWorkers.ts';
 import { safeAgentLabel } from './activity/privacy.ts';
@@ -141,8 +142,8 @@ export function ActivityContent({ summary, workflow, openCodeState }: ActivityCo
         <div className="min-w-0 grid content-start gap-4 border-r border-[color:var(--hairline)] pr-[clamp(0.8rem,2.3vw,1.4rem)] [@media(max-width:700px)]:border-r-0 [@media(max-width:700px)]:border-b [@media(max-width:700px)]:pt-0 [@media(max-width:700px)]:pr-0 [@media(max-width:700px)]:pb-4 [@media(max-width:700px)]:pl-0">
           <section className={SESSIONS_SECTION_CLASS} aria-labelledby="activity-opencode-workers-title">
             <h3 id="activity-opencode-workers-title" className={SESSIONS_HEADING_CLASS}>OpenCode active workers</h3>
-            {openCodeWorkers.length > 0 ? <ul className={`${AGENT_LIST_CLASS} activity-opencode-worker-list`}>
-              {openCodeWorkers.map((worker) => <li key={worker.key} className="activity-agent-node">
+            {openCodeWorkers.length > 0 ? <ul className={AGENT_LIST_CLASS}>
+              {openCodeWorkers.map((worker) => <li key={worker.key} className="min-w-0">
                 <button
                   type="button"
                   className={`${AGENT_ROW_BUTTON_CLASS}${selectedOpenCodeWorker?.key === worker.key ? ` ${AGENT_ROW_SELECTED_CLASS}` : ''}`}
@@ -152,7 +153,7 @@ export function ActivityContent({ summary, workflow, openCodeState }: ActivityCo
                   onClick={() => setSelectedOpenCodeKey(worker.key)}
                 >
                   <span className={AGENT_ROW_NAME_CLASS}>{worker.agent}</span>
-                  <span className={`activity-status--${worker.status} ${AGENT_ROW_STATUS_CLASS}`}>{worker.status}</span>
+                  <span className={`${activityStatusColorClass(worker.status)} ${AGENT_ROW_STATUS_CLASS}`}>{worker.status}</span>
                   <span className={AGENT_ROW_DETAIL_CLASS}>Created · {fmtTs(worker.createdAt)} · Updated · {fmtTs(worker.updatedAt)}</span>
                 </button>
               </li>)}

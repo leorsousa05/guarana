@@ -44,6 +44,8 @@ async function loadSettingsWithEstimate(t, result) {
   return { Settings, pollState };
 }
 
+const readComponent = (name) => fs.readFileSync(path.join(webRoot, 'src/components', name), 'utf8');
+
 function mediaBlock(source, query) {
   const at = source.indexOf(`@media (${query})`);
   assert.notEqual(at, -1, `has ${query} media rule`);
@@ -83,15 +85,15 @@ test('Settings SSR combines Models with scoped workflow and web preferences, eff
     },
   }));
 
-  assert.match(html, /<section class="settings-page" aria-label="Settings">/);
-  assert.match(html, /<h2 class="section-title">Settings<\/h2>/);
-  assert.match(html, /<div class="settings-tabs" role="tablist" aria-label="Settings sections">/);
-  assert.match(html, /<button type="button" role="tab" id="settings-tab-models" data-tab-id="models" aria-controls="settings-panel-models" aria-selected="true" tabindex="0" class="settings-tab settings-tab--active">Models<\/button>/);
-  assert.match(html, /<button type="button" role="tab" id="settings-tab-automation" data-tab-id="automation" aria-controls="settings-panel-automation" aria-selected="false" tabindex="-1" class="settings-tab">Automation<\/button>/);
-  assert.match(html, /<button type="button" role="tab" id="settings-tab-dashboard" data-tab-id="dashboard" aria-controls="settings-panel-dashboard" aria-selected="false" tabindex="-1" class="settings-tab">Dashboard<\/button>/);
-  assert.match(html, /<div id="settings-panel-models" role="tabpanel" aria-labelledby="settings-tab-models" tabindex="0"><p class="loading" role="status">loading model settings…<\/p><\/div>/);
-  assert.match(html, /<section id="settings-panel-automation" role="tabpanel" aria-labelledby="settings-tab-automation settings-workflow-title" tabindex="0" hidden="" class="settings-section">[\s\S]*?<h3 id="settings-workflow-title">Workflow preferences<\/h3>/);
-  assert.match(html, /<section id="settings-panel-dashboard" role="tabpanel" aria-labelledby="settings-tab-dashboard settings-web-title" tabindex="0" hidden="" class="settings-section">[\s\S]*?<h3 id="settings-web-title">Web preferences<\/h3>/);
+  assert.match(html, /<section class="[^"]*" aria-label="Settings">/);
+  assert.match(html, /<h2 class="[^"]*">Settings<\/h2>/);
+  assert.match(html, /<div class="[^"]*" role="tablist" aria-label="Settings sections">/);
+  assert.match(html, /<button type="button" role="tab" id="settings-tab-models" data-tab-id="models" aria-controls="settings-panel-models" aria-selected="true" tabindex="0" class="[^"]*text-\[color:var\(--guarana\)\][^"]*">Models<\/button>/);
+  assert.match(html, /<button type="button" role="tab" id="settings-tab-automation" data-tab-id="automation" aria-controls="settings-panel-automation" aria-selected="false" tabindex="-1" class="[^"]*">Automation<\/button>/);
+  assert.match(html, /<button type="button" role="tab" id="settings-tab-dashboard" data-tab-id="dashboard" aria-controls="settings-panel-dashboard" aria-selected="false" tabindex="-1" class="[^"]*">Dashboard<\/button>/);
+  assert.match(html, /<div id="settings-panel-models" role="tabpanel" aria-labelledby="settings-tab-models" tabindex="0"><p class="[^"]*" role="status">loading model settings…<\/p><\/div>/);
+  assert.match(html, /<section id="settings-panel-automation" role="tabpanel" aria-labelledby="settings-tab-automation settings-workflow-title" tabindex="0" hidden="" class="border-t border-ink mt-\[1\.2rem\] pt-\[0\.7rem\]">[\s\S]*?<h3 id="settings-workflow-title">Workflow preferences<\/h3>/);
+  assert.match(html, /<section id="settings-panel-dashboard" role="tabpanel" aria-labelledby="settings-tab-dashboard settings-web-title" tabindex="0" hidden="" class="border-t border-ink mt-\[1\.2rem\] pt-\[0\.7rem\]">[\s\S]*?<h3 id="settings-web-title">Web preferences<\/h3>/);
   assert.match(html, /loading model settings/);
   assert.match(html, /<h3 id="settings-workflow-title">Workflow preferences<\/h3>/);
   assert.match(html, /<h3 id="settings-web-title">Web preferences<\/h3>/);
@@ -142,23 +144,24 @@ test('Settings SSR combines Models with scoped workflow and web preferences, eff
   assert.match(html, /Save Project web preferences/);
   assert.doesNotMatch(html, /Save Global/);
 
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
+  const css = fs.readFileSync(path.join(webRoot, 'src/tailwind.css'), 'utf8');
   assert.match(css, /:root\[data-theme='dark'\]\s*\{[^}]*--paper:\s*#18221E;[^}]*--ink:\s*#E4EDE8;[^}]*--rule:\s*#394941/s);
   assert.match(css, /:root\[data-theme='dark'\] \.mem-type--decision\s*\{[^}]*--mem-fill:\s*#27394c/s);
   assert.match(css, /:root\[data-theme='dark'\]\s*\{[^}]*--global-accent:\s*#74CDBD/s);
-  assert.match(css, /\.settings-row input:focus-visible[^}]*outline:\s*2px/s);
-  assert.match(css, /\.settings-scope-picker select:focus-visible[^}]*outline:\s*2px/s);
-  assert.match(css, /\.settings-fields\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
-  assert.match(css, /\.settings-page\s*\{[^}]*overflow-wrap:\s*anywhere/s);
-  assert.match(css, /\.settings-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s);
-  assert.match(css, /\.settings-tab:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
-  assert.match(css, /\.settings-page \[role='tabpanel'\]\[hidden\]\s*\{[^}]*display:\s*none/s);
+  const settingsSource = readComponent('Settings.tsx');
+  const classesSource = fs.readFileSync(path.join(webRoot, 'src/components/settings/classes.ts'), 'utf8');
+  assert.match(classesSource, /SETTINGS_TOGGLE_CLASS = '[^']*\[&_input:focus-visible\]:outline-offset-\[3px\]!/);
+  assert.match(classesSource, /SETTINGS_FIELD_CLASS = '[^']*focus-visible:outline-offset-\[3px\]!/);
+  assert.match(classesSource, /SETTINGS_FIELDS_CLASS = '[^']*grid-cols-\[repeat\(2,minmax\(0,1fr\)\)\]/);
+  assert.match(settingsSource, /<section className="[^"]*\[overflow-wrap:anywhere\][^"]*" aria-label="Settings">|<section className="w-full max-w-\[76rem\][^"]*\[overflow-wrap:anywhere\]/);
+  assert.match(settingsSource, /grid-cols-\[repeat\(3,minmax\(0,1fr\)\)\]/);
+  assert.match(css, /:focus-visible\s*\{\s*outline:\s*2px solid var\(--guarana\);\s*outline-offset:\s*2px;?\s*\}/);
+  assert.match(settingsSource, /\[&_\[role='tabpanel'\]\[hidden\]\]:hidden/);
   const viewportWidth = 375;
-  const narrow = mediaBlock(css, 'max-width: 480px');
-  assert.match(narrow, /\.settings-fields\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
-  assert.match(narrow, /\.settings-control\s*\{[^}]*minmax\(7rem,\s*0\.9fr\)/s);
-  assert.match(narrow, /\.settings-tabs\s*\{[^}]*gap:\s*0\.15rem/s);
-  assert.match(narrow, /\.settings-tab\s*\{[^}]*font-size:\s*0\.64rem/s);
+  assert.match(classesSource, /SETTINGS_FIELDS_CLASS = '[^']*\[@media\(max-width:480px\)\]:grid-cols-\[minmax\(0,1fr\)\]/);
+  assert.match(classesSource, /SETTINGS_CONTROL_CLASS = '[^']*\[@media\(max-width:480px\)\]:grid-cols-\[minmax\(0,1fr\)_minmax\(7rem,0\.9fr\)\]/);
+  assert.match(settingsSource, /\[@media\(max-width:480px\)\]:gap-\[0\.15rem\]/);
+  assert.match(settingsSource, /\[@media\(max-width:480px\)\]:text-\[0\.64rem\]/);
 });
 
 test('Settings renders the workflow loading state without advanced settings when workflow data is unavailable', async (t) => {
@@ -185,8 +188,8 @@ test('Memory Recall presents simple modes and keeps advanced scoped settings and
   }));
   assert.doesNotMatch(html, /Find useful project information during work/);
   assert.match(html, /<details><summary>Advanced settings<\/summary>/);
-  assert.match(html, /<legend>How should information be found\?<\/legend>/);
-  assert.match(html, /<label class="settings-mode-card[^"]*"><input type="radio" name="settings-memory-recall-mode"/);
+  assert.match(html, /<legend class="[^"]*">How should information be found\?<\/legend>/);
+  assert.match(html, /<label class="[^"]*"><input type="radio" name="settings-memory-recall-mode"/);
   assert.match(html, /Find by words/);
   assert.match(html, /Find by meaning/);
   assert.match(html, /<option value="lexical"[^>]*>By words<\/option>[\s\S]*<option value="semantic"[^>]*>By meaning<\/option>[\s\S]*<option value="hybrid"[^>]*>Combined<\/option>/);
@@ -194,7 +197,7 @@ test('Memory Recall presents simple modes and keeps advanced scoped settings and
   assert.match(html, /<option value="rrf"[^>]*>Rank by position<\/option>/);
   assert.match(html, /role="status">Custom settings are active. Choose an option above to change them.<\/p>/);
   const visibleText = html.replace(/<[^>]*>/g, '');
-  const simpleLabels = html.match(/<fieldset class="settings-mode">[\s\S]*?<\/fieldset>/)[0];
+  const simpleLabels = html.match(/<fieldset class="[^"]*"><legend class="[^"]*">How should information be found\?<\/legend>[\s\S]*?<\/fieldset>/)[0];
   assert.match(simpleLabels, /Find by words[\s\S]*Find by meaning/);
   assert.doesNotMatch(simpleLabels.replace(/<[^>]*>/g, ''), /[À-ÿ]|lexical|semantic|hybrid|ollama|openai|embedding|recall/i);
   assert.doesNotMatch(visibleText, /Lexical|Ollama|hybrid|OpenAI-compatible|embedding|Recall on|[À-ÿ]/);
@@ -213,14 +216,13 @@ test('Memory Recall presents simple modes and keeps advanced scoped settings and
   assert.match(html, /These settings are managed in Global settings and cannot be changed for this project/);
   assert.doesNotMatch(visibleText, /GUARANA_EMBEDDING_API_KEY|Authorize remote embeddings|Embedding endpoint/);
   assert.doesNotMatch(html, /type="password"|API key/i);
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  assert.match(css, /\.settings-mode\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
-  assert.match(css, /\.settings-mode-card--selected\s*\{[^}]*border-color:\s*var\(--global-accent\)[^}]*background:\s*var\(--hover\)/s);
-  assert.match(css, /\.settings-mode-card input\s*\{[^}]*accent-color:\s*var\(--global-accent\)/s);
-  assert.match(css, /\.settings-mode-card input:focus-visible\s*\{[^}]*outline:\s*2px/s);
-  assert.match(css, /\.settings-mode-card:focus-within\s*\{[^}]*outline:\s*2px/s);
-  const narrowMode = mediaBlock(css, 'max-width: 480px');
-  assert.match(narrowMode, /\.settings-mode\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+  const css = fs.readFileSync(path.join(webRoot, 'src/tailwind.css'), 'utf8');
+  const workflowSource = readComponent('settings/WorkflowPreferences.tsx');
+  assert.match(workflowSource, /SETTINGS_MODE_CLASS = '[^']*grid-cols-\[repeat\(2,minmax\(0,1fr\)\)\][^']*\[@media\(max-width:480px\)\]:grid-cols-\[minmax\(0,1fr\)\]/);
+  assert.match(workflowSource, /border-\[color:var\(--global-accent\)\] bg-hover/);
+  assert.match(workflowSource, /\[&_input\]:accent-\[color:var\(--global-accent\)\]/);
+  assert.match(workflowSource, /\[&_input:focus-visible\]:outline-offset-\[3px\]!/);
+  assert.match(workflowSource, /focus-within:outline-2 focus-within:outline-offset-2/);
   for (const field of ['enabled', 'maxMemoriesPerEvent', 'maxTokensPerInjection', 'maxTokensPerTask', 'minRelevance']) {
     assert.match(html, new RegExp(`id="settings-workflow-memory-recall-${field}"`));
   }
@@ -338,7 +340,7 @@ test('updated combined injection estimate appears beside the budget selector', a
   assert.ok(updatedHtml.includes(estimateB), 'updated successful estimate B is rendered');
   assert.ok(!updatedHtml.includes(estimateA), 'stale successful estimate A is no longer rendered');
 
-  const estimateRow = [...updatedHtml.matchAll(/<div class="settings-row">([\s\S]*?)<\/div>/g)]
+  const estimateRow = [...updatedHtml.matchAll(/<div class="grid grid-cols-\[minmax\(0,1fr\)_auto\][^"]*">([\s\S]*?)<\/div>/g)]
     .map(([, row]) => row)
     .find((row) => row.includes('id="settings-workflow-memory-preferenceInjectionBudgetTokens-estimate"'));
   assert.ok(estimateRow, 'estimate is inside a settings row');

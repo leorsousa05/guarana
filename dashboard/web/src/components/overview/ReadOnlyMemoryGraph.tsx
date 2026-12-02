@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { handleMemoryBubbleKeyDown, layoutMemoryBubbles } from '../../lib/memoryBubbleLayout.ts';
-import { TYPE_CLASS } from '../memory/memoryGraphModel.ts';
+import { TYPE_TONE } from '../memory/memoryGraphModel.ts';
 import { STATE_CLASS } from './classes.ts';
 import { SelectedMemory } from './SelectedMemory.tsx';
 import type { GraphData, GraphModel, Poll } from './types.ts';
@@ -28,9 +28,10 @@ const NODE_CORE_CLASS = 'absolute inset-[0.2rem] z-0 border border-[color:var(--
 const NODE_LABEL_CLASS = 'relative z-[1] [display:-webkit-box] max-w-full max-h-[2.3em] overflow-hidden [overflow-wrap:anywhere] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]';
 const INJECTED_MARK_CLASS = 'absolute top-[-0.25rem] right-[-0.2rem] text-[color:var(--amber)] text-[0.75rem] [text-shadow:0_0_2px_var(--paper)]';
 
-// Legacy ov-map-* names stay as test hooks; the utilities after them carry the styling.
+const READ_ONLY_CLASS = 'ml-[0.3rem] [font:500_0.58rem_var(--mono)] tracking-normal opacity-[0.6]';
+
 function edgeClass(scope: string): string {
-  return `ov-map-edge ov-map-edge--${scope} ${scope === 'global' ? GLOBAL_EDGE_CLASS : EDGE_CLASS}`;
+  return scope === 'global' ? GLOBAL_EDGE_CLASS : EDGE_CLASS;
 }
 
 function nodeClass(node: { scope: string; focus?: boolean; neighbor?: boolean }, injected: boolean): string {
@@ -38,14 +39,7 @@ function nodeClass(node: { scope: string; focus?: boolean; neighbor?: boolean },
   const scope = node.scope === 'global' ? 'border-dashed border-[color:var(--global-accent)]' : '';
   const selected = node.focus ? '[box-shadow:0_0_0_2px_var(--guarana)]' : '';
   const injectedOutline = injected ? '[outline:3px_solid_var(--amber)] outline-offset-2' : '';
-  const hooks = [
-    'ov-map-node',
-    `ov-map-node--${node.scope}`,
-    node.focus ? 'ov-map-node--selected' : '',
-    node.neighbor ? 'ov-map-node--neighbor' : '',
-    injected ? 'ov-map-node--injected' : '',
-  ];
-  return [...hooks, NODE_CLASS, stacking, scope, selected, injectedOutline].filter(Boolean).join(' ');
+  return [NODE_CLASS, stacking, scope, selected, injectedOutline].filter(Boolean).join(' ');
 }
 
 interface ReadOnlyMemoryGraphProps { scope: string; title: string; graphState?: Poll<GraphData>; model: GraphModel; selectedId: string | null; onSelect: (id: string) => void }
@@ -88,26 +82,26 @@ export function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedI
   return (
     <section className={`${PANEL_CLASS} ${SCOPE_ACCENT_CLASS[scope] ?? ''}`} aria-labelledby={`ov-graph-title-${scope}`}>
       <header className={GRAPH_HEAD_CLASS}>
-        <h2 id={`ov-graph-title-${scope}`}>{title} <span className="ov-read-only">read-only</span></h2>
+        <h2 id={`ov-graph-title-${scope}`}>{title} <span className={READ_ONLY_CLASS}>read-only</span></h2>
         {model.nodes.length > 0 && <span>{model.nodes.length} nodes · {model.edges.length} links</span>}
       </header>
       {graphError ? <p className={STATE_CLASS} role="status">Memory graph unavailable.</p>
         : !graphState?.data ? <p className={STATE_CLASS} role="status">Loading {scope} memory graph…</p>
           : !model.nodes.length ? <p className={STATE_CLASS} role="status">No confirmed {scope === 'global' ? 'preferences' : 'memories'} available.</p> : (
             <>
-              <p className={`ov-map-help ${HELP_CLASS}`}>Select a node to inspect its summary and direct relationships. Injected nodes are marked in amber.</p>
-              <div className={`ov-map-modes ${MODES_CLASS}`} role="group" aria-label={`${title} graph view mode`}>
+              <p className={HELP_CLASS}>Select a node to inspect its summary and direct relationships. Injected nodes are marked in amber.</p>
+              <div className={MODES_CLASS} role="group" aria-label={`${title} graph view mode`}>
                 {(['network', 'neighborhood'] as const).map((mode) => <button key={mode} type="button"
                   aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>
                   {mode === 'network' ? 'Network' : 'Neighborhood'}
                 </button>)}
               </div>
-              <div ref={viewportRef} className={`ov-map-viewport ${VIEWPORT_CLASS}`} data-map-viewport role="region" aria-label={`Read-only ${title.toLowerCase()} map; scroll within this region to navigate`} tabIndex={0}>
-                <div ref={canvasRef} className={`ov-map-canvas ${CANVAS_CLASS}`} style={{ width: layout.width, height: layout.height }}>
-                  <svg className={`ov-map-edges ${EDGES_SVG_CLASS}`} width={layout.width} height={layout.height} aria-hidden="true" focusable="false">
+              <div ref={viewportRef} className={VIEWPORT_CLASS} data-map-viewport role="region" aria-label={`Read-only ${title.toLowerCase()} map; scroll within this region to navigate`} tabIndex={0}>
+                <div ref={canvasRef} className={CANVAS_CLASS} style={{ width: layout.width, height: layout.height }}>
+                  <svg className={EDGES_SVG_CLASS} width={layout.width} height={layout.height} aria-hidden="true" focusable="false">
                     <defs>
                       <marker id={`ov-map-arrow-${scope}`} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth">
-                        <path d="M0,0 L7,3.5 L0,7 z" className={`ov-map-arrow--${scope} ${ARROW_CLASS[scope] ?? ''}`} />
+                        <path d="M0,0 L7,3.5 L0,7 z" className={ARROW_CLASS[scope] ?? ''} />
                       </marker>
                     </defs>
                     {layout.edges.map((edge, index) => {
@@ -119,7 +113,7 @@ export function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedI
                           <path className={edgeClass(edge.scope)}
                             d={`M ${from.x + 8} ${from.y - from.diameter / 2} C ${from.x + 52} ${from.y - from.diameter / 2 - 48}, ${from.x + 62} ${from.y - from.diameter / 2 + 12}, ${from.x + 16} ${from.y - from.diameter / 2 + 4}`}
                             markerEnd={`url(#ov-map-arrow-${scope})`} />
-                          <text className={`ov-map-edge-label ov-map-edge-label--${scope} ${EDGE_LABEL_CLASS}`}
+                          <text className={EDGE_LABEL_CLASS}
                             x={from.x + 34} y={from.y - from.diameter / 2 - 34} textAnchor="middle">{edge.rel}</text>
                         </g>;
                       }
@@ -135,7 +129,7 @@ export function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedI
                       return <g key={`${edge.scope}:${edge.from}:${edge.to}:${edge.rel}:${index}`}>
                         <line className={edgeClass(edge.scope)}
                           x1={x1} y1={y1} x2={x2} y2={y2} markerEnd={`url(#ov-map-arrow-${scope})`} />
-                        <text className={`ov-map-edge-label ov-map-edge-label--${scope} ${EDGE_LABEL_CLASS}`}
+                        <text className={EDGE_LABEL_CLASS}
                           x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 3} textAnchor="middle">{edge.rel}</text>
                       </g>;
                     })}
@@ -155,9 +149,9 @@ export function ReadOnlyMemoryGraph({ scope, title, graphState, model, selectedI
                         [...(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[data-map-node]') || [])]
                           .find((candidate) => candidate.dataset.memoryId === id)?.focus();
                       })}>
-                      <span className={`ov-map-node-core ${NODE_CORE_CLASS} ${TYPE_CLASS(node.type)}`} aria-hidden="true" />
-                      <span className={`ov-map-node-label ${NODE_LABEL_CLASS}`}>{node.intent || node.memoryId}</span>
-                      {isInjected && <span className={`ov-map-injected-mark ${INJECTED_MARK_CLASS}`} aria-hidden="true">●</span>}
+                      <span className={`${NODE_CORE_CLASS} ${TYPE_TONE(node.type)}`} aria-hidden="true" />
+                      <span className={NODE_LABEL_CLASS}>{node.intent || node.memoryId}</span>
+                      {isInjected && <span className={INJECTED_MARK_CLASS} aria-hidden="true">●</span>}
                     </button>;
                   })}
                 </div>

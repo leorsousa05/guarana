@@ -52,7 +52,7 @@ function Overview({ tracker, state, decisions, pending, resolving, resolution, o
   return (
     <div className="grid gap-4 min-w-0 [&>*]:min-w-0">
       <TrackerStatusStrip tracker={tracker} />
-      <div className="spec-priority-grid">
+      <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-[clamp(1rem,2.5vw,2rem)] [@media(max-width:700px)]:grid-cols-[minmax(0,1fr)] [&>section:only-child]:col-span-full">
         <PendingDecisionQueue
           decisions={decisions}
           error={pending.error}
@@ -64,7 +64,7 @@ function Overview({ tracker, state, decisions, pending, resolving, resolution, o
         />
         {tracker && tracker.schema !== 'unknown' && <Roadmap tracker={tracker} onOpenText={onOpenText} />}
       </div>
-      <section className="spec-state spec-context" aria-labelledby="spec-state-title">
+      <section className="mt-0 border-t border-ink pt-[0.65rem]" aria-labelledby="spec-state-title">
         <header className={SPEC_SECTION_HEAD_CLASS}>
           <div>
             <p className={SPEC_KICKER_CLASS}>Working context</p>
@@ -82,7 +82,7 @@ function Overview({ tracker, state, decisions, pending, resolving, resolution, o
             {tracker.message || 'This project does not follow the Guarana spec schema; the tracker cannot be rendered here.'}
           </div>
         ) : (
-          <details className="spec-tracker-details">
+          <details className="min-w-0 border-t border-ink">
             <summary className={SPEC_TRACKER_SUMMARY_CLASS}>
               <span className="block min-w-0">
                 <span className={`${SPEC_KICKER_CLASS} mb-[0.08rem]!`}>Implementation register</span>
@@ -91,7 +91,7 @@ function Overview({ tracker, state, decisions, pending, resolving, resolution, o
               <span className="ml-auto text-ink font-mono text-[0.7rem] leading-[normal] tabular-nums opacity-[0.65]">{Array.isArray(tracker.rows) ? tracker.rows.length : 0} entries</span>
             </summary>
             <div className="max-w-full overflow-x-auto [overscroll-behavior-inline:contain] mt-[0.4rem]" role="region" aria-label="Implementation tracker; scroll horizontally to see every field" tabIndex={0}>
-              <table className="ledger [&_td]:[overflow-wrap:anywhere]">
+              <table className="w-full min-w-[560px] mb-3 border-collapse tabular-nums [&_th]:border-b [&_th]:border-ink [&_th]:px-[0.6rem] [&_th]:py-[0.35rem] [&_th]:text-left [&_th]:font-display [&_th]:text-[0.75rem] [&_th]:uppercase [&_th]:tracking-[0.06em] [&_td]:border-b [&_td]:border-[color:var(--hairline)] [&_td]:px-[0.6rem] [&_td]:py-[0.4rem] [&_td]:text-left [&_td]:text-[0.85rem] [&_td]:[overflow-wrap:anywhere] [&_tbody_tr]:cursor-pointer [&_tbody_tr:hover]:bg-hover">
                 <thead>
                   <tr><th scope="col">skill</th><th scope="col">status</th><th scope="col">proof</th><th scope="col">change</th></tr>
                 </thead>
@@ -159,11 +159,11 @@ export function Specs({ tracker, state }: { tracker: SpecsTracker | null; state:
   }, [reader]);
 
   return (
-    <section id="specs" className="specs-screen min-w-0 [&_*]:min-w-0" aria-label="System of record">
+    <section id="specs" className="min-w-0 [&_*]:min-w-0" aria-label="System of record">
       <header className="flex items-end justify-between gap-[0.6rem_1.5rem] m-0 mb-4 pb-[0.65rem] border-b border-[color:var(--hairline)] [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:items-start">
         <div>
           <p className={SPEC_KICKER_CLASS}>Project ledger</p>
-          <h2 className="section-title !m-0 !border-0 !p-0 ![font-size:clamp(1.2rem,2.5vw,1.55rem)] !tracking-[0.015em]">System of record</h2>
+          <h2 className="m-0 border-0 p-0 font-display font-bold uppercase [font-size:clamp(1.2rem,2.5vw,1.55rem)] tracking-[0.015em]">System of record</h2>
         </div>
         <p className="max-w-[44ch] m-0 text-ink text-[0.78rem] leading-[1.5] opacity-[0.72]">Implementation evidence, priority, and working documents.</p>
       </header>
@@ -201,7 +201,7 @@ export function Specs({ tracker, state }: { tracker: SpecsTracker | null; state:
       </div>
       <div id="spec-panel-documents" role="tabpanel" aria-labelledby="spec-tab-documents" tabIndex={0} hidden={view !== 'documents'}>
         {tree === null ? (
-          treeError ? <ErrorBanner text={treeError} /> : <p className="loading" role="status">loading documents…</p>
+          treeError ? <ErrorBanner text={treeError} /> : <p className="opacity-60" role="status">loading documents…</p>
         ) : (
           <Documents tree={tree} titles={titles} active={active} onOpen={openDoc} />
         )}

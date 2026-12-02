@@ -11,11 +11,16 @@ import { fmtTs } from '../lib/format.ts';
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const render = (element) => renderToStaticMarkup(element);
 
+const readSource = (relativePath) => fs.readFileSync(path.join(webRoot, relativePath), 'utf8');
+// Reads one `const NAME = '...'` class constant so tests can check its Tailwind tokens.
+const classValue = (source, name) => source.match(new RegExp(`const ${name} = ['\`]([^'\`]*)['\`]`))?.[1] ?? '';
+
 test('approval styles use defined tokens and sentence-case labels', () => {
-  const memoryCss = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  const approvalStyles = memoryCss.match(/\.learning-approvals[\s\S]*?(?=\n\.mem-workspace-switch)/)?.[0] || '';
+  const source = readSource('src/components/Memory.tsx');
+  const approvalStyles = [...source.matchAll(/^const (APPROVALS?_\w+|EMPTY_APPROVALS_CLASS|APPROVAL_\w+) = .*$/gm)].map(([line]) => line).join('\n');
+  assert.match(approvalStyles, /const APPROVAL_CLASS = /, 'approval constants are read from the component source');
   assert.doesNotMatch(approvalStyles, /var\(--muted\)/);
-  assert.doesNotMatch(approvalStyles, /text-transform:\s*uppercase/i);
+  assert.doesNotMatch(approvalStyles, /\buppercase\b/);
 });
 
 async function loadMemory(t) {
@@ -57,11 +62,11 @@ test('Memory SSR exposes separate workspaces, Project knowledge default, and ind
   const html = render(React.createElement(Memory));
   const tabs = [...html.matchAll(/<button(?=[^>]*role="tab")([^>]*)>(.*?)<\/button>/gs)];
   assert.equal(tabs.length, 8);
-  assert.deepEqual(tabs.slice(0, 2).map(([, , content]) => content.match(/class="mem-workspace-tab-label">([^<]+)/)?.[1]), [
+  assert.deepEqual(tabs.slice(0, 2).map(([, , content]) => content.match(/<span class="[^"]*">([^<]+)<\/span>/)?.[1]), [
     'Project knowledge', 'User preferences',
   ]);
-  assert.match(html, /class="mem-workspace-scope mem-workspace-scope--project">Selected project/);
-  assert.match(html, /class="mem-workspace-scope mem-workspace-scope--preferences">Global · read-only/);
+  assert.match(html, /<span class="[^"]*text-\[color:var\(--leaf\)\][^"]*">Selected project/);
+  assert.match(html, /<span class="[^"]*text-\[color:var\(--global-accent\)\][^"]*">Global · read-only/);
   assert.deepEqual(tabs.slice(2).map(([, , content]) => content.replace(/<[^>]*>/g, '')), [
     'Overview', 'Search', 'Graph', 'Drafts', 'Approvals', 'Legacy injections',
   ]);
@@ -85,7 +90,7 @@ test('Memory SSR exposes separate workspaces, Project knowledge default, and ind
   assert.match(html, /Project memory overview/);
   const approvals = render(React.createElement(LearningApprovals));
   assert.match(approvals, /aria-label="Learning review approvals"/);
-  assert.match(approvals, /class="learning-approvals-count"[^>]*><strong>0<\/strong> pending/);
+  assert.match(approvals, /<p class="[^"]*" aria-live="polite"><strong>0<\/strong> pending/);
   assert.match(approvals, /Queue clear/);
   assert.doesNotMatch(html, /Global preference library|Private global memories/);
 });
@@ -177,8 +182,8 @@ test('Drafts display only approved metadata and accessible review actions', asyn
   assert.match(html, /<dt>type<\/dt>/);
   assert.match(html, /<dt>timestamp<\/dt><dd><time dateTime="2023-11-14T22:13:20\.000Z"/);
   assert.match(html, /<dt>tags<\/dt>/);
-  assert.match(html, /<div class="memory-draft-actions" role="group" aria-label="Review Draft intent draft">/);
-  assert.match(html, /<label class="memory-draft-type-label">Convert to project type<select[^>]*aria-label="Convert Draft intent draft to project type"[^>]*aria-required="true"/);
+  assert.match(html, /<div class="[^"]*" role="group" aria-label="Review Draft intent draft">/);
+  assert.match(html, /<label class="[^"]*">Convert to project type<select[^>]*aria-label="Convert Draft intent draft to project type"[^>]*aria-required="true"/);
   assert.deepEqual([...html.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map(([, label]) => label), [
     'Select type…', 'decision', 'bug', 'solution', 'refactor',
   ]);
@@ -221,10 +226,9 @@ test('Draft review requires an allowed conversion, confirms discard, and posts t
 });
 
 test('Draft loads and review requests stay on the current project fetch boundary', async () => {
-  const source = fs.readFileSync(path.join(webRoot, 'src/components/Memory.tsx'), 'utf8');
-  const app = fs.readFileSync(path.join(webRoot, 'src/App.tsx'), 'utf8');
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  const memoryCss = css.slice(css.indexOf('/* ---------- memory view ----------'), css.indexOf('/* ---------- rendered markdown ----------'));
+  const source = readSource('src/components/Memory.tsx');
+  const draftList = readSource('src/components/memory/MemoryDraftList.tsx');
+  const app = readSource('src/App.tsx');
   assert.match(source, /const projectFetch = useProjectFetch\(\)/);
   assert.match(source, /projectFetch\('\/api\/memory\/drafts'\)/);
   assert.match(source, /usePoll\('\/api\/memory\/summary\?scope=project'/);
@@ -235,29 +239,25 @@ test('Draft loads and review requests stay on the current project fetch boundary
   assert.match(source, /projectFetch\('\/api\/memory\/learning-review',/);
   assert.match(source, /\}, \[projectFetch, reload\]\)/, 'project switching refetches approvals');
   assert.match(source, /key=\{entry\.id\}/);
-  assert.match(source, /learning-approval-meta/);
-  assert.match(source, /learning-approval-summary/);
-  assert.match(source, /<details className="learning-approval-raw"><summary>Inspect full proposal data<\/summary><pre>/);
+  assert.match(source, /<div className="flex flex-wrap gap-\[0\.35rem_0\.8rem\] text-ink/);
+  assert.match(source, /<div className=\{`\$\{APPROVAL_TEXT_CLASS\} \[&>p\]:m-0/);
+  assert.match(source, /<details className=\{APPROVAL_RAW_CLASS\}><summary>Inspect full proposal data<\/summary><pre>/);
   assert.match(source, /role="group" aria-label=\{`Review proposal: \$\{title\}`\}/);
   assert.match(source, /'approve'\)\}>Approve<\/button>/);
   assert.match(source, /'reject'\)\}>Reject<\/button>/);
-  assert.match(source, /draftLoading && <p className="loading" role="status">/);
+  assert.match(source, /draftLoading && <p className=\{LOADING_CLASS\} role="status">/);
   assert.match(source, /draftError && <ErrorBanner/);
   assert.match(source, /draftNotice && <p[^>]*role="status" aria-live="polite"/);
   assert.match(app, /key=\{selectedProjectId\}/, 'switching projects remounts the dashboard and drops pending component state');
   assert.doesNotMatch(source, /\/api\/memory\/global|scope:\s*['"]global/i);
-  assert.match(memoryCss, /\.mem-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)/s);
-  assert.match(memoryCss, /\.mem-tab:focus-visible,[\s\S]*?\.memory-draft-actions select:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
-  assert.match(memoryCss, /\.memory-draft-actions\s*\{[^}]*flex-wrap:\s*wrap/s);
-  assert.match(memoryCss, /\.learning-approval\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 9rem/s);
-  assert.match(memoryCss, /\.learning-approval-actions button\s*\{[^}]*background:\s*var\(--rail\)/s);
-  assert.match(memoryCss, /\.learning-approval :focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
-  assert.match(memoryCss, /\.learning-approval-raw pre\s*\{[^}]*overflow-wrap:\s*anywhere/s);
-  assert.match(memoryCss, /@media \(max-width: 700px\)\s*\{\s*\.learning-approval\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-  const mobileTabs = memoryCss.slice(memoryCss.indexOf('@media (max-width: 520px)'));
-  assert.match(mobileTabs, /\.mem-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
-  assert.match(mobileTabs, /\.mem-tab-hint\s*\{[^}]*overflow-wrap:\s*anywhere/s);
-  assert.match(mobileTabs, /\.memory-draft-type-label\s*\{\s*flex-basis:\s*100%;\s*\}/);
+  assert.match(classValue(draftList, 'DRAFT_ACTIONS_CLASS'), /flex flex-wrap/);
+  assert.match(classValue(draftList, 'DRAFT_ACTIONS_CLASS'), /\[&_select:focus-visible\]:\[outline:2px_solid_var\(--guarana\)\]/);
+  assert.match(classValue(draftList, 'DRAFT_TYPE_LABEL_CLASS'), /\[@media\(max-width:520px\)\]:basis-full/);
+  assert.match(classValue(source, 'APPROVAL_CLASS'), /grid-cols-\[minmax\(0,1fr\)_9rem\]/);
+  assert.match(classValue(source, 'APPROVAL_CLASS'), /\[&_:focus-visible\]:\[outline:2px_solid_var\(--guarana\)\]/);
+  assert.match(classValue(source, 'APPROVAL_CLASS'), /\[@media\(max-width:700px\)\]:grid-cols-\[minmax\(0,1fr\)\]/);
+  assert.match(classValue(source, 'APPROVAL_ACTIONS_CLASS'), /\[&_button\]:bg-rail/);
+  assert.match(classValue(source, 'APPROVAL_RAW_CLASS'), /\[&>pre\]:\[overflow-wrap:anywhere\]/);
 });
 
 test('Project overview renders only project counts', async (t) => {
@@ -318,8 +318,8 @@ test('Preference library and graph are read-only, scoped, and keyboard accessibl
   for (const value of ['communication', 'general', 'Be concise', 'Prefer brief replies.', 'essential', 'active', 'Older preference', 'superseded']) {
     assert.ok(records.includes(value), `renders preference field ${value}`);
   }
-  assert.match(records, /memory-preference-status memory-preference-status--active">active/);
-  assert.match(records, /memory-preference-status memory-preference-status--superseded">superseded/);
+  assert.match(records, /<span class="[^"]*text-\[color:var\(--leaf\)\]">active/);
+  assert.match(records, /<span class="[^"]*text-\[color:var\(--amber\)\]">superseded/);
   assert.match(records, /<dt>timestamp<\/dt><dd><time dateTime="2023-11-14T22:13:20\.000Z"/);
   assert.equal([...records.matchAll(/<dt>scope<\/dt><dd>Global<\/dd>/g)].length, 2);
   assert.doesNotMatch(records, /Project rule|project memory|<button/);
@@ -368,11 +368,11 @@ test('Memory search remains project-only and renders readable confirmed-result e
     assert.ok(html.includes(value), `renders search field ${value}`);
   }
   assert.match(html, /role="region" aria-label="Memory search results"/);
-  assert.match(html, /<ol class="mem-result-list">/);
-  assert.match(html, /<dt>type<\/dt><dd class="mem-result-type">decision<\/dd>/);
+  assert.match(html, /<ol class="list-none [^"]*">/);
+  assert.match(html, /<dt>type<\/dt><dd class="[^"]*">decision<\/dd>/);
   assert.match(html, /<dt>scope<\/dt><dd>project<\/dd>/);
-  assert.match(html, /<span class="mem-result-label">intent<\/span>retry safely/);
-  assert.match(html, /<span class="mem-result-label">summary<\/span>Back off before retrying\./);
+  assert.match(html, /<span class="block [^"]*">intent<\/span>retry safely/);
+  assert.match(html, /<span class="block [^"]*">summary<\/span>Back off before retrying\./);
   assert.match(html, /<dt>score<\/dt><dd>0\.875<\/dd>/);
   assert.match(html, /<dt>timestamp<\/dt><dd><time dateTime=/);
   assert.doesNotMatch(html, /<table|<th>/);
@@ -409,55 +409,53 @@ test('Memory graph SSR selects the first scoped record and shows readable direct
   assert.match(html, /role="region" aria-label="Filtered memory index" tabindex="0"/);
   assert.match(html, /aria-pressed="true" aria-label="project decision: New project rule"/);
   assert.match(html, /aria-pressed="false" aria-label="global preference: Global response style"/);
-  assert.match(html, /class="mem-index-intent">New project rule/);
-  assert.match(html, /class="mem-index-summary">Use the new rule\.<\/span>/);
-  assert.match(html, /class="memory-scope memory-scope--global">global/);
-  assert.match(html, /<div class="mem-graph-display-modes" role="group" aria-label="Memory display"><button type="button" aria-pressed="true">Memory map<\/button><button type="button" aria-pressed="false">Memory index<\/button><\/div>/);
-  assert.match(html, /class="mem-graph-explorer mem-graph-explorer--map"/);
-  assert.match(html, /<section class="mem-graph-index" aria-label="Memory index" hidden="">/,
+  assert.match(html, /<strong class="[^"]*">New project rule/);
+  assert.match(html, /<span class="[^"]*">Use the new rule\.<\/span>/);
+  assert.match(html, /<span class="[^"]*text-\[color:var\(--global-accent\)\][^"]*">global/);
+  assert.match(html, /<div class="[^"]*" role="group" aria-label="Memory display"><button type="button" aria-pressed="true">Memory map<\/button><button type="button" aria-pressed="false">Memory index<\/button><\/div>/);
+  assert.match(html, /<section class="[^"]*" aria-label="Memory index" hidden="">/,
     'the hidden attribute removes the index and its descendants from the accessibility tree in Map mode');
-  assert.match(html, /class="mem-focus-label">Selected memory/);
+  assert.match(html, /<p class="[^"]*">Selected memory<\/p>/);
   assert.match(html, /aria-label="Selected memory inspector"/);
   assert.match(html, /Scope: project/);
   assert.match(html, /Type: decision/);
   assert.match(html, /ID: project:shared/);
-  assert.match(html, /<h5 class="mem-detail-sub">Summary<\/h5>/);
-  assert.match(html, /class="mem-bubble-disclosure(?: mem-bubble-disclosure--[a-z]+)*" aria-hidden="true"><strong>New project rule/);
-  assert.match(html, /class="mem-bubble-disclosure(?: mem-bubble-disclosure--[a-z]+)*" aria-hidden="true"><strong>Old project rule/);
-  assert.match(html, /class="mem-bubble-disclosure-summary">Use the new rule\.<\/span>/);
+  assert.match(html, /<h5 class="[^"]*">Summary<\/h5>/);
+  assert.match(html, /<span class="[^"]*" aria-hidden="true"><strong>New project rule/);
+  assert.match(html, /<span class="[^"]*" aria-hidden="true"><strong>Old project rule/);
+  assert.match(html, /<span>Use the new rule\.<\/span>/);
   assert.match(html, /Outgoing/);
   assert.match(html, /This memory supersedes <button[^>]*>Old project rule<\/button>/);
-  assert.match(html, /class="mem-relationship-kind">supersedes/);
+  assert.match(html, /<span class="[^"]*">supersedes/);
   assert.match(html, /Incoming/);
   assert.match(html, /<button[^>]*>Incoming repair<\/button> fixes this memory/);
   assert.match(html, /Corrects the selected rule\./);
-  assert.match(html, /class="mem-relationship-kind">fixes/);
+  assert.match(html, /<span class="[^"]*">fixes/);
   assert.match(html, /decision lineage · supersedes/);
   assert.match(html, /replaced/);
   assert.match(html, /Old project rule/);
   assert.match(html, /Global language preference/, 'all scoped records remain readable in the index');
   assert.match(html, /aria-label="Memory bubble map"/);
-  assert.match(html, /class="mem-bubble-section" aria-label="Memory bubble map"/);
+  assert.match(html, /<section class="[^"]*" aria-label="Memory bubble map"/);
   assert.match(html, /aria-pressed="true">Network/);
   assert.match(html, /aria-pressed="false">Neighborhood/);
   assert.match(html, /role="region" aria-label="Network bubble graph" tabindex="0"/);
   for (const control of ['Zoom in', 'Zoom out', 'Fit map', 'Focus selected']) assert.match(html, new RegExp(`>${control}<\/button>`));
   assert.match(html, /Drag empty map to pan · wheel to zoom · use Focus selected to recenter/);
-  assert.match(html, /class="mem-bubble-canvas" style="width:520px;height:520px;transform:translate3d\(0px, 0px, 0\) scale\(1\)"/);
+  assert.match(html, /class="[^"]*" style="width:520px;height:520px;transform:translate3d\(0px, 0px, 0\) scale\(1\)"/);
   assert.match(html, /data-memory-id="project:shared"[^>]*aria-pressed="true"/);
   assert.match(html, /data-memory-id="global:shared"[^>]*aria-pressed="false"/);
-  assert.match(html, /class="mem-bubble-button mem-bubble-button--global/);
-  assert.match(html, /class="mem-bubble-core mem-type--preference"/);
-  assert.match(html, /class="mem-bubble-edge mem-bubble-edge--project mem-bubble-edge--active"/);
+  assert.match(html, /class="group absolute [^"]*border-dashed/);
+  assert.match(html, /class="block w-\[72%\][^"]*\[--mem-fill:#d6eeeb\][^"]*"/);
+  assert.match(html, /<(path|line) class="fill-none [^"]*\[stroke-width:2\.8px\][^"]*\[stroke:var\(--leaf\)\]"/);
   assert.match(html, /aria-label="Focused relationship direction and type"/);
-  assert.match(html, /class="mem-bubble-edge-direction">Outgoing/);
-  assert.match(html, /class="mem-bubble-edge-direction">Incoming/);
+  assert.match(html, /<span class="text-\[color:var\(--leaf\)\] text-\[0\.62rem\] uppercase">Outgoing/);
+  assert.match(html, /<span class="text-\[color:var\(--leaf\)\] text-\[0\.62rem\] uppercase">Incoming/);
   assert.match(html, /<strong>supersedes<\/strong>/);
   assert.match(html, /<strong>fixes<\/strong>/);
   assert.match(html, /New project rule → Old project rule/);
   assert.match(html, /Incoming repair → New project rule/);
-  assert.doesNotMatch(html, /class="mem-relationship-kind">relates-to/, 'same raw ID in another scope does not become a project neighbor');
-  assert.doesNotMatch(html, /mem-graph-svg|mem-graph-viewport/);
+  assert.doesNotMatch(html, /<span class="block basis-full[^"]*">relates-to/, 'same raw ID in another scope does not become a project neighbor');
 });
 
 test('Graph selection starts at the first visible record, follows filter fallback, and clears for no matches', async (t) => {
@@ -523,7 +521,7 @@ test('Project-only graph presentation drops global nodes and controls without ch
     onSelect() {},
   }));
   assert.match(html, /<legend>Filter project memories and relationships<\/legend>/);
-  assert.doesNotMatch(html, /Filter memories by scope|all scopes|global preference: Private response preference|Private response preference|memory-scope--global/);
+  assert.doesNotMatch(html, /Filter memories by scope|all scopes|global preference: Private response preference|Private response preference/);
   assert.match(html, /project decision: Project-only rule/);
   assert.match(html, /Project relationship editor/);
 });
@@ -675,39 +673,23 @@ test('Text suggestions exclude self and linked nodes, expose rationale, and neve
 });
 
 test('Graph uses native focused controls and contains the index without drag, reset, or storage behavior', async () => {
-  const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/MemoryGraph.tsx'), 'utf8');
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  const start = css.indexOf('/* ---------- memory view ----------');
-  const end = css.indexOf('/* ---------- rendered markdown ----------', start);
-  const memoryCss = css.slice(start, end);
-  assert.match(memoryCss, /\.mem-graph button:focus-visible,[\s\S]*?outline:\s*2px solid var\(--guarana\)/);
-  assert.match(memoryCss, /\.mem-bubble-viewport\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*clamp\(27rem, 74vh, 54rem\);[^}]*overflow:\s*clip;[^}]*overscroll-behavior:\s*contain/s);
-  assert.match(memoryCss, /\.mem-bubble-viewport\s*\{[^}]*touch-action:\s*none/s);
-  assert.match(memoryCss, /\.mem-bubble-button--global\s*\{[^}]*border-style:\s*dashed/s);
-  assert.match(memoryCss, /\.mem-bubble-button--selected\s*\{[^}]*box-shadow/s);
-  assert.match(memoryCss, /@media \(max-width: 840px\)\s*\{\s*\.mem-graph-explorer\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-  assert.match(memoryCss, /\.mem-index-scroll\s*\{[^}]*max-height:\s*40rem;[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain/s);
-  assert.match(memoryCss, /\.mem-graph-explorer\s*\{[^}]*grid-template-columns:\s*minmax\(14rem, 0\.85fr\) minmax\(0, 1\.5fr\)/s);
-  assert.match(memoryCss, /\.mem-graph-explorer--index\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);\s*\}/);
-  assert.match(memoryCss, /\.mem-graph-explorer--map\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);\s*\}/);
-  assert.match(memoryCss, /\.mem-graph-explorer--map \.mem-graph-side\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-  assert.match(memoryCss, /\.mem-graph-explorer--map \.mem-map-inspector\s*\{[^}]*border-top:\s*1px solid var\(--ink\);[^}]*border-left:\s*0;[^}]*padding:\s*0\.65rem 0/s);
-  assert.match(memoryCss, /\.mem-graph-index\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(memoryCss, /\.mem-graph-explorer--index \.mem-graph-side\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-  assert.match(memoryCss, /\.mem-graph-explorer--index \.mem-bubble-section\s*\{\s*display:\s*none;\s*\}/);
-  assert.doesNotMatch(memoryCss, /\.mem-graph-explorer--index \.mem-graph-side\s*\{[^}]*display:\s*none/s);
-  assert.match(memoryCss, /\.mem-detail\s*\{[^}]*min-width:\s*0/s);
-  assert.match(memoryCss, /\.mem-graph-display-modes button\[aria-pressed="true"\]\s*\{[^}]*border-bottom-color:\s*var\(--guarana\)/s);
-  const narrowLayoutCss = memoryCss.slice(memoryCss.indexOf('@media (max-width: 840px)'), memoryCss.indexOf('@media (max-width: 520px)'));
-  assert.match(narrowLayoutCss, /\.mem-index-scroll\s*\{\s*max-height:\s*16rem;\s*\}/s,
+  const componentSource = readSource('src/components/MemoryGraph.tsx');
+  const indexSource = readSource('src/components/memory/MemoryGraphIndex.tsx');
+  assert.match(classValue(componentSource, 'GRAPH_CLASS'), /\[&_button:focus-visible\]:\[outline:2px_solid_var\(--guarana\)\]/);
+  assert.match(classValue(componentSource, 'VIEWPORT_CLASS'), /h-\[clamp\(27rem,74vh,54rem\)\][^']*overflow-clip overscroll-contain/);
+  assert.match(classValue(componentSource, 'VIEWPORT_CLASS'), /\btouch-none\b/);
+  assert.match(componentSource, /global: 'group absolute [^']*border-dashed/);
+  assert.match(componentSource, /\[box-shadow:0_0_0_3px_var\(--amber\)\]/);
+  assert.match(classValue(componentSource, 'EXPLORER_CLASS'), /grid-cols-\[minmax\(0,1fr\)\]/);
+  assert.match(classValue(indexSource, 'SCROLL_CLASS'), /max-h-\[40rem\] overflow-y-auto overscroll-contain/);
+  assert.match(classValue(indexSource, 'SCROLL_CLASS'), /max-\[840px\]:max-h-\[16rem\]/,
     'the filtered index remains contained at responsive widths when Index mode is selected');
-  assert.match(memoryCss, /\.mem-graph-toolbar\s*\{[^}]*flex-wrap:\s*wrap/s);
-  assert.match(memoryCss, /\.mem-graph-display-modes button\s*\{[^}]*white-space:\s*nowrap/s);
-  assert.match(memoryCss, /@media \(prefers-reduced-motion: reduce\)/);
-  const mobileCss = memoryCss.slice(memoryCss.indexOf('@media (max-width: 520px)'));
-  assert.match(mobileCss, /\.mem-graph-filters label,[\s\S]*?width:\s*100%/);
-  assert.match(memoryCss, /\.mem-graph-explorer\s*\{[^}]*min-width:\s*0/s);
-  assert.match(memoryCss, /\.mem-graph-index,[\s\S]*?\.mem-index-list li\s*\{\s*min-width:\s*0;\s*\}/);
+  assert.match(indexSource, /<section className="min-w-0" aria-label=\{[^\n]*hidden=\{hidden\}>/);
+  assert.match(classValue(componentSource, 'TOOLBAR_CLASS'), /flex flex-wrap/);
+  assert.match(classValue(componentSource, 'DISPLAY_MODES_CLASS'), /\[&_button\[aria-pressed=true\]\]:border-b-\[color:var\(--guarana\)\]/);
+  assert.match(classValue(componentSource, 'DISPLAY_MODES_CLASS'), /\[&_button\]:whitespace-nowrap/);
+  assert.match(classValue(componentSource, 'CANVAS_CLASS'), /motion-reduce:transition-none/);
+  assert.match(classValue(indexSource, 'LIST_CLASS'), /\[&>li\]:min-w-0/);
   assert.doesNotMatch(componentSource, /sessionStorage|resetLayout|reset layout/i);
   assert.doesNotMatch(componentSource, /scrollLeft|scrollTop/);
   assert.doesNotMatch(componentSource, /\bonWheel\s*=/,
@@ -733,12 +715,12 @@ test('Graph uses native focused controls and contains the index without drag, re
   assert.match(componentSource, /const focusSelected = \(\) => \{\s*if \(selectedBubble\) applyCamera\(focusMemoryCamera\(/,
     'Focus selected remains an explicit camera action');
   assert.match(componentSource, /onPointerDown=\{handleMapPointerDown\}/);
-  const bubbleButtonStart = componentSource.indexOf('className={`mem-bubble-button');
+  const bubbleButtonStart = componentSource.indexOf('className={bubbleButtonClass(');
   const bubbleButtonEnd = componentSource.indexOf('</button>', bubbleButtonStart);
   assert.ok(bubbleButtonStart >= 0 && bubbleButtonEnd > bubbleButtonStart);
   assert.doesNotMatch(componentSource.slice(bubbleButtonStart, bubbleButtonEnd), /onPointer/,
     'pointer handling remains on the empty map surface, never on bubbles');
-  assert.doesNotMatch(memoryCss, /mem-graph-svg|mem-graph-reset/);
+  assert.doesNotMatch(componentSource, /mem-graph-svg|mem-graph-reset/);
 });
 
 test('Memory injection history remains session-filterable and responsive scrolling is contained', async (t) => {
@@ -752,18 +734,17 @@ test('Memory injection history remains session-filterable and responsive scrolli
   assert.deepEqual(filterInjectionsForScope(history, 'project').map(({ id }) => id), ['project-turn']);
   assert.deepEqual(filterInjectionsForScope(history, 'global').map(({ id }) => id), ['global-turn']);
 
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  const start = css.indexOf('/* ---------- memory view ----------');
-  const end = css.indexOf('/* ---------- rendered markdown ----------', start);
-  const memoryCss = css.slice(start, end);
-  assert.match(memoryCss, /\.mem-results\s*\{[^}]*max-width:\s*100%;[^}]*min-width:\s*0/s);
-  assert.match(memoryCss, /\.mem-result-list\s*\{[^}]*min-width:\s*0/s);
-  assert.doesNotMatch(memoryCss, /\.mem-results-table\s*\{[^}]*min-width:\s*42rem/s);
-  assert.doesNotMatch(memoryCss, /mem-graph-svg|mem-graph-viewport/);
-  assert.match(memoryCss, /\.mem-workspace-switch\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/s);
-  assert.match(memoryCss, /\.memory-preference-list\s*> li\s*\{[^}]*border-bottom:\s*1px solid var\(--hairline\)/s);
-  assert.match(memoryCss, /\.memory-preference-status--superseded\s*\{\s*color:\s*var\(--amber\)/);
-  assert.doesNotMatch(memoryCss, /\.mem-summary\s*\{[^}]*grid-template-columns/s);
+  const memorySource = readSource('src/components/memory/MemorySearch.tsx');
+  const memoryPage = readSource('src/components/Memory.tsx');
+  const preferences = readSource('src/components/MemoryPreferences.tsx');
+  assert.match(classValue(memorySource, 'RESULTS_CLASS'), /max-w-full min-w-0/);
+  assert.match(classValue(memorySource, 'RESULT_LIST_CLASS'), /min-w-0/);
+  assert.match(classValue(memorySource, 'COPY_CLASS'), /\[font-family:system-ui,sans-serif\]/);
+  assert.doesNotMatch(memorySource, /mem-results-table|mem-graph-svg|mem-graph-viewport/);
+  assert.match(classValue(memoryPage, 'WORKSPACE_SWITCH_CLASS'), /grid-cols-\[repeat\(2,minmax\(0,1fr\)\)\]/);
+  assert.match(classValue(preferences, 'PREFERENCE_LIST_CLASS'), /\[&>li\]:border-b/);
+  assert.match(preferences, /const STATUS_SUPERSEDED_CLASS = `\$\{STATUS_BASE_CLASS\} text-\[color:var\(--amber\)\]`/);
+  assert.doesNotMatch(readSource('src/components/memory/MemorySummary.tsx'), /mem-summary/, 'the summary rows are styled by MemorySummary, not a legacy grid hook');
 });
 
 test('Injection workspaces request and render only their own scope, with legacy project history labelled', async (t) => {
@@ -817,36 +798,35 @@ test('Injected renders readable scoped records, typed links, unavailable state, 
   ] });
   const html = render(React.createElement(MemoryInjections));
   assert.match(html, /aria-label="Memory records in this injection"/);
-  assert.match(html, /class="memory-folio-type">decision/);
-  assert.match(html, /class="memory-scope memory-scope--project">project/);
-  assert.match(html, /class="memory-scope memory-scope--global">global/);
-  assert.match(html, /Project rule<\/span><span class="memory-injected-summary">Keep project context\./);
-  assert.match(html, /Project fix<\/span><span class="memory-injected-summary">Fix the issue\./);
-  assert.match(html, /class="memory-unavailable">node no longer exists/);
+  assert.match(html, /<span class="text-ink \[font:0\.67rem_var\(--mono\)\][^"]*">decision/);
+  assert.match(html, /<span class="[^"]*text-\[color:var\(--leaf\)\][^"]*">project/);
+  assert.match(html, /<span class="[^"]*text-\[color:var\(--global-accent\)\][^"]*">global/);
+  assert.match(html, /Project rule<\/span><span class="[^"]*">Keep project context\./);
+  assert.match(html, /Project fix<\/span><span class="[^"]*">Fix the issue\./);
+  assert.match(html, /<span class="[^"]*">node no longer exists/);
   assert.match(html, /Memory text is no longer available\./);
   assert.match(html, /aria-label="Typed relationships between injected memories"/);
   assert.match(html, /Project rule supersedes Project fix/);
-  assert.match(html, /class="memory-injection-history" aria-label="Recent memory injections"/);
-  assert.equal([...html.matchAll(/class="memory-injection-entry(?: memory-injection-entry--active)?"/g)].length, 2);
-  assert.equal([...html.matchAll(/memory-injection-entry--active/g)].length, 1);
+  const historyMarkup = html.match(/<aside[\s\S]*?<\/aside>/)?.[0] ?? '';
+  assert.match(historyMarkup, /<aside class="[^"]*" aria-label="Recent memory injections"/);
+  assert.equal([...historyMarkup.matchAll(/<button type="button" class="[^"]*" aria-pressed="(?:true|false)"/g)].length, 2);
+  assert.equal([...historyMarkup.matchAll(/aria-pressed="true"/g)].length, 1);
   assert.match(html, /aria-pressed="true"/);
-  assert.match(html, /class="memory-injection-session">helper/);
-  assert.match(html, /class="memory-injection-count">1 memory/);
+  assert.match(html, /<span class="[^"]*">helper/);
+  assert.match(html, /<span class="[^"]*">1 memory/);
   assert.match(html, /new memories became relevant/);
   assert.match(html, /dateTime="2023-11-14T22:13:20\.000Z"/);
   assert.doesNotMatch(html, /memory-brain-svg|memory-brain-neuron/);
 
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  const start = css.indexOf('/* ---------- memory view ----------');
-  const end = css.indexOf('/* ---------- rendered markdown ----------', start);
-  const memoryCss = css.slice(start, end);
-  assert.match(memoryCss, /\.memory-injection-history\s*\{[^}]*border-left:\s*1px solid var\(--hairline\)/s);
-  assert.match(memoryCss, /\.memory-injected-record:focus-visible,\s*\.memory-injection-entry:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
-  assert.match(memoryCss, /\.memory-injection-entry--active\s*\{[^}]*background:\s*var\(--hover\)/s);
-  assert.match(memoryCss, /\.memory-injection-history ol\s*\{[^}]*max-height:\s*29rem;[^}]*overflow-y:\s*auto/s);
-  assert.match(memoryCss, /\.memory-injected-records > ol\s*\{[^}]*max-height:\s*36rem;[^}]*overflow-y:\s*auto/s);
-  assert.match(memoryCss, /@media \(max-width: 840px\)\s*\{[^}]*\.memory-injection-layout\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-  assert.match(memoryCss, /@media \(max-width: 840px\)[\s\S]*?\.memory-injection-history ol,[\s\S]*?max-height:\s*14rem;/);
-  assert.match(memoryCss, /\.mem-result-copy\s*\{[^}]*font-family:\s*system-ui, sans-serif/s);
-  assert.match(memoryCss, /\.mem-results\s*\{[^}]*min-width:\s*0/s);
+  const injectionSource = readSource('src/components/MemoryInjections.tsx');
+  const memorySearchSource = readSource('src/components/memory/MemorySearch.tsx');
+  assert.match(classValue(injectionSource, 'HISTORY_CLASS'), /border-l border-\[color:var\(--hairline\)\]/);
+  assert.match(classValue(injectionSource, 'ENTRY_CLASS'), /focus-visible:\[outline:2px_solid_var\(--guarana\)\]/);
+  assert.match(classValue(injectionSource, 'ENTRY_ACTIVE_CLASS'), /bg-hover/);
+  assert.match(classValue(injectionSource, 'HISTORY_CLASS'), /\[&>ol\]:max-h-\[29rem\][^']*overflow-y-auto/);
+  assert.match(classValue(injectionSource, 'RECORDS_CLASS'), /\[&>ol\]:max-h-\[36rem\][^']*overflow-y-auto/);
+  assert.match(classValue(injectionSource, 'LAYOUT_CLASS'), /\[@media\(max-width:840px\)\]:grid-cols-\[minmax\(0,1fr\)\]/);
+  assert.match(classValue(injectionSource, 'HISTORY_CLASS'), /\[@media\(max-width:840px\)\]:\[&>ol\]:max-h-\[14rem\]/);
+  assert.match(classValue(memorySearchSource, 'COPY_CLASS'), /\[font-family:system-ui,sans-serif\]/);
+  assert.match(classValue(memorySearchSource, 'RESULTS_CLASS'), /min-w-0/);
 });

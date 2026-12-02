@@ -1,6 +1,6 @@
 import { Stamp } from '../common.tsx';
 import { excerpt } from './text.ts';
-import { SPEC_KICKER_CLASS, SPEC_SECTION_HEAD_CLASS, SPEC_TEXT_PREVIEW_CLASS } from './classes.ts';
+import { SPEC_KICKER_CLASS, SPEC_READ_BUTTON_CLASS, SPEC_SECTION_HEAD_CLASS, SPEC_TEXT_PREVIEW_CLASS } from './classes.ts';
 import type { OpenText, SpecsTracker } from './types.ts';
 
 const COUNT_CLASS = 'text-ink font-mono font-medium text-[0.72rem] leading-[normal] tabular-nums opacity-[0.68]';
@@ -13,7 +13,7 @@ export function Roadmap({ tracker, onOpenText }: { tracker: SpecsTracker; onOpen
   const statuses = ['BLOCKED', 'NEXT', 'DONE'] as const;
   const hasItems = statuses.some((status) => tracker[status]?.length);
   return (
-    <section className="spec-roadmap" aria-labelledby="spec-roadmap-title">
+    <section className="mt-0 border-t border-ink pt-[0.65rem]" aria-labelledby="spec-roadmap-title">
       <header className={SPEC_SECTION_HEAD_CLASS}>
         <div>
           <p className={SPEC_KICKER_CLASS}>Priority and next actions</p>
@@ -28,7 +28,7 @@ export function Roadmap({ tracker, onOpenText }: { tracker: SpecsTracker; onOpen
             {items.map((item, index) => (
               <li className={ITEM_CLASS} key={`${status}-${index}`}>
                 <p className={SPEC_TEXT_PREVIEW_CLASS} title={excerpt(item, 500)}>{excerpt(item)}</p>
-                <button type="button" className="spec-read-button" onClick={() => onOpenText(`Roadmap — ${status.toLowerCase()}`, item)}>Read</button>
+                <button type="button" className={`${SPEC_READ_BUTTON_CLASS} [@media(max-width:460px)]:justify-self-start`} onClick={() => onOpenText(`Roadmap — ${status.toLowerCase()}`, item)}>Read</button>
               </li>
             ))}
           </ul>
@@ -37,9 +37,9 @@ export function Roadmap({ tracker, onOpenText }: { tracker: SpecsTracker; onOpen
           <h4 className={HEADING_CLASS}><Stamp word={status} /><span>{status === 'BLOCKED' ? 'Blocked' : status === 'NEXT' ? 'Next' : 'Done'}</span><span className={COUNT_CLASS}>{items.length}</span></h4>
         );
         return (
-          <section key={status} className={`mt-[0.65rem] spec-roadmap-group--${status.toLowerCase()}`} aria-label={`${status} roadmap items`}>
+          <section key={status} className="mt-[0.65rem]" aria-label={`${status} roadmap items`}>
             {status === 'DONE' && items.length > 3 ? (
-              <details className="spec-roadmap-collapsible">
+              <details>
                 <summary className={SUMMARY_CLASS}><Stamp word={status} /><span>Done</span><span className={COUNT_CLASS}>{items.length}</span><span className="ml-auto font-mono text-[0.63rem] leading-[normal] opacity-[0.6]">Show completed items</span></summary>
                 {itemList}
               </details>

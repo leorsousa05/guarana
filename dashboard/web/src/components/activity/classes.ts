@@ -6,8 +6,21 @@ export const META_CELL_CLASS = 'min-w-0';
 export const META_LABEL_CLASS = 'mb-[0.12rem] text-ink opacity-[0.65] uppercase tracking-[0.045em] text-[0.65rem]';
 export const META_VALUE_CLASS = 'm-0 [overflow-wrap:anywhere]';
 
-// Shared with the agent-row and worker-detail status pills, which keep their activity-status--* colour hooks.
+// Shared with the agent-row and worker-detail status pills; their colour comes from activityStatusColorClass.
 export const ACTIVITY_STATUS_TEXT_CLASS = 'text-[0.68rem] uppercase tracking-[0.04em]';
+
+const STATUS_COLOR_CLASS_BY_STATUS = new Map<string, string>([
+  ['running', 'text-[color:var(--leaf)]'],
+  ['busy', 'text-[color:var(--leaf)]'],
+  ['ok', 'text-[color:var(--leaf)]'],
+  ['completed', 'text-[color:var(--leaf)]'],
+  ['error', 'text-[color:var(--guarana)]'],
+]);
+
+// Keyed by a Map so unknown or prototype-named statuses fall back to the inherited colour.
+export function activityStatusColorClass(status: string | null | undefined): string {
+  return STATUS_COLOR_CLASS_BY_STATUS.get(status ?? '') ?? '';
+}
 export const EVENT_LIST_CLASS = 'list-none p-0 m-0';
 export const EVENT_ROW_CLASS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-[0.6rem] border-b border-[color:var(--hairline)] py-[0.5rem] text-[0.76rem] [@media(max-width:375px)]:grid-cols-[minmax(0,1fr)_auto]';
 export const EVENT_NAME_CLASS = 'min-w-0 [overflow-wrap:anywhere]';

@@ -10,6 +10,9 @@ import test from 'node:test';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
+// Save buttons are identified by their visible label, not by a styling hook.
+const findSaveButton = (root) => [...root.querySelectorAll('button')].find((button) => /^Save (Project|Global)\b/.test(button.textContent));
+
 test('inherited Global recall mode renders locally and saves unchanged Project settings', async (t) => {
   const vite = await createServer({
     root: webRoot,
@@ -75,8 +78,8 @@ test('inherited Global recall mode renders locally and saves unchanged Project s
   assert.equal(radios[0].type, 'radio');
   assert.equal(radios[1].type, 'radio');
   assert.equal(radios[0].name, radios[1].name);
-  assert.match(radios[0].closest('label').className, /settings-mode-card/);
-  assert.match(radios[1].closest('label').className, /settings-mode-card--selected/);
+  assert.match(radios[0].closest('label').className, /bg-paper/);
+  assert.match(radios[1].closest('label').className, /bg-hover/);
   const verifyPreference = panel.querySelector('#settings-workflow-specs');
   assert.ok(recallMode.compareDocumentPosition(verifyPreference) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(radios[0].checked, false);
@@ -89,7 +92,7 @@ test('inherited Global recall mode renders locally and saves unchanged Project s
   const preferenceBudget = panel.querySelector('#settings-workflow-memory-preferenceInjectionBudgetTokens');
   const budgetNote = panel.querySelector('#settings-workflow-budget-note');
   const memoryNote = panel.querySelector('#settings-workflow-memory-note');
-  const saveButton = panel.querySelector('.settings-save');
+  const saveButton = findSaveButton(panel);
   assert.ok(preferenceBudget.compareDocumentPosition(advanced) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
   for (const preceding of [budgetNote, memoryNote, saveButton]) {
     assert.ok(preceding.compareDocumentPosition(advanced) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
@@ -104,7 +107,7 @@ test('inherited Global recall mode renders locally and saves unchanged Project s
   await act(async () => advanced.querySelector('summary').click());
   assert.equal(advanced.open, false);
 
-  await act(async () => panel.querySelector('.settings-save').click());
+  await act(async () => findSaveButton(panel).click());
   assert.deepEqual(calls, [{ scope: 'project', settings: workflowSettings.project }]);
 });
 
@@ -196,19 +199,19 @@ test('recall mode controls interact without disclosure side effects and save onl
   assert.equal(radios[0].checked, false);
   assert.equal(radios[1].checked, false);
   assert.equal(document.querySelector('#settings-workflow-memory-recall-timeoutMs').value, '900');
-  await act(async () => document.querySelector('.settings-save').click());
+  await act(async () => findSaveButton(document).click());
   assert.deepEqual(calls[0], { scope: 'project', settings: workflowSettings.project });
 
   const projectRadios = [...document.querySelectorAll('input[type="radio"][name="settings-memory-recall-mode"]')];
   await act(async () => projectRadios[1].click());
   assert.equal(projectRadios[1].checked, true);
   assert.equal(projectRadios[0].checked, false);
-  assert.match(projectRadios[1].closest('label').className, /settings-mode-card--selected/);
-  assert.doesNotMatch(projectRadios[0].closest('label').className, /settings-mode-card--selected/);
+  assert.match(projectRadios[1].closest('label').className, /bg-hover/);
+  assert.doesNotMatch(projectRadios[0].closest('label').className, /bg-hover/);
   assert.equal(document.querySelector('#settings-workflow-remote-authorized'), null);
   assert.equal(document.querySelector('#settings-workflow-embedding-endpoint'), null);
   assert.equal(document.querySelector('[type="password"]'), null);
-  await act(async () => document.querySelector('.settings-save').click());
+  await act(async () => findSaveButton(document).click());
   assert.equal(calls[1].scope, 'project');
   assert.deepEqual(calls[1].settings, {
     ...workflowSettings.project,
@@ -224,7 +227,7 @@ test('recall mode controls interact without disclosure side effects and save onl
   assert.equal(JSON.stringify(calls[1]).includes('embeddingEndpoint'), false);
   assert.equal(JSON.stringify(calls[1]).includes('remoteEmbeddingsAuthorized'), false);
 
-  const scope = document.querySelector('#settings-panel-automation .settings-scope-picker select');
+  const scope = document.querySelector('#settings-panel-automation label select');
   await act(async () => {
     scope.value = 'global';
     scope.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
@@ -237,7 +240,7 @@ test('recall mode controls interact without disclosure side effects and save onl
   await act(async () => globalRadios[0].click());
   assert.equal(globalRadios[0].checked, true);
   assert.equal(globalRadios[1].checked, false);
-  await act(async () => document.querySelector('.settings-save').click());
+  await act(async () => findSaveButton(document).click());
   assert.equal(calls[2].scope, 'global');
   assert.deepEqual(calls[2].settings, {
     memory: { ...remoteMemory, recall: { ...remoteMemory.recall, strategy: 'lexical' } },

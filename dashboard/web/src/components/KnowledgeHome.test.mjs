@@ -56,8 +56,8 @@ test('Knowledge Home keeps submitted cross-source search without a redundant sou
   assert.match(html, /id="knowledge-search-title">Search knowledge/);
   assert.match(html, /type="search"[^>]*required/);
   assert.match(html, /Knowledge at a glance/);
-  const searchPosition = html.indexOf('class="knowledge-search"');
-  const ledgerPosition = html.indexOf('class="knowledge-ledger"');
+  const searchPosition = html.indexOf('aria-labelledby="knowledge-search-title"');
+  const ledgerPosition = html.indexOf('aria-label="Knowledge at a glance"');
   assert.ok(searchPosition >= 0 && ledgerPosition >= 0 && searchPosition < ledgerPosition, 'knowledge search precedes source snapshots');
   assert.doesNotMatch(html, /knowledge-source-list|aria-label="Knowledge sources"/);
 

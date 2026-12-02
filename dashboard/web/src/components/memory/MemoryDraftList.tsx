@@ -8,6 +8,8 @@ const LIST_CLASS = 'list-none min-w-0 m-0 p-0 border-t border-t-ink';
 const ENTRY_CLASS = 'min-w-0 border-b border-[color:var(--hairline)] py-[0.7rem] px-[0.4rem] [&>article]:min-w-0';
 const INTENT_CLASS = 'min-w-0 m-0 mb-[0.45rem] [overflow-wrap:anywhere] font-display font-[600] text-[1rem] leading-[1.35]';
 const META_CLASS = 'flex flex-wrap gap-[0.35rem_1rem] min-w-0 m-0 text-ink font-mono text-[0.67rem] leading-[normal] [&>div]:flex [&>div]:flex-wrap [&>div]:gap-[0.3rem] [&>div]:min-w-0 [&_dt]:m-0 [&_dt]:uppercase [&_dt]:opacity-[0.62] [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere]';
+const DRAFT_ACTIONS_CLASS = 'flex flex-wrap gap-[0.4rem] mt-[0.65rem] [&_button]:border [&_button]:border-ink [&_button]:bg-transparent [&_button]:text-ink [&_button]:py-[0.2rem] [&_button]:px-[0.7rem] [&_button]:[font-family:var(--display)] [&_button]:text-[0.72rem] [&_button]:uppercase [&_button]:tracking-[0.06em] [&_button]:cursor-pointer [&_button:hover:not(:disabled)]:bg-hover [&_button:disabled]:cursor-wait [&_button:disabled]:opacity-[0.65] [&_button:focus-visible]:[outline:2px_solid_var(--guarana)] [&_button:focus-visible]:outline-offset-2 [&_select:focus-visible]:[outline:2px_solid_var(--guarana)] [&_select:focus-visible]:outline-offset-2';
+const DRAFT_TYPE_LABEL_CLASS = 'flex flex-[1_1_15rem] items-center gap-[0.4rem] min-w-0 text-ink [font:0.67rem_var(--mono)] [@media(max-width:520px)]:basis-full [&_select]:flex-[1_1_8rem] [&_select]:min-w-0 [&_select]:max-w-full [&_select]:border [&_select]:border-ink [&_select]:bg-transparent [&_select]:text-ink [&_select]:py-[0.2rem] [&_select]:px-[0.4rem] [&_select]:[font:0.72rem_var(--display)]';
 
 export function MemoryDraftList({ drafts, onReview, reviewingId }: { drafts: MemoryDraft[] | null | undefined; onReview: (id: string, action: DraftAction, targetType?: string) => void; reviewingId: string | null }) {
   const [targetTypes, setTargetTypes] = useState<Record<string, string>>({});
@@ -30,8 +32,8 @@ export function MemoryDraftList({ drafts, onReview, reviewingId }: { drafts: Mem
                 <div><dt>timestamp</dt><dd><time dateTime={dateTime}>{fmtTs(draft.ts)}</time></dd></div>
                 <div><dt>tags</dt><dd>{tags.length ? tags.join(', ') : '—'}</dd></div>
               </dl>
-              <div className="memory-draft-actions" role="group" aria-label={`Review ${draftName} draft`}>
-                <label className="memory-draft-type-label">
+              <div className={DRAFT_ACTIONS_CLASS} role="group" aria-label={`Review ${draftName} draft`}>
+                <label className={DRAFT_TYPE_LABEL_CLASS}>
                   Convert to project type
                   <select
                     value={targetType}

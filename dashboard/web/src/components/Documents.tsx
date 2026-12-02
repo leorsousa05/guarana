@@ -87,7 +87,7 @@ export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
           aria-controls={listId}
           onClick={() => setCollapsed((state) => ({ ...state, [current.key]: open }))}
         >
-          <span className="doc-toggle-label">{current.label}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{current.label}</span>
           <span className="pl-2 text-ink font-mono text-[0.66rem] leading-[normal] opacity-[0.62]">{count}</span>
         </button>
         <div id={listId} className="min-w-0" hidden={!open}>
@@ -158,7 +158,7 @@ export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
         ) : filteredGroups.length === 0 ? (
           <EmptyState copy="No documents match this search." />
         ) : (
-          <nav className="documents" aria-label="Specs document categories">
+          <nav className="flex flex-col gap-[0.2rem]" aria-label="Specs document categories">
             <ul className="list-none m-0 p-0">
               {filteredGroups.map(renderGroup)}
             </ul>

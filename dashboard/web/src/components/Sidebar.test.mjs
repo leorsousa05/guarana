@@ -115,7 +115,7 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   }
   assert.match(knowledgeHtml, /User preferences/);
 
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
+  const css = fs.readFileSync(path.join(webRoot, 'src/tailwind.css'), 'utf8');
   for (const [token, color] of [
     ['--paper', '#F0F4F1'], ['--ink', '#1E2C26'], ['--critical', '#D75D47'],
     ['--rail', '#183F36'], ['--rail-ink', '#EDF4EF'], ['--canvas', '#E6ECE8'],

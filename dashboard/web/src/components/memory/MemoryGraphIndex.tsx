@@ -7,6 +7,8 @@ const LIST_CLASS = 'min-w-0 list-none m-0 p-0 [&>li]:min-w-0 [&>li]:border-b [&>
 const RECORD_CLASS = 'grid w-full min-w-0 gap-[0.3rem] border-0 border-l-[3px] border-l-transparent bg-transparent text-ink py-[0.55rem] px-[0.5rem] text-left cursor-pointer hover:bg-hover';
 const RECORD_ACTIVE_CLASS = 'grid w-full min-w-0 gap-[0.3rem] border-0 border-l-[3px] border-l-[color:var(--guarana)] bg-hover text-ink py-[0.55rem] px-[0.5rem] text-left cursor-pointer hover:bg-hover';
 const META_CLASS = 'flex flex-wrap items-baseline gap-[0.25rem_0.5rem]';
+const INDEX_INTENT_CLASS = 'min-w-0 [overflow-wrap:anywhere] [font:600_0.9rem/1.35_var(--display)]';
+const INDEX_SUMMARY_CLASS = 'min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap [font:0.78rem/1.45_system-ui,sans-serif]';
 
 interface MemoryGraphIndexProps {
   hidden: boolean;
@@ -19,7 +21,7 @@ interface MemoryGraphIndexProps {
 
 export function MemoryGraphIndex({ hidden, nodes, selectedId, globalPreferencesOnly, projectOnly, onFocus }: MemoryGraphIndexProps) {
   return (
-        <section className="mem-graph-index" aria-label={globalPreferencesOnly ? 'Global preference index' : 'Memory index'} hidden={hidden}>
+        <section className="min-w-0" aria-label={globalPreferencesOnly ? 'Global preference index' : 'Memory index'} hidden={hidden}>
           <div className={HEADING_CLASS}>
             <h4>{globalPreferencesOnly ? 'Global preference index' : 'Memory index'}</h4>
             <span>{nodes.length} {nodes.length === 1 ? 'record' : 'records'}</span>
@@ -40,8 +42,8 @@ export function MemoryGraphIndex({ hidden, nodes, selectedId, globalPreferencesO
                         <span className={memoryScopeClass(node.scope)}>{node.scope}</span>
                         <span className={TYPE_CLASS(node.type)}>{node.type}</span>
                       </span>
-                      <strong className="mem-index-intent">{node.intent || node.memoryId}</strong>
-                      <span className="mem-index-summary">{node.summary || 'No summary recorded.'}</span>
+                      <strong className={INDEX_INTENT_CLASS}>{node.intent || node.memoryId}</strong>
+                      <span className={INDEX_SUMMARY_CLASS}>{node.summary || 'No summary recorded.'}</span>
                     </button>
                   </li>
                 ))}

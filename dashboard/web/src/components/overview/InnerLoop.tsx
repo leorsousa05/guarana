@@ -2,7 +2,7 @@
 
 export function InnerLoop() {
   return (
-    <section className="ov-inner-loop" aria-labelledby="ov-inner-loop-title">
+    <section className="min-w-0 border-t border-t-ink border-b border-b-[color:var(--hairline)] pt-[0.3rem] pb-[0.35rem]" aria-labelledby="ov-inner-loop-title">
       <header className="flex flex-wrap items-baseline gap-[0.15rem_0.75rem] [&_h2]:m-0 [&_h2]:font-display [&_h2]:font-[600] [&_h2]:text-[0.72rem] [&_h2]:leading-[normal] [&_p]:m-0 [&_p]:text-[0.62rem] [&_p]:leading-[1.3] [&_p]:opacity-[0.7]">
         <h2 id="ov-inner-loop-title">Guarana inner loop</h2>
         <p>A working model, not a live status.</p>

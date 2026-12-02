@@ -16,12 +16,33 @@ export interface DeleteRelationshipPayload {
   scope: 'project';
 }
 
-// Legacy mem-type and memory-scope names are kept as test hooks; style.css styles them.
-export const TYPE_CLASS = (t: string | undefined) => `mem-type mem-type--${t}`;
-export const memoryScopeClass = (scope: string | null | undefined) => `memory-scope memory-scope--${scope}`;
+// Type tones set the palette per memory type (light, then dark via the theme attribute) and the
+// --mem-fill / --mem-stroke variables read by the bubble core. Full class names stay literal so
+// Tailwind can detect them.
+// Full literal class names: Tailwind only generates utilities it can find in source text.
+const TYPE_TONE_CLASS: Readonly<Record<string, string>> = {
+  decision: 'border-[#315c8c] text-[#315c8c] [--mem-fill:#dce8f5] [--mem-stroke:#315c8c] [:root[data-theme=dark]_&]:border-[#9fc5f3] [:root[data-theme=dark]_&]:text-[#9fc5f3] [:root[data-theme=dark]_&]:[--mem-fill:#27394c] [:root[data-theme=dark]_&]:[--mem-stroke:#9fc5f3]',
+  bug: 'border-[#9e1b1e] text-[#9e1b1e] [--mem-fill:#f5dddd] [--mem-stroke:#9e1b1e] [:root[data-theme=dark]_&]:border-[#ff8b82] [:root[data-theme=dark]_&]:text-[#ff8b82] [:root[data-theme=dark]_&]:[--mem-fill:#482b2b] [:root[data-theme=dark]_&]:[--mem-stroke:#ff8b82]',
+  solution: 'border-[#315c35] text-[#315c35] [--mem-fill:#e0eddd] [--mem-stroke:#315c35] [:root[data-theme=dark]_&]:border-[#a7d49b] [:root[data-theme=dark]_&]:text-[#a7d49b] [:root[data-theme=dark]_&]:[--mem-fill:#293d2b] [:root[data-theme=dark]_&]:[--mem-stroke:#a7d49b]',
+  refactor: 'border-[#875900] text-[#875900] [--mem-fill:#f7e8c9] [--mem-stroke:#875900] [:root[data-theme=dark]_&]:border-[#f0c36d] [:root[data-theme=dark]_&]:text-[#f0c36d] [:root[data-theme=dark]_&]:[--mem-fill:#46391f] [:root[data-theme=dark]_&]:[--mem-stroke:#f0c36d]',
+  preference: 'border-[#006b68] text-[#006b68] [--mem-fill:#d6eeeb] [--mem-stroke:#006b68] [:root[data-theme=dark]_&]:border-[#70cfc2] [:root[data-theme=dark]_&]:text-[#70cfc2] [:root[data-theme=dark]_&]:[--mem-fill:#233f3c] [:root[data-theme=dark]_&]:[--mem-stroke:#70cfc2]',
+  supernode: 'border-2! font-[700]! border-[#68428b] text-[#68428b] [--mem-fill:#eadff4] [--mem-stroke:#68428b] [:root[data-theme=dark]_&]:border-[#d1a8f2] [:root[data-theme=dark]_&]:text-[#d1a8f2] [:root[data-theme=dark]_&]:[--mem-fill:#3d2b4e] [:root[data-theme=dark]_&]:[--mem-stroke:#d1a8f2]',
+  atom: 'border-[#52646c] text-[#52646c] [--mem-fill:#e0e8ea] [--mem-stroke:#52646c] [:root[data-theme=dark]_&]:border-[#b6c6cd] [:root[data-theme=dark]_&]:text-[#b6c6cd] [:root[data-theme=dark]_&]:[--mem-fill:#303b40] [:root[data-theme=dark]_&]:[--mem-stroke:#b6c6cd]',
+};
+const TYPE_BASE_CLASS = 'inline-block border px-[0.3em] text-[0.7rem] font-[600] uppercase tracking-[0.05em]';
+const SCOPE_BASE_CLASS = 'text-ink [font:0.65rem_var(--mono)] uppercase opacity-[0.68]';
+const SCOPE_TONE_CLASS: Readonly<Record<string, string>> = {
+  project: 'text-[color:var(--leaf)] opacity-100',
+  global: 'text-[color:var(--global-accent)] opacity-100',
+};
+
+/** Palette only, for bubble cores and other shapes that are not labelled type chips. */
+export const TYPE_TONE = (t: string | undefined) => TYPE_TONE_CLASS[t ?? ''] ?? '';
+export const TYPE_CLASS = (t: string | undefined) => `${TYPE_BASE_CLASS} ${TYPE_TONE(t)}`;
+export const memoryScopeClass = (scope: string | null | undefined) => `${SCOPE_BASE_CLASS} ${SCOPE_TONE_CLASS[scope ?? ''] ?? ''}`;
 export const GRAPH_MUTED_CLASS = 'mt-[0.25rem] mb-[0.45rem] text-ink text-[0.74rem] opacity-[0.74]';
 export const GRAPH_EMPTY_CLASS = 'my-[0.55rem] border-t border-[color:var(--hairline)] py-[0.65rem] [overflow-wrap:anywhere] text-[0.82rem]';
-export const RESULT_LABEL_CLASS = 'mem-result-label';
+export const RESULT_LABEL_CLASS = 'block mb-[0.1rem] text-ink [font:0.63rem_var(--mono)] uppercase tracking-[0.055em] opacity-[0.62]';
 export const GRAPH_ACTION_CLASS = 'max-w-full border border-[color:var(--hairline)] rounded-none bg-transparent text-ink py-[0.24rem] px-2 [font:0.68rem_var(--display)] cursor-pointer [&:hover:not(:disabled)]:border-ink [&:hover:not(:disabled)]:bg-hover [&:disabled]:cursor-not-allowed [&:disabled]:opacity-[0.55]';
 
 export const NODE_TYPES = ['decision', 'bug', 'solution', 'refactor', 'preference', 'supernode', 'atom'];

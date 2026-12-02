@@ -14,6 +14,7 @@ import {
   SETTINGS_ROW_CLASS,
   SETTINGS_SAVE_CLASS,
   SETTINGS_SCOPE_NOTE_CLASS,
+  SETTINGS_SECTION_CLASS,
   SETTINGS_SECTION_HEAD_CLASS,
   SETTINGS_SOURCE_CLASS,
   SETTINGS_TOGGLE_CLASS,
@@ -36,10 +37,12 @@ import {
 } from './workflowFields.ts';
 import type { Feedback, PreferenceStatus, SetSettingsDraft, SettingsDocument, SettingsScope, SettingsScopeResponse } from './types.ts';
 
-const MODE_CARD_BASE_CLASS = 'settings-mode-card flex items-center gap-[0.65rem] min-h-[3.2rem] px-[0.8rem] py-[0.65rem] font-display font-semibold text-[0.78rem] leading-[normal] cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[color:var(--guarana)] [&_input]:flex-[0_0_auto] [&_input]:w-4 [&_input]:h-4 [&_input]:m-0 [&_input]:accent-[color:var(--global-accent)] [&_input:focus-visible]:outline-offset-[3px]!';
+const SETTINGS_MODE_CLASS = 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.6rem] my-[0.65rem] border-0 p-0 [@media(max-width:480px)]:grid-cols-[minmax(0,1fr)]';
+const SETTINGS_MODE_LEGEND_CLASS = 'col-span-full p-0 mb-[0.15rem] font-display font-semibold text-[0.76rem] leading-[normal]';
+const MODE_CARD_BASE_CLASS = 'flex items-center gap-[0.65rem] min-h-[3.2rem] px-[0.8rem] py-[0.65rem] font-display font-semibold text-[0.78rem] leading-[normal] cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[color:var(--guarana)] [&_input]:flex-[0_0_auto] [&_input]:w-4 [&_input]:h-4 [&_input]:m-0 [&_input]:accent-[color:var(--global-accent)] [&_input:focus-visible]:outline-offset-[3px]!';
 
 function modeCardClass(selected: boolean) {
-  return `${MODE_CARD_BASE_CLASS} ${selected ? 'settings-mode-card--selected border border-[color:var(--global-accent)] bg-hover' : 'border border-rule bg-paper'}`;
+  return `${MODE_CARD_BASE_CLASS} ${selected ? 'border border-[color:var(--global-accent)] bg-hover' : 'border border-rule bg-paper'}`;
 }
 
 interface WorkflowPreferencesProps {
@@ -78,7 +81,7 @@ export function WorkflowPreferences({
       aria-labelledby="settings-tab-automation settings-workflow-title"
       tabIndex={0}
       hidden={hidden}
-      className="settings-section"
+      className={SETTINGS_SECTION_CLASS}
     >
       <div className={SETTINGS_SECTION_HEAD_CLASS}>
         <div>
@@ -97,9 +100,9 @@ export function WorkflowPreferences({
               const selected = setRecallMode(draft, mode);
               onDraftChange(selected);
             };
-            return <div className="settings-row">
-              <fieldset className="settings-mode">
-                <legend>How should information be found?</legend>
+            return <div className={SETTINGS_ROW_CLASS}>
+              <fieldset className={SETTINGS_MODE_CLASS}>
+                <legend className={SETTINGS_MODE_LEGEND_CLASS}>How should information be found?</legend>
                 <label className={modeCardClass(lexical)}><input type="radio" name="settings-memory-recall-mode" checked={lexical} onChange={() => choose('lexical')} /><span>Find by words</span></label>
                 <label className={modeCardClass(local)}><input type="radio" name="settings-memory-recall-mode" checked={local} onChange={() => choose('local')} /><span>Find by meaning</span></label>
               </fieldset>
@@ -216,7 +219,7 @@ export function WorkflowPreferences({
             const value = workflowBudgetValue(scope, draft, workflow.global);
             const canClear = scope === 'project' && Object.hasOwn(draft?.memory || {}, field);
             return (
-              <div className="settings-row" key={id}>
+              <div className={SETTINGS_ROW_CLASS} key={id}>
                 <label className={SETTINGS_CONTROL_CLASS} htmlFor={id}>
                   <span>Current-project + Global preference injection budget (tokens)</span>
                   <select

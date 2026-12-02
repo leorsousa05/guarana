@@ -1,7 +1,7 @@
 import { fmtTs } from '../../lib/format.ts';
 import { Stamp } from '../common.tsx';
 import { EVENT_LABELS } from './constants.ts';
-import { ACTIVITY_STATUS_TEXT_CLASS, AREA_HEAD_CLASS, AREA_TITLE_CLASS, EVENT_LIST_CLASS, EVENT_NAME_CLASS, EVENT_ROW_CLASS, EVENT_TIME_CLASS, META_CELL_CLASS, META_GRID_CLASS, META_LABEL_CLASS, META_VALUE_CLASS, TIMELINE_HEADING_CLASS, TIMELINE_SECTION_CLASS } from './classes.ts';
+import { ACTIVITY_STATUS_TEXT_CLASS, AREA_HEAD_CLASS, AREA_TITLE_CLASS, EVENT_LIST_CLASS, EVENT_NAME_CLASS, EVENT_ROW_CLASS, EVENT_TIME_CLASS, META_CELL_CLASS, META_GRID_CLASS, META_LABEL_CLASS, META_VALUE_CLASS, TIMELINE_HEADING_CLASS, TIMELINE_SECTION_CLASS, activityStatusColorClass } from './classes.ts';
 import type { OpenCodeWorker } from './types.ts';
 
 export function OpenCodeWorkerDetail({ worker }: { worker: OpenCodeWorker }) {
@@ -23,7 +23,7 @@ export function OpenCodeWorkerDetail({ worker }: { worker: OpenCodeWorker }) {
       {events.length > 0 && <ol className={EVENT_LIST_CLASS}>
         {events.map((event, index) => <li key={`${event.ts}-${index}`} className={EVENT_ROW_CLASS}>
           <span className={EVENT_NAME_CLASS}>{EVENT_LABELS[event.type]}{event.tool && <> · <code>{event.tool}</code></>}</span>
-          <span className={`activity-status--${event.status} ${ACTIVITY_STATUS_TEXT_CLASS}`}>{event.status}</span>
+          <span className={`${activityStatusColorClass(event.status)} ${ACTIVITY_STATUS_TEXT_CLASS}`}>{event.status}</span>
           <time className={EVENT_TIME_CLASS} dateTime={new Date(event.ts).toISOString()}>{fmtTs(event.ts)}</time>
         </li>)}
       </ol>}

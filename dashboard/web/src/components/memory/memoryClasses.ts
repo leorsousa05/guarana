@@ -1,3 +1,5 @@
+// Muted status copy while a Memory panel is still loading.
+export const LOADING_CLASS = 'opacity-[0.6]';
 // Workspace and tab chrome shared by the Memory and Memory preferences screens.
 export const WORKSPACE_HEADING_CLASS = 'm-0 mb-[0.65rem] border-b border-[color:var(--hairline)] pb-[0.55rem] [&_h3]:m-0 [&_h3]:font-display [&_h3]:font-[600] [&_h3]:text-[1.02rem] [&_h3]:leading-[normal] [&_p]:max-w-[48rem] [&_p]:mt-[0.2rem] [&_p]:mb-0 [&_p]:text-ink [&_p]:text-[0.74rem] [&_p]:opacity-[0.72]';
 export const LOCAL_TABS_CLASS = 'flex flex-wrap gap-[0.1rem_0.65rem] m-0 mb-[0.9rem] border-b border-[color:var(--hairline)]';

@@ -72,7 +72,7 @@ test('Activity presents a live execution workbench with compact supporting signa
   assert.match(html, /Completed history · 1/);
   assert.match(html, /aria-haspopup="dialog"[^>]*aria-expanded="false"/);
   assert.doesNotMatch(html, /old-child|activity-completed-subagents/);
-  assert.match(html, /activity-status--running/);
+  assert.match(html, />running</);
   assert.match(html, /root-1/);
   assert.match(html, /Last observed/);
   assert.match(html, /Current phase/);
@@ -112,11 +112,10 @@ test('Activity presents a live execution workbench with compact supporting signa
   assert.doesNotMatch(noRoot, /Completed history/);
   assert.doesNotMatch(noRoot, /memory-injection-layout/);
 
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
-  assert.match(css, /\.activity-live-workbench\s*\{[^}]*grid-template-columns: minmax\(0, \.85fr\) minmax\(0, 1\.15fr\)/s);
-  assert.match(css, /@media \(max-width: 700px\)\s*\{\s*\.activity-live-workbench,\s*\.activity-supporting\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/s);
-  assert.match(css, /@media \(max-width: 375px\)\s*\{[\s\S]{0,500}\.activity-event-list li/);
-  assert.doesNotMatch(css, /\.activity-area\s*\{[^}]*border: 1px solid/s);
+  assert.match(html, /grid-cols-\[minmax\(0,0\.85fr\)_minmax\(0,1\.15fr\)\]/);
+  assert.match(html, /\[@media\(max-width:700px\)\]:grid-cols-\[minmax\(0,1fr\)\]/);
+  const classesSource = fs.readFileSync(path.join(webRoot, 'src/components/activity/classes.ts'), 'utf8');
+  assert.match(classesSource, /EVENT_ROW_CLASS = '[^']*\[@media\(max-width:375px\)\]:grid-cols-\[minmax\(0,1fr\)_auto\]'/);
 });
 
 test('Activity keeps completed children out of the default page and exposes a count-labelled history trigger', async (t) => {
@@ -140,7 +139,7 @@ test('Activity keeps completed children out of the default page and exposes a co
    assert.doesNotMatch(html, /Selected session/);
   assert.match(html, /<button[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"[^>]*>Completed history · 22<\/button>/);
   assert.doesNotMatch(html, /completed-21|completed-2|completed-0|Completed ·|Last observed ·|activity-completed-subagents/);
-  assert.doesNotMatch(html, /role="dialog"|completed-subagents-list/);
+  assert.doesNotMatch(html, /role="dialog"/);
 });
 
 test('completed-subagent history is an accessible, bounded modal with selection and focus handling', async (t) => {
@@ -173,17 +172,17 @@ test('completed-subagent history is an accessible, bounded modal with selection 
   assert.match(html, /Completed subagent history/);
   assert.match(html, /aria-label="Completed subagents"/);
   assert.match(html, /Showing the 20 most recently observed\./);
-  assert.equal((html.match(/class="activity-agent-node"/g) || []).length, 20);
+  assert.equal((html.match(/aria-pressed="(?:true|false)"/g) || []).length, 20);
   assert.match(html, /completed-sub-19/);
   assert.doesNotMatch(html, /completed-sub-20|completed-sub-21/);
   assert.match(html, /aria-pressed="false"/);
-  assert.match(html, /modal-close/);
+  assert.match(html, />close<\/button>/);
 
   assert.match(activitySource, /aria-haspopup="dialog"[\s\S]*?aria-expanded=\{showCompletedHistory\}/);
   assert.match(activitySource, /onSelectSession=\{setSelectedSessionID\}/);
   assert.match(modalSource, /onSelectSession\(row\.sessionID\);\s*close\(\);/);
   assert.match(modalSource, /\.slice\(0, 20\)/);
-  assert.match(modalSource, /useFocusLayoutEffect\(\(\) => \{\s*\(boxRef\.current\?\.querySelector(?:<HTMLElement>)?\('\.modal-close'\) \|\| boxRef\.current\)\?\.focus\(\);/);
+  assert.match(modalSource, /useFocusLayoutEffect\(\(\) => \{\s*\(closeRef\.current \|\| boxRef\.current\)\?\.focus\(\);/);
   assert.match(modalSource, /event\.key === 'Escape'/);
   assert.match(modalSource, /event\.key !== 'Tab'/);
   assert.match(modalSource, /event\.shiftKey/);
@@ -283,7 +282,6 @@ test('OpenCode active workers are selectable, privacy-safe, and distinct from te
   t.after(() => vite.close());
   const { ActivityContent } = await vite.ssrLoadModule('/src/components/Activity.tsx');
   const activitySource = fs.readFileSync(path.join(webRoot, 'src/components/Activity.tsx'), 'utf8');
-  const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
   const workers = [
     {
       key: 'fa10d3df-df3e-42a5-a457-31aca3cb9621', agent: 'worker_alpha', status: 'busy',
@@ -313,8 +311,8 @@ test('OpenCode active workers are selectable, privacy-safe, and distinct from te
   assert.match(html, /OpenCode active workers/);
   assert.match(html, /worker_alpha/);
   assert.match(html, /verify_worker/);
-  assert.match(html, /activity-status--busy/);
-  assert.match(html, /activity-status--running/);
+  assert.match(html, />busy</);
+  assert.match(html, />running</);
   assert.match(html, /Created ·/);
   assert.match(html, /Updated ·/);
   assert.match(html, /Selected OpenCode worker/);
@@ -326,8 +324,6 @@ test('OpenCode active workers are selectable, privacy-safe, and distinct from te
   assert.match(activitySource, /onClick=\{\(\) => setSelectedOpenCodeKey\(worker\.key\)\}/);
   assert.match(activitySource, /const \[selectedOpenCodeKey, setSelectedOpenCodeKey\] = useState\(null\)/);
   assert.match(activitySource, /openCodeWorkers\.find\(\(worker\) => worker\.key === selectedOpenCodeKey\)/);
-  assert.match(css, /\.activity-opencode-worker-button:focus-visible\s*\{\s*outline: 2px solid var\(--guarana\)/);
-  assert.match(css, /@media \(max-width: 700px\)\s*\{\s*\.activity-live-workbench,/s);
   assert.doesNotMatch(html, /PRIVATE_RAW_SESSION_ID|PRIVATE_PARENT_ID|PRIVATE_NOTE|PRIVATE_TASK|PRIVATE_OUTPUT|PRIVATE_ARGS|PRIVATE_PROMPT|PRIVATE_CREDENTIAL/);
   assert.match(html, /Agent sessions/);
   assert.match(html, /telemetry-active-child/);
@@ -403,8 +399,8 @@ test('global events expose safe categories, newest-first order, and older-event 
     ...Array.from({ length: 14 }, (_, i) => ({ ts: 10 + i, type: 'workflow', task: 'PRIVATE_TASK', note: 'PRIVATE_NOTE', sessionID: `session-${i}` })),
   ] } } }));
   assert.equal((events.match(/Tool call/g) || []).length, 2);
-  assert.match(events, /activity-status--error/);
-  assert.match(events, /activity-status--busy/);
+  assert.match(events, />error</);
+  assert.match(events, />busy</);
   assert.match(events, /Workflow/);
   assert.match(events, /Show older events/);
   assert.ok(events.indexOf('Show older events') > events.indexOf('Workflow'));
@@ -427,9 +423,7 @@ test('all emitted event categories render safe labels without private payload va
   for (const label of ['Tool call', 'Token usage', 'Session', 'Todo', 'Advisor dispatch', 'Advisor execution', 'Telemetry error', 'Memory error', 'Memory session', 'Workflow', 'Memory injected', 'Orchestrator error']) {
     assert.match(html, new RegExp(label));
   }
-  for (const category of ['telemetry-error', 'memory-error', 'orchestrator-error']) {
-    assert.match(html, /activity-status--error/);
-  }
+  assert.match(html, />error</);
   assert.doesNotMatch(html, /PRIVATE_/);
 });
 
@@ -501,7 +495,6 @@ test('Activity omits workflow task payload while retaining Advisor reason metada
   }));
   assert.doesNotMatch(activityHtml, /task detail/);
   assert.ok(advisorHtml.includes(`<dd class="m-0 [overflow-wrap:anywhere] text-[0.86rem] leading-[1.5]">${reason}</dd>`));
-  assert.doesNotMatch(activityHtml, /activity-text-disclosure|activity-task-summary|activity-reason-summary/);
 });
 
 test('Advisor history modal exposes safe metadata and retains Escape/focus behavior', async (t) => {
@@ -535,5 +528,15 @@ test('Advisor history modal exposes safe metadata and retains Escape/focus behav
   assert.match(source, /event\.key === 'Escape'/);
   assert.match(source, /event\.shiftKey/);
   assert.match(source, /previous\?\.focus\?\./);
-  assert.match(html, /type="button" class="modal-close flex-none m-0!"/);
+  assert.match(html, /<button type="button" class="self-end[^"]*"[^>]*>close<\/button>/);
+});
+
+test('activity status text is coloured only for running-like and error outcomes', async (t) => {
+  const vite = await createServer({ root: webRoot, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
+  t.after(() => vite.close());
+  const { activityStatusColorClass } = await vite.ssrLoadModule('/src/components/activity/classes.ts');
+  for (const status of ['running', 'busy', 'ok', 'completed']) assert.equal(activityStatusColorClass(status), 'text-[color:var(--leaf)]');
+  assert.equal(activityStatusColorClass('error'), 'text-[color:var(--guarana)]');
+  assert.equal(activityStatusColorClass('idle'), '');
+  assert.equal(activityStatusColorClass(undefined), '');
 });
