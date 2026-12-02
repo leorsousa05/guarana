@@ -6,6 +6,19 @@ const path = require('node:path');
 const agents = require('./agents.js');
 const { workerAgentsTarget } = require('./paths.js');
 
+test('verify specs gate skips without .specs/ and still validates with it', () => {
+  const verify = fs.readFileSync(path.join(__dirname, '..', '..', 'skills', 'guarana', 'skills', 'verify', 'SKILL.md'), 'utf8');
+  const gate = verify.slice(verify.indexOf('## The gate'), verify.indexOf('For each acceptance criterion'));
+  // Branch without .specs/: the gate is skipped with the explicit warning and verification continues.
+  assert.match(gate, /check whether `<project-root>\/\.specs\/`\s+exists/);
+  assert.match(gate, /If it does not exist, skip the gate and print exactly\s+`specs gate skipped: no \.specs\/ directory`, then continue verification/);
+  assert.match(gate, /Do not\s+run the validator/);
+  // Branch with .specs/: the validator runs and a nonzero exit is reported, not skipped.
+  assert.match(gate, /If it exists, run `guarana specs validate <project-root> --json`/);
+  assert.match(gate, /A nonzero exit\s+means the specs structure is invalid/);
+  assert.ok(gate.indexOf('does not exist') < gate.indexOf('guarana specs validate'), 'existence check must precede the validator');
+});
+
 function parseWorkerPermissions(content) {
   const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
   assert.ok(frontmatter, 'worker profile must have valid frontmatter boundaries');

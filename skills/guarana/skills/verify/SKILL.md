@@ -17,11 +17,15 @@ The termination procedure loaded into the separate OpenCode Task subagent
 If the diff under review was produced in THIS context, REFUSE and reroute to a fresh worker-verify. No exceptions.
 
 ## The gate
-Before reviewing implementation criteria, if the project has `.specs/`, run
-`guarana specs validate <project-root> --json`. A nonzero exit means the specs
-structure is invalid: report the validator's file-specific issues and do not
-confuse a clean structural check with proof that the implementation meets its
-acceptance criteria.
+Before reviewing implementation criteria, check whether `<project-root>/.specs/`
+exists.
+- If it does not exist, skip the gate and print exactly
+  `specs gate skipped: no .specs/ directory`, then continue verification. Do not
+  run the validator and do not treat its absence as a failure.
+- If it exists, run `guarana specs validate <project-root> --json`. A nonzero exit
+  means the specs structure is invalid: report the validator's file-specific issues
+  and do not confuse a clean structural check with proof that the implementation
+  meets its acceptance criteria.
 
 For each acceptance criterion in the spec:
 1. Re-state the criterion's pass/fail condition.
