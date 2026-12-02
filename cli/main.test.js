@@ -488,6 +488,49 @@ describe('cli/main dispatch characterization', () => {
   it('returns integer contract statuses from real handlers on success and handled paths', async () => {
     const os = require('node:os');
     const project = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-handler-contract-'));
+    const specsFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'guarana-specs-fixture-'));
+    const writeSpec = (rel, content) => {
+      const file = path.join(specsFixture, '.specs', rel);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, content, 'utf8');
+    };
+    writeSpec('README.md', `# Project specs
+
+## Master tracker
+| Name | Status | Proof | Change |
+|---|---|---|---|
+| api | VALIDATED | | |
+
+**DONE:** done.
+**NEXT:** next.
+**BLOCKED:** nothing.
+`);
+    writeSpec('state/project-state.md', `# Project State
+
+## Current step
+Ready.
+
+## Checkpoint
+- Goal: Validate the API spec.
+- Pending writes: none.
+`);
+    writeSpec('decisions/ADR-001-api-shape.md', `# ADR-001 — API shape
+
+**Status:** Accepted
+
+## Decision
+Use a JSON API.
+`);
+    writeSpec('features/api/api.md', `# Feature spec: API
+
+## Goal
+Expose a JSON API.
+
+## Acceptance criteria
+1. GET /health returns 200.
+
+See [ADR-001](../../decisions/ADR-001-api-shape.md).
+`);
     const originalCwd = process.cwd();
     const streams = createStreams();
     const context = { useProject: true, stdout: streams.stdout, stderr: streams.stderr };
@@ -501,7 +544,7 @@ describe('cli/main dispatch characterization', () => {
       assert.equal(await REGISTRY.plugin.run(['status'], context), 0);
       assert.equal(await REGISTRY.memory.run(['--help'], context), 0);
       assert.equal(await REGISTRY.advisor.run(['read'], context), 0);
-      assert.equal(REGISTRY.specs.run(['validate', path.join(__dirname, '..')], context), 0);
+      assert.equal(REGISTRY.specs.run(['validate', specsFixture], context), 0);
       assert.equal(await REGISTRY.uninstall.run([], context), 0);
       assert.equal(await REGISTRY.uninstall.run([], context), 0);
 
@@ -510,6 +553,7 @@ describe('cli/main dispatch characterization', () => {
     } finally {
       process.chdir(originalCwd);
       fs.rmSync(project, { recursive: true, force: true });
+      fs.rmSync(specsFixture, { recursive: true, force: true });
     }
   });
 });
