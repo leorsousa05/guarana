@@ -2850,8 +2850,41 @@ See [ADR-001](../../decisions/ADR-001-api-shape.md).
     await before({ tool: 'edit', sessionID: 'worker-code-write' });
     await before({ tool: 'apply_patch', sessionID: 'worker-code-write' });
 
-    // (d) primary shell is not blocked by this rule.
-    await before({ tool: 'shell', sessionID: 'primary-write-session' });
+    // (d) primary read-only shell is released; non-allowlisted shell is covered by the shell test below.
+    await before({ tool: 'shell', sessionID: 'primary-write-session', args: { command: 'ls' } });
+  });
+
+  it('allows only allowlisted shell commands from a primary session and releases workers', async () => {
+    const shell = (command, sessionID = 'primary-shell-session', tool = 'shell') => api['tool.execute.before'](
+      { tool, sessionID, args: { command } },
+      { args: {} },
+    );
+    const refused = (command) => (error) => error instanceof Error
+      && error.message === `primary shell command not allowed: ${command}; dispatch worker-code for file changes`;
+
+    // Allowlisted read-only commands pass for the primary session.
+    await shell('ls');
+    await shell('git status');
+    await shell('rg needle plugin');
+    await shell('git diff');
+
+    // Redirection, destructive, install, and chained non-allowlisted commands are refused.
+    await assert.rejects(shell('echo x > a.txt'), refused('echo x > a.txt'));
+    // Output options make git diff write a file, so they are refused for primary sessions.
+    await assert.rejects(shell('git diff --output=x.patch'), refused('git diff --output=x.patch'));
+    await assert.rejects(shell('git diff --output x.patch'), refused('git diff --output x.patch'));
+    await assert.rejects(shell('git diff -o x.patch'), refused('git diff -o x.patch'));
+    await assert.rejects(shell('git diff -o'), refused('git diff -o'));
+    await assert.rejects(shell('rm -rf x'), refused('rm -rf x'));
+    await assert.rejects(shell('ls && rm x'), refused('ls && rm x'));
+    await assert.rejects(shell('ls; rm x'), refused('ls; rm x'));
+    await assert.rejects(shell('npm install left-pad'), refused('npm install left-pad'));
+    await assert.rejects(shell('LS', 'primary-shell-session', 'Shell'), refused('LS'));
+
+    // Worker-code sessions stay free for shell.
+    await api.event({ event: { type: 'session.created', properties: { sessionID: 'worker-code-shell', info: { id: 'worker-code-shell', parentID: 'primary-shell-session', agent: 'worker-code' } } } });
+    await shell('rm x', 'worker-code-shell');
+    await shell('git diff --output=x.patch', 'worker-code-shell');
   });
 
   it('refuses Advisor Task dispatch when disabled or not configured, and accepts enabled configured dispatch', async () => {

@@ -28,6 +28,30 @@ const PROJECT_PREFERENCE_CATEGORIES = new Set(['agent_behavior', 'workflow', 'co
 const WORKER_AGENT_NAMES = new Set(['worker-code', 'worker-verify', 'worker-debug', 'worker-specs', 'worker-research', 'guarana-advisor']);
 // File-editing tools the primary may not call directly; only worker sessions may.
 const PRIMARY_REFUSED_EDIT_TOOLS = new Set(['write', 'edit', 'apply_patch']);
+// Shell commands a primary session may run. Every &&, ;, |, & or newline segment must start with one of these.
+const PRIMARY_SHELL_ALLOWLIST = [
+  'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'pwd',
+  'git status', 'git log', 'git diff', 'git show', 'git branch --show-current',
+  'node --test', 'node bin/guarana.js specs validate', 'npm test', 'npm run check-cli',
+];
+// Substrings that make a command a write, install, or redirection even when a segment starts with an allowed prefix.
+const PRIMARY_SHELL_DENIED = [
+  '>', '| tee', 'sed -i', 'mv ', 'cp ', 'rm ', 'mkdir ', 'touch ', 'git add', 'git commit', 'git push',
+  'npm install', 'npm ci', '$(', '`', '-delete', '-exec',
+];
+
+// Output options (-o, --output, --output=..., unambiguous long-option prefixes) make git diff and similar commands write files.
+const PRIMARY_SHELL_OUTPUT_OPTION = /(?:^|[\s'"])(?:-o|--(?:o|ou|out|outp|outpu|output))(?=$|[\s='"])/;
+
+function isAllowedPrimaryShellCommand(command) {
+  const text = String(command || '').trim();
+  if (!text || PRIMARY_SHELL_DENIED.some((token) => text.includes(token))) return false;
+  if (PRIMARY_SHELL_OUTPUT_OPTION.test(text)) return false;
+  return text.split(/&&|[&;|\n]/).every((segment) => {
+    const s = segment.trim();
+    return PRIMARY_SHELL_ALLOWLIST.some((prefix) => s === prefix || s.startsWith(`${prefix} `));
+  });
+}
 const VERIFIER_RETURN_NOTICE = 'worker-verify has returned for the active task. Record the verdict now: call workflow_tick with verify_pass if the verdict is PASS, or verify_fail with the verdict if FAIL, before any other action.';
 const WORKFLOW_MESSAGE_CACHE_SYMBOL = Symbol.for('guarana.orchestrator.workflow-message-cache');
 const processedWorkflowMessages = globalThis[WORKFLOW_MESSAGE_CACHE_SYMBOL] || new Map();
@@ -1003,12 +1027,16 @@ const createDirectoryOrchestrator = ({ directory, client, session, sdkVersion = 
           while (dispatchedWorkerContexts.size > 128) dispatchedWorkerContexts.delete(dispatchedWorkerContexts.keys().next().value);
         }
       }
-      // Refuse direct file edits from the primary session; workers are released.
-      // Shell and other tools are untouched. Unresolved sessions never reach here.
+      // Refuse direct file edits and non-allowlisted shell commands from the primary session; workers are released.
+      // Other tools are untouched. Unresolved sessions never reach here.
       const toolName = String(input?.tool || '').toLowerCase();
-      if (PRIMARY_REFUSED_EDIT_TOOLS.has(toolName) && input?.sessionID
+      if ((PRIMARY_REFUSED_EDIT_TOOLS.has(toolName) || toolName === 'shell') && input?.sessionID
         && !isWorkerContext(input.sessionID, input?.agent) && !(await isMetadataChildSession(input.sessionID))) {
-        throw new Error('primary may not edit files directly; dispatch worker-code');
+        if (PRIMARY_REFUSED_EDIT_TOOLS.has(toolName)) throw new Error('primary may not edit files directly; dispatch worker-code');
+        const command = String((input?.args || output?.args || {}).command || '');
+        if (!isAllowedPrimaryShellCommand(command)) {
+          throw new Error(`primary shell command not allowed: ${command}; dispatch worker-code for file changes`);
+        }
       }
       if (toolName !== 'task') return;
       const args = output?.args || input?.args || {};
