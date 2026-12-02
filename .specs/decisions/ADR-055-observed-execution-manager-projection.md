@@ -56,7 +56,7 @@ synthetic root. Route coverage is in
 The dashboard renders the real Manager above vertically stacked worker cards,
 with each exact-session safe activity in a separate card immediately below its
 worker and a thin vertical connector. Relevant UI evidence is in
-[`AgentMemory.jsx`](../../dashboard/web/src/components/AgentMemory.jsx),
+[`AgentMemory.tsx`](../../dashboard/web/src/components/AgentMemory.tsx),
 [`style.css`](../../dashboard/web/src/style.css), and
 [`AgentMemory.test.mjs`](../../dashboard/web/src/components/AgentMemory.test.mjs).
 The [feature record's final proof](../features/dashboard/agent-memory-workbench.md#execution-graph-final-proof)
