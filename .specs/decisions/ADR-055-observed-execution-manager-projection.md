@@ -57,7 +57,7 @@ The dashboard renders the real Manager above vertically stacked worker cards,
 with each exact-session safe activity in a separate card immediately below its
 worker and a thin vertical connector. Relevant UI evidence is in
 [`AgentMemory.tsx`](../../dashboard/web/src/components/AgentMemory.tsx),
-[`style.css`](../../dashboard/web/src/style.css), and
+`style.css` (removed in commit b471f87; remaining CSS moved to `tailwind.css`), and
 [`AgentMemory.test.mjs`](../../dashboard/web/src/components/AgentMemory.test.mjs).
 The [feature record's final proof](../features/dashboard/agent-memory-workbench.md#execution-graph-final-proof)
 links the fresh independent `worker-verify` OVERALL PASS and the exact desktop,
