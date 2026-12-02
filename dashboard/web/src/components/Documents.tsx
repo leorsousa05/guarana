@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from './common.tsx';
 import { buildGroups, filterDocumentGroups } from './documentsTaxonomy.ts';
+import { SPEC_KICKER_CLASS, SPEC_READ_BUTTON_CLASS, SPEC_SECTION_HEAD_CLASS } from './specs/LedgerPage.tsx';
 
 export { buildGroups, filterDocumentGroups };
 
@@ -31,6 +32,15 @@ const groupEntries = (groups: DocumentGroup[]): [string, DocumentGroup][] => gro
   [group.key, group],
   ...groupEntries(group.children),
 ]);
+
+const DOC_TOTAL_CLASS = 'text-ink font-mono font-medium text-[0.72rem] leading-[normal] tabular-nums opacity-[0.68]';
+const DOC_ITEM_BASE_CLASS = 'block w-full min-h-[2.6rem] text-left text-ink py-[0.45rem] px-2 font-mono text-[0.78rem] leading-[1.4] [overflow-wrap:anywhere] cursor-pointer hover:bg-hover';
+
+function docItemClass(selected: boolean) {
+  return selected
+    ? `${DOC_ITEM_BASE_CLASS} border-0 border-l-[3px] border-l-[color:var(--guarana)] pl-[calc(0.5rem_-_3px)] bg-hover`
+    : `${DOC_ITEM_BASE_CLASS} border-0 bg-transparent`;
+}
 
 export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
   const groups = useMemo(() => buildGroups(tree), [tree]);
@@ -69,37 +79,37 @@ export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
     const listId = `spec-doc-list-${encodeURIComponent(current.key)}`;
     const count = hasSearch ? `${current.count} match${current.count === 1 ? '' : 'es'}` : `${current.count}`;
     return (
-      <li key={current.key} className="doc-category">
+      <li key={current.key} className="border-t border-[color:var(--hairline)] pt-[0.25rem]">
         <button
           type="button"
-          className="doc-toggle"
+          className="flex items-baseline justify-between w-full min-h-[2.6rem] text-left border-0 bg-transparent text-ink py-[0.45rem] px-[0.25rem] font-display font-semibold text-[0.83rem] leading-[normal] cursor-pointer hover:bg-hover"
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setCollapsed((state) => ({ ...state, [current.key]: open }))}
         >
           <span className="doc-toggle-label">{current.label}</span>
-          <span className="doc-toggle-count">{count}</span>
+          <span className="pl-2 text-ink font-mono text-[0.66rem] leading-[normal] opacity-[0.62]">{count}</span>
         </button>
-        <div id={listId} className="doc-group-content" hidden={!open}>
+        <div id={listId} className="min-w-0" hidden={!open}>
           {current.items.length > 0 && (
-            <ul className="doc-list">
+            <ul className="list-none m-0 p-0 pl-[0.25rem] border-t border-[color:var(--hairline)] [&>li+li]:border-t [&>li+li]:border-[color:var(--hairline)]">
               {current.items.map((path) => (
                 <li key={path}>
                   <button
                     type="button"
-                    className={path === active ? 'doc-item doc-item--on' : 'doc-item'}
+                    className={docItemClass(path === active)}
                     aria-current={path === active ? 'page' : undefined}
                     onClick={() => onOpen(path)}
                   >
-                    <span className="doc-item-title">{titles[path] || fallbackTitle(path)}</span>
-                    <span className="doc-item-path">{path}</span>
+                    <span className="block font-semibold">{titles[path] || fallbackTitle(path)}</span>
+                    <span className="block mt-[0.12rem] text-[0.64rem] opacity-[0.6]">{path}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
           {current.children.length > 0 && (
-            <ul className="doc-children">
+            <ul className="list-none m-0 ml-[0.75rem] p-0 pl-[0.45rem] border-l border-[color:var(--hairline)]">
               {current.children.map(renderGroup)}
             </ul>
           )}
@@ -109,17 +119,17 @@ export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
   };
 
   return (
-    <div className="spec-documents">
-      <section className="spec-doc-navigator" aria-labelledby="spec-documents-title">
-        <header className="spec-section-head">
+    <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(15rem,0.75fr)] items-start gap-[clamp(1rem,3vw,2.5rem)] [@media(max-width:700px)]:grid-cols-[minmax(0,1fr)] [&>*]:min-w-0">
+      <section className="min-w-0" aria-labelledby="spec-documents-title">
+        <header className={`${SPEC_SECTION_HEAD_CLASS} mb-[0.6rem]`}>
           <div>
-            <p className="spec-kicker">Browse the record</p>
+            <p className={SPEC_KICKER_CLASS}>Browse the record</p>
             <h3 id="spec-documents-title">Documents</h3>
           </div>
-          <span className="spec-doc-total">{total} documents</span>
+          <span className={DOC_TOTAL_CLASS}>{total} documents</span>
         </header>
-        <div className="spec-doc-search">
-          <label htmlFor="spec-doc-search">Search documents</label>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-[0.3rem_0.8rem] m-0 mb-[0.65rem] [@media(max-width:460px)]:grid-cols-[minmax(0,1fr)]">
+          <label className="font-display font-medium text-[0.72rem] leading-[normal] tracking-[0.02em]" htmlFor="spec-doc-search">Search documents</label>
           <input
             id="spec-doc-search"
             type="search"
@@ -137,8 +147,9 @@ export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
             }}
             placeholder="Title or path"
             aria-describedby="spec-doc-search-count"
+            className="col-span-full w-full min-h-[2.5rem] border border-[color:var(--hairline)] bg-transparent text-ink px-[0.55rem] py-[0.45rem] font-mono text-[0.8rem] leading-[normal] placeholder:text-ink placeholder:opacity-[0.48]"
           />
-          <p id="spec-doc-search-count" className="spec-doc-search-count" role="status">
+          <p id="spec-doc-search-count" className="col-span-full m-0 text-ink font-mono text-[0.66rem] leading-[normal] opacity-[0.62]" role="status">
             {hasSearch ? `${matches} of ${total} documents match` : `${total} documents in ${groups.length} categories`}
           </p>
         </div>
@@ -148,26 +159,26 @@ export function Documents({ tree, titles, active, onOpen }: DocumentsProps) {
           <EmptyState copy="No documents match this search." />
         ) : (
           <nav className="documents" aria-label="Specs document categories">
-            <ul className="doc-tree">
+            <ul className="list-none m-0 p-0">
               {filteredGroups.map(renderGroup)}
             </ul>
           </nav>
         )}
       </section>
-      <section className="spec-reading-surface" aria-labelledby="spec-reading-title">
-        <p className="spec-kicker">Reading surface</p>
+      <section className="min-w-0 border-l-2 border-l-[color:var(--leaf)] bg-[color:var(--canvas)] p-[0.75rem] [@media(max-width:700px)]:border-t [@media(max-width:700px)]:border-t-ink [&_h3]:mt-[0.2rem] [&_h3]:mb-[0.35rem] [&_h3]:font-display [&_h3]:font-semibold [&_h3]:text-[1rem] [&_h3]:leading-[normal] [&_h3]:[overflow-wrap:anywhere]" aria-labelledby="spec-reading-title">
+        <p className={SPEC_KICKER_CLASS}>Reading surface</p>
         {active ? (
           <>
             <h3 id="spec-reading-title">{selectedTitle}</h3>
-            <p className="spec-reading-folder"><span>Filed under</span>{selectedFolder}</p>
-            <code className="spec-reading-path">{active}</code>
-            <p>The full Markdown opens in the focused reader. Local document links remain available there.</p>
-            <button type="button" className="spec-read-button" onClick={() => onOpen(active)}>Open full document</button>
+            <p className="flex flex-wrap gap-[0.2rem_0.5rem] mt-[0.55rem] mb-[0.55rem] font-mono text-[0.78rem] leading-[1.55] text-ink opacity-[0.74] [overflow-wrap:anywhere]"><span className="text-ink uppercase opacity-[0.65]">Filed under</span>{selectedFolder}</p>
+            <code className="block text-ink text-[0.68rem] [overflow-wrap:anywhere] opacity-[0.67]">{active}</code>
+            <p className="mt-[0.55rem] mb-[0.55rem] text-ink text-[0.78rem] leading-[1.55] opacity-[0.74]">The full Markdown opens in the focused reader. Local document links remain available there.</p>
+            <button type="button" className={SPEC_READ_BUTTON_CLASS} onClick={() => onOpen(active)}>Open full document</button>
           </>
         ) : (
           <>
             <h3 id="spec-reading-title">Choose a document</h3>
-            <p>Select a title from the navigator to read its Markdown in the document reader.</p>
+            <p className="mt-[0.55rem] mb-[0.55rem] text-ink text-[0.78rem] leading-[1.55] opacity-[0.74]">Select a title from the navigator to read its Markdown in the document reader.</p>
           </>
         )}
       </section>

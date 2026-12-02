@@ -132,7 +132,7 @@ export function Settings({
   return (
     <section className="settings-page" aria-label="Settings">
       <h2 className="section-title">Settings</h2>
-      <p className="settings-intro">Project model defaults, workflow automation, and dashboard preferences.</p>
+      <p className="max-w-[68ch] mt-[-0.35rem] mb-[1.1rem] text-[0.76rem] opacity-[0.75]">Project model defaults, workflow automation, and dashboard preferences.</p>
 
       <div className="settings-tabs" role="tablist" aria-label="Settings sections" onKeyDown={(event) => handleTabKeyDown(event, SETTINGS_TABS.map(([id]) => id), setSettingsTab)}>
         {SETTINGS_TABS.map(([id, label]) => (
@@ -145,7 +145,7 @@ export function Settings({
             aria-controls={`settings-panel-${id}`}
             aria-selected={settingsTab === id}
             tabIndex={settingsTab === id ? 0 : -1}
-            className={`settings-tab${settingsTab === id ? ' settings-tab--active' : ''}`}
+            className={settingsTab === id ? 'settings-tab settings-tab--active' : 'settings-tab'}
             onClick={() => setSettingsTab(id)}
           >
             {label}

@@ -2,7 +2,23 @@ import { WORKFLOW_FIELDS, LEARNING_REVIEW_AUTO_ACCEPT_FIELD, MEMORY_AUTO_INJECT_
 import { clearScopedField, fieldValue, scopedFieldUpdate, setScopedField } from './documents.ts';
 import { editingCopy, sourceLabel } from './copy.ts';
 import { recallModeState, setRecallMode } from './recallFields.ts';
-import { ScopePicker } from './ScopePicker.tsx';
+import {
+  SETTINGS_CLEAR_CLASS,
+  SETTINGS_CONTROL_CLASS,
+  SETTINGS_FEEDBACK_CLASS,
+  SETTINGS_FEEDBACK_TONE,
+  SETTINGS_FIELDS_CLASS,
+  SETTINGS_FIELD_CLASS,
+  SETTINGS_KICKER_CLASS,
+  SETTINGS_LEGEND_CLASS,
+  SETTINGS_ROW_CLASS,
+  SETTINGS_SAVE_CLASS,
+  SETTINGS_SCOPE_NOTE_CLASS,
+  SETTINGS_SECTION_HEAD_CLASS,
+  SETTINGS_SOURCE_CLASS,
+  SETTINGS_TOGGLE_CLASS,
+  ScopePicker,
+} from './ScopePicker.tsx';
 import { WorkflowAdvancedSettings } from './WorkflowAdvancedSettings.tsx';
 import {
   clearWorkflowBudgetField,
@@ -19,6 +35,12 @@ import {
   workflowValue,
 } from './workflowFields.ts';
 import type { Feedback, PreferenceStatus, SetSettingsDraft, SettingsDocument, SettingsScope, SettingsScopeResponse } from './types.ts';
+
+const MODE_CARD_BASE_CLASS = 'settings-mode-card flex items-center gap-[0.65rem] min-h-[3.2rem] px-[0.8rem] py-[0.65rem] font-display font-semibold text-[0.78rem] leading-[normal] cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[color:var(--guarana)] [&_input]:flex-[0_0_auto] [&_input]:w-4 [&_input]:h-4 [&_input]:m-0 [&_input]:accent-[color:var(--global-accent)] [&_input:focus-visible]:outline-offset-[3px]!';
+
+function modeCardClass(selected: boolean) {
+  return `${MODE_CARD_BASE_CLASS} ${selected ? 'settings-mode-card--selected border border-[color:var(--global-accent)] bg-hover' : 'border border-rule bg-paper'}`;
+}
 
 interface WorkflowPreferencesProps {
   hidden: boolean;
@@ -58,17 +80,17 @@ export function WorkflowPreferences({
       hidden={hidden}
       className="settings-section"
     >
-      <div className="settings-section-head">
+      <div className={SETTINGS_SECTION_HEAD_CLASS}>
         <div>
-          <p className="settings-kicker">Automation</p>
+          <p className={SETTINGS_KICKER_CLASS}>Automation</p>
           <h3 id="settings-workflow-title">Workflow preferences</h3>
         </div>
         <ScopePicker name="Workflow preference scope" value={scope} onChange={onScopeChange} />
       </div>
-      <p className="settings-scope-copy">{editingCopy(scope)}</p>
+      <p className={SETTINGS_SCOPE_NOTE_CLASS}>{editingCopy(scope)}</p>
       {workflow ? (
-        <fieldset className="settings-fields" disabled={saving}>
-          <legend className="settings-legend">Effective behavior</legend>
+        <fieldset className={SETTINGS_FIELDS_CLASS} disabled={saving}>
+          <legend className={SETTINGS_LEGEND_CLASS}>Effective behavior</legend>
           {(() => {
             const { lexical, local, custom } = recallModeState(scope, draft, workflow.global, workflow.effective);
             const choose = (mode: string) => {
@@ -78,10 +100,10 @@ export function WorkflowPreferences({
             return <div className="settings-row">
               <fieldset className="settings-mode">
                 <legend>How should information be found?</legend>
-                <label className={`settings-mode-card${lexical ? ' settings-mode-card--selected' : ''}`}><input type="radio" name="settings-memory-recall-mode" checked={lexical} onChange={() => choose('lexical')} /><span>Find by words</span></label>
-                <label className={`settings-mode-card${local ? ' settings-mode-card--selected' : ''}`}><input type="radio" name="settings-memory-recall-mode" checked={local} onChange={() => choose('local')} /><span>Find by meaning</span></label>
+                <label className={modeCardClass(lexical)}><input type="radio" name="settings-memory-recall-mode" checked={lexical} onChange={() => choose('lexical')} /><span>Find by words</span></label>
+                <label className={modeCardClass(local)}><input type="radio" name="settings-memory-recall-mode" checked={local} onChange={() => choose('local')} /><span>Find by meaning</span></label>
               </fieldset>
-              {custom && <p className="settings-scope-note" role="status">Custom settings are active. Choose an option above to change them.</p>}
+              {custom && <p className={SETTINGS_SCOPE_NOTE_CLASS} role="status">Custom settings are active. Choose an option above to change them.</p>}
             </div>;
           })()}
           {WORKFLOW_FIELDS.map(({ name, label }) => {
@@ -90,8 +112,8 @@ export function WorkflowPreferences({
             const source = workflow.sources?.[name] || 'default';
             const canClear = scope === 'project' && Object.hasOwn(draft?.[name] || {}, 'enabled');
             return (
-              <div className="settings-row" key={name}>
-                <label className="settings-toggle" htmlFor={`settings-workflow-${name}`}>
+              <div className={SETTINGS_ROW_CLASS} key={name}>
+                <label className={SETTINGS_TOGGLE_CLASS} htmlFor={`settings-workflow-${name}`}>
                   <span>{label}</span>
                   <input
                     id={`settings-workflow-${name}`}
@@ -101,10 +123,10 @@ export function WorkflowPreferences({
                     onChange={(event) => onDraftChange(workflowFieldUpdate(name, event))}
                   />
                 </label>
-                <p className="settings-source" id={`settings-workflow-source-${name}`}>
+                <p className={SETTINGS_SOURCE_CLASS} id={`settings-workflow-source-${name}`}>
                   Effective for selected project: {effective ? 'enabled' : 'disabled'} · Source: {sourceLabel(source)}
                 </p>
-                {canClear && <button className="settings-clear" type="button" aria-label={`Clear project override for ${label}`} onClick={() => onClearProjectOverride(clearWorkflowField(draft, name))}>Clear project override</button>}
+                {canClear && <button className={SETTINGS_CLEAR_CLASS} type="button" aria-label={`Clear project override for ${label}`} onClick={() => onClearProjectOverride(clearWorkflowField(draft, name))}>Clear project override</button>}
               </div>
             );
           })}
@@ -116,8 +138,8 @@ export function WorkflowPreferences({
             const value = workflowMemoryAutoInjectValue(scope, draft, workflow.global);
             const canClear = scope === 'project' && Object.hasOwn(draft?.memory || {}, field);
             return (
-              <div className="settings-row" key={id}>
-                <label className="settings-toggle" htmlFor={id}>
+              <div className={SETTINGS_ROW_CLASS} key={id}>
+                <label className={SETTINGS_TOGGLE_CLASS} htmlFor={id}>
                   <span>Automatically inject saved memory preferences</span>
                   <input
                     id={id}
@@ -127,10 +149,10 @@ export function WorkflowPreferences({
                     onChange={(event) => onDraftChange(workflowMemoryAutoInjectUpdate(event))}
                   />
                 </label>
-                <p className="settings-source" id={`${id}-source`}>
+                <p className={SETTINGS_SOURCE_CLASS} id={`${id}-source`}>
                   Effective for selected project: {effective ? 'enabled' : 'disabled'} · Source: {sourceLabel(source)}
                 </p>
-                {canClear && <button className="settings-clear" type="button" aria-label="Clear project override for automatic memory preference injection" onClick={() => onClearProjectOverride(clearWorkflowMemoryAutoInject(draft))}>Clear project override</button>}
+                {canClear && <button className={SETTINGS_CLEAR_CLASS} type="button" aria-label="Clear project override for automatic memory preference injection" onClick={() => onClearProjectOverride(clearWorkflowMemoryAutoInject(draft))}>Clear project override</button>}
               </div>
             );
           })()}
@@ -142,12 +164,12 @@ export function WorkflowPreferences({
             const source = workflow.sources?.[section]?.[field] || 'default';
             const value = fieldValue(scope, draft, workflow.global, section, field, false);
             const canClear = scope === 'project' && Object.hasOwn(draft?.[section] || {}, field);
-            return <div className="settings-row" key={id}>
-              <label className="settings-toggle" htmlFor={id}><span>Enable post-task learning review</span>
+            return <div className={SETTINGS_ROW_CLASS} key={id}>
+              <label className={SETTINGS_TOGGLE_CLASS} htmlFor={id}><span>Enable post-task learning review</span>
                 <input id={id} type="checkbox" checked={value} aria-describedby={`${id}-source`} onChange={(event) => onDraftChange(scopedFieldUpdate(section, field, event))} />
               </label>
-              <p className="settings-source" id={`${id}-source`}>Effective for selected project: {effective ? 'enabled' : 'disabled'} · Source: {sourceLabel(source)}</p>
-              {canClear && <button className="settings-clear" type="button" aria-label="Clear project override for learning review" onClick={() => onClearProjectOverride(clearScopedField(draft, section, field))}>Clear project override</button>}
+              <p className={SETTINGS_SOURCE_CLASS} id={`${id}-source`}>Effective for selected project: {effective ? 'enabled' : 'disabled'} · Source: {sourceLabel(source)}</p>
+              {canClear && <button className={SETTINGS_CLEAR_CLASS} type="button" aria-label="Clear project override for learning review" onClick={() => onClearProjectOverride(clearScopedField(draft, section, field))}>Clear project override</button>}
             </div>;
           })()}
           {(['consultationPolicy', 'maxConsultationsPerTask']).map((field) => {
@@ -158,17 +180,17 @@ export function WorkflowPreferences({
             const source = workflow.sources?.[section]?.[field] || 'default';
             const value = fieldValue(scope, draft, workflow.global, section, field, fallback);
             const canClear = scope === 'project' && Object.hasOwn(draft?.[section] || {}, field);
-            return <div className="settings-row" key={id}>
-              <label className="settings-control" htmlFor={id}><span>{field === 'consultationPolicy' ? 'Advisor consultation policy' : 'Maximum Advisor consultations per task'}</span>
+            return <div className={SETTINGS_ROW_CLASS} key={id}>
+              <label className={SETTINGS_CONTROL_CLASS} htmlFor={id}><span>{field === 'consultationPolicy' ? 'Advisor consultation policy' : 'Maximum Advisor consultations per task'}</span>
                 {field === 'consultationPolicy'
-                  ? <select id={id} value={value} onChange={(event) => onDraftChange(scopedFieldUpdate(section, field, event))}><option value="recommended">Recommended</option><option value="manual">Manual</option></select>
-                  : <input id={id} type="number" min="1" step="1" value={value} onChange={(event) => {
+                  ? <select id={id} className={`${SETTINGS_FIELD_CLASS} w-[min(100%,15rem)]`} value={value} onChange={(event) => onDraftChange(scopedFieldUpdate(section, field, event))}><option value="recommended">Recommended</option><option value="manual">Manual</option></select>
+                  : <input id={id} type="number" className={`${SETTINGS_FIELD_CLASS} w-[min(100%,15rem)] justify-self-end`} min="1" step="1" value={value} onChange={(event) => {
                     const number = Number(event.currentTarget.value);
                     if (Number.isSafeInteger(number) && number > 0) onDraftChange((current) => setScopedField(current, section, field, number));
                   }} />}
               </label>
-              <p className="settings-source" id={`${id}-source`}>Effective for selected project: {effective} · Source: {sourceLabel(source)}</p>
-              {canClear && <button className="settings-clear" type="button" aria-label={`Clear project override for ${field}`} onClick={() => onClearProjectOverride(clearScopedField(draft, section, field))}>Clear project override</button>}
+              <p className={SETTINGS_SOURCE_CLASS} id={`${id}-source`}>Effective for selected project: {effective} · Source: {sourceLabel(source)}</p>
+              {canClear && <button className={SETTINGS_CLEAR_CLASS} type="button" aria-label={`Clear project override for ${field}`} onClick={() => onClearProjectOverride(clearScopedField(draft, section, field))}>Clear project override</button>}
             </div>;
           })}
           {(() => {
@@ -178,12 +200,12 @@ export function WorkflowPreferences({
             const source = workflow.sources?.learningReview?.[field] || 'default';
             const value = workflowLearningReviewValue(scope, draft, workflow.global);
             const canClear = scope === 'project' && Object.hasOwn(draft?.learningReview || {}, field);
-            return <div className="settings-row" key={id}>
-              <label className="settings-toggle" htmlFor={id}><span>Automatically accept learning-review proposals</span>
+            return <div className={SETTINGS_ROW_CLASS} key={id}>
+              <label className={SETTINGS_TOGGLE_CLASS} htmlFor={id}><span>Automatically accept learning-review proposals</span>
                 <input id={id} type="checkbox" checked={value} aria-describedby={`${id}-source`} onChange={(event) => onDraftChange(scopedFieldUpdate('learningReview', field, event))} />
               </label>
-              <p className="settings-source" id={`${id}-source`}>Effective for selected project: {effective ? 'enabled' : 'disabled'} · Source: {sourceLabel(source)}</p>
-              {canClear && <button className="settings-clear" type="button" onClick={() => onClearProjectOverride(clearWorkflowLearningReviewAutoAccept(draft))}>Clear project override</button>}
+              <p className={SETTINGS_SOURCE_CLASS} id={`${id}-source`}>Effective for selected project: {effective ? 'enabled' : 'disabled'} · Source: {sourceLabel(source)}</p>
+              {canClear && <button className={SETTINGS_CLEAR_CLASS} type="button" onClick={() => onClearProjectOverride(clearWorkflowLearningReviewAutoAccept(draft))}>Clear project override</button>}
             </div>;
           })()}
           {(() => {
@@ -195,10 +217,11 @@ export function WorkflowPreferences({
             const canClear = scope === 'project' && Object.hasOwn(draft?.memory || {}, field);
             return (
               <div className="settings-row" key={id}>
-                <label className="settings-control" htmlFor={id}>
+                <label className={SETTINGS_CONTROL_CLASS} htmlFor={id}>
                   <span>Current-project + Global preference injection budget (tokens)</span>
                   <select
                     id={id}
+                    className={`${SETTINGS_FIELD_CLASS} w-[min(100%,15rem)]`}
                     value={value}
                     aria-describedby={`${id}-source settings-workflow-budget-note`}
                     onChange={(event) => onDraftChange(workflowBudgetUpdate(event))}
@@ -208,31 +231,31 @@ export function WorkflowPreferences({
                     ))}
                   </select>
                 </label>
-                <p className="settings-source" id={`${id}-source`}>
+                <p className={SETTINGS_SOURCE_CLASS} id={`${id}-source`}>
                   Effective for selected project: {effective == null ? 'model context when available' : `${effective} tokens`} · Source: {sourceLabel(source)}
                 </p>
-                <p className="settings-source" id={`${id}-estimate`} role={estimateLine.role}>
+                <p className={SETTINGS_SOURCE_CLASS} id={`${id}-estimate`} role={estimateLine.role}>
                   {estimateLine.text}
                 </p>
-                {canClear && <button className="settings-clear" type="button" aria-label="Clear project override for preference injection budget" onClick={() => onClearProjectOverride(clearWorkflowBudgetField(draft))}>Clear project override</button>}
+                {canClear && <button className={SETTINGS_CLEAR_CLASS} type="button" aria-label="Clear project override for preference injection budget" onClick={() => onClearProjectOverride(clearWorkflowBudgetField(draft))}>Clear project override</button>}
               </div>
             );
           })()}
         </fieldset>
       ) : (
-        <p className="settings-loading" role={loadError ? 'alert' : 'status'}>
+        <p className={SETTINGS_FEEDBACK_CLASS} role={loadError ? 'alert' : 'status'}>
           {loadError ? `Unable to load workflow preferences: ${loadError}` : 'Loading workflow preferences…'}
         </p>
       )}
-      <p className="settings-scope-note" id="settings-workflow-budget-note">
+      <p className={SETTINGS_SCOPE_NOTE_CLASS} id="settings-workflow-budget-note">
         Complete preference records are injected in trust and priority order when they fit the budget; records that do not fit are omitted without truncation. UTF-8 serialized byte length is compared with the token budget as an estimate, not exact tokenization or remaining conversation capacity. When unset, model context is used.
       </p>
-      <p className="settings-scope-note" id="settings-workflow-memory-note">
+      <p className={SETTINGS_SCOPE_NOTE_CLASS} id="settings-workflow-memory-note">
         When disabled, saved preferences are not automatically injected into the prompt. Explicit on-demand memory search remains available. Spec files are not automatically injected either; consult only relevant records when needed. This setting does not affect those on-demand reads.
       </p>
-      {loadError && workflow && <p className="settings-feedback settings-feedback--error" role="alert">Unable to refresh workflow preferences: {loadError}</p>}
-      {feedback && <p className={`settings-feedback settings-feedback--${feedback.type}`} role={feedback.type === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
-      {workflow && <button className="settings-save" type="button" disabled={saving} onClick={() => onSave()}>{saving ? 'Saving…' : `Save ${sourceLabel(scope)} workflow preferences`}</button>}
+      {loadError && workflow && <p className={`${SETTINGS_FEEDBACK_CLASS} ${SETTINGS_FEEDBACK_TONE.error}`} role="alert">Unable to refresh workflow preferences: {loadError}</p>}
+      {feedback && <p className={`${SETTINGS_FEEDBACK_CLASS} ${SETTINGS_FEEDBACK_TONE[feedback.type] ?? ''}`} role={feedback.type === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
+      {workflow && <button className={SETTINGS_SAVE_CLASS} type="button" disabled={saving} onClick={() => onSave()}>{saving ? 'Saving…' : `Save ${sourceLabel(scope)} workflow preferences`}</button>}
       {workflow && <WorkflowAdvancedSettings
         scope={scope}
         draft={draft}

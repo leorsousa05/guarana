@@ -187,7 +187,7 @@ export function NowPanel({
                 </div>
                 <div>
                   <dt className="text-[0.72rem] uppercase tracking-[0.06em] opacity-[0.65]">errors</dt>
-                  <dd className={`m-0 text-[0.92rem] [overflow-wrap:anywhere] ${latest.errors > 0 ? 'num--err' : ''}`}>{latest.errors}</dd>
+                  <dd className={`m-0 text-[0.92rem] [overflow-wrap:anywhere] ${latest.errors > 0 ? 'text-[color:var(--guarana)]' : ''}`}>{latest.errors}</dd>
                 </div>
               </dl>
             </div>

@@ -53,7 +53,7 @@ export function RunModal({ sessionID, onClose, trigger }: RunModalProps) {
     <div className="modal-backdrop" onClick={onClose}>
       <div
         ref={boxRef}
-        className="modal modal--run"
+        className="modal w-[min(760px,94vw)]! max-w-[760px]! max-h-[88vh]!"
         role="dialog"
         aria-modal="true"
         aria-label={`Event stream for ${sessionID}`}
@@ -61,13 +61,13 @@ export function RunModal({ sessionID, onClose, trigger }: RunModalProps) {
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKey}
       >
-        <div className="run-modal-head">
-          <p className="run-modal-label">Session event record</p>
+        <div className="flex items-center justify-between gap-[0.75rem] border-b border-ink px-4 py-[0.55rem]">
+          <p className="m-0 text-ink font-display font-medium text-[0.66rem] leading-[normal] tracking-[0.1em] uppercase opacity-[0.68]">Session event record</p>
           <button type="button" className="modal-close" onClick={onClose}>
             close
           </button>
         </div>
-        <div className="modal-body">
+        <div className="modal-body min-h-0! max-h-[72vh]! pb-4!">
           <EventStream sessionID={sessionID} />
         </div>
       </div>

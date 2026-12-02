@@ -104,7 +104,7 @@ export function Models() {
     return (
       <section id="models" aria-label="Models">
         <h2 className="section-title">Models</h2>
-        <p className="models-feedback models-feedback--error" role="alert">Unable to load model settings: {loadingError}</p>
+        <p className="my-[0.5rem] [overflow-wrap:anywhere] text-[0.82rem] text-[color:var(--guarana)]" role="alert">Unable to load model settings: {loadingError}</p>
       </section>
     );
   }
