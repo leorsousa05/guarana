@@ -6,6 +6,17 @@ separate maintainer action.
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-02 (unpublished, untagged candidate)
+
+### Added
+- A typed OpenCode tool lets `worker-specs` record structured handoffs through the validated CLI recorder.
+- Context telemetry estimates token usage for skill catalogs, preferences, and worker handoffs. Learning reviews report usage and cost when OpenCode provides them.
+
+### Changed
+- Worker handoffs use structured results and explicit verification verdicts.
+- Skill discovery and post-task reviews use ranked context, and recall skips memories already injected in the current session context.
+- The Dashboard web interface uses TypeScript and Tailwind. The OpenCode plugins separate parallel tools, recall, preference injection, and learning-review approval into dedicated modules.
+
 ## [1.6.1] - 2026-12-01 (unpublished, untagged candidate)
 
 ### Added
