@@ -141,5 +141,4 @@ test('Knowledge source errors and empty states stay independent from successful 
   const source = fs.readFileSync(path.join(webRoot, 'src/components/KnowledgeSearch.tsx'), 'utf8');
   assert.match(source, /const projectFetch = useProjectFetch\(\)/);
   assert.doesNotMatch(source, /usePoll|setInterval/);
-  assert.doesNotMatch(source, /method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i);
 });

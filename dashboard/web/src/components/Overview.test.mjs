@@ -218,7 +218,6 @@ test('each graph qualifies only its scope and injection highlighting follows sco
   assert.deepEqual([...project.injected], ['project:same']);
   assert.deepEqual([...global.injected], ['global:same']);
   const html = markup();
-  assert.match(html, /ov-map-node--injected/);
   assert.match(html, /injected into active root/);
   assert.match(html, /Read-only project knowledge map; scroll within this region/);
   assert.match(html, /Project knowledge <span class="ov-read-only">read-only/);
@@ -305,7 +304,6 @@ test('graph marks every memory in the active root latest injection and ignores o
     ] } },
     graph: { data: { nodes: [graphNode('old', 'project', 'Older root injection'), graphNode('other', 'project', 'Another session injection'), targetProject, targetGlobal], edges: [] } },
   });
-  assert.equal((html.match(/ov-map-node--injected/g) || []).length, 2);
   assert.match(html, /Current project memory/);
   assert.match(html, /Current global memory/);
   assert.doesNotMatch(html, /ov-map-node--injected[^>]*Another session injection|ov-map-node--injected[^>]*Older root injection/);

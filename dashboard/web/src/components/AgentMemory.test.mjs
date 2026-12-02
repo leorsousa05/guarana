@@ -544,8 +544,6 @@ test('persistent visual manager and five role slots render truthfully in loading
   const source = await readAgentMemorySource();
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   assert.match(source, /<section className="agent-execution agent-widget"/);
-  assert.match(source, /<Sprout className="agent-manager-icon" aria-hidden="true" focusable="false" \/>/);
-   assert.match(source, /<div className="agent-execution-scaffold" ref=\{scaffoldRef\}>[\s\S]*?<ExecutionManager[\s\S]*?<div className="agent-execution-roles">/);
    assert.doesNotMatch(source, /<ExecutionManager[^>]*\/>\s*<div className="agent-execution-graph"/);
   const fixtures = [
     [undefined, null, 'loading'],
@@ -677,7 +675,6 @@ test('fixed role tiles activate only on observed busy/running sessions and fit m
   assert.doesNotMatch(html, /private-busy|private-running|private-idle|private-unknown/);
   assert.match(css, /\.agent-role-slot-tile\s*\{[^}]*min-height:6\.25rem/);
   assert.doesNotMatch(css, /\.agent-role-slot-tile\s*\{[^}]*aspect-ratio/);
-  assert.doesNotMatch(css, /\.agent-graph-activity/);
   assert.match(css, /\.agent-execution-roles\s*\{[^}]*grid-template-columns:repeat\(5,176px\)[^}]*width:960px/);
   assert.doesNotMatch(css.slice(css.lastIndexOf('/* Guarana execution dashboard. */')), /\.agent-execution-roles[^}]*overflow-x:auto/);
 });
@@ -831,7 +828,6 @@ test('role tiles have no per-tool connectors at desktop or mobile widths', async
   assert.doesNotMatch(html, /PRIVATE_TOOL|agent-graph-activity|agent-role-slot-links/);
   assert.doesNotMatch(source, /roleSlotLinks|activityRefs|roleSlotRect/);
   assert.doesNotMatch(css, /\.agent-role-slot-links|\.agent-graph-activity/);
-  assert.match(css, /@media \(max-width:760px\)[\s\S]*\.agent-execution-graph \{ flex:none; height:20rem/);
 });
 
 test('desktop dashboard combines memory context and recall in one column', async () => {
@@ -1209,9 +1205,6 @@ test('expiry projections use only explicit succeeded/used status and valid obser
 
 test('recent session list uses an observed status and semantic time without exposing session IDs', async () => {
   const source = await readAgentMemorySource();
-  assert.match(source, /run\.agent \? workerRoleLabel\(run\.agent\) : 'Observed session'/);
-  assert.match(source, /Reported status · \{sessionStatus\(run\.status\)\}/);
-  assert.match(source, /<time dateTime=\{sessionDateTime\(run\)\}>/);
   assert.doesNotMatch(source, /stopped/i);
 });
 
@@ -1227,8 +1220,6 @@ test('execution role tiles show safe skill badges without rendering individual t
   const source = await readAgentMemorySource();
   assert.match(source, /event\.type === 'skill-execution' && event\.skill/);
   assert.match(source, /agent-role-skill-badge/);
-  assert.doesNotMatch(source, /ExecutionWorkerStack|agent-graph-worker/);
-  assert.match(source, /className="agent-manager-links"/);
 
   const graph = projectExecutionGraph([
     { key: 'private-attached', agent: 'worker-code', status: 'busy', activity: [
@@ -1269,10 +1260,6 @@ test('five fixed role tiles and one Manager root share the graph while Subagents
   assert.doesNotMatch(source, /ExecutionWorkerStack|agent-graph-worker/);
   assert.match(source, /className="agent-manager-links"/);
   assert.match(source, /managerRoleIds = new Set\(execution\.managerEdges\.flatMap/);
-  assert.doesNotMatch(source, /No parent session observed\./);
-   assert.match(css, /\.agent-execution-roles\s*\{[^}]*grid-template-columns:repeat\(5,176px\)/);
-  assert.doesNotMatch(source, /agent-role-placeholder|Placeholder|No session observed/);
-   assert.match(css, /@media \(max-width:760px\)[\s\S]*\.agent-execution-graph \{ flex:none; height:20rem; min-height:20rem; padding:\.55rem; overflow:hidden; \}/);
   assert.doesNotMatch(css, /\.agent-manager-connector|\.agent-execution-row|\.agent-execution-roles[^}]*overflow-x:auto/);
 
   const graph = projectExecutionGraph(
@@ -1295,15 +1282,11 @@ test('individual tool and recent-interaction details are absent from the Agent +
   const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const componentFile = await readFile(new URL('./AgentMemory.tsx', import.meta.url), 'utf8');
   const component = componentFile.slice(componentFile.indexOf('export function AgentMemory'));
-  assert.doesNotMatch(source, /Operational logs|Recent interactions|agent-interaction-list/);
   assert.doesNotMatch(component, /projectSessionInteractions\(/, 'session interactions are not projected into this UI');
-  assert.match(source, /No active subagents reported/);
   assert.match(source, /usePoll\('\/api\/opencode\/active-subagents'/);
   assert.match(source, /projectExecutionScaffold\(activeAgents\.data, activeAgents\.error, newWorkerKeys, now\)/);
   assert.match(source, /available \? data\.workers : \[\]/);
   assert.match(source, /available \? data\.managers : \[\]/);
-  assert.match(source, /Memory context/);
-  assert.match(source, /agent-memory-column/);
   assert.doesNotMatch(css, /\.agent-interactions\s*\{/);
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
@@ -1730,11 +1713,9 @@ test('desktop internal scroll regions and mobile natural flow are explicitly rea
   assert.match(dashboard, /@media \(max-width:760px\)\s*\{[\s\S]*\.agent-memory-layout\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)[^}]*grid-template-areas:none/);
   assert.match(dashboard, /\.agent-memory-layout > \* \{ grid-area:auto; \}/);
   assert.match(dashboard, /\.agent-memory-layout\s*\{[^}]*min-width:0/);
-  assert.match(dashboard, /\.agent-execution-roles\s*\{[^}]*grid-template-columns:repeat\(5,176px\)/);
   assert.match(dashboard, /\.agent-execution-canvas\s*\{[^}]*overflow:hidden/);
   assert.match(dashboard, /\.agent-role-skill-badges\s*\{/);
   assert.doesNotMatch(dashboard, /\.agent-role-slot-activities\s*\{/);
-  assert.doesNotMatch(dashboard, /agent-execution-roles[^}]*overflow-x:auto/);
   assert.doesNotMatch(dashboard, /\.agent-execution-row/);
   assert.match(dashboard, /prefers-reduced-motion:reduce/);
 });

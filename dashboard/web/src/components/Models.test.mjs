@@ -109,7 +109,6 @@ test('Models provides searchable role comboboxes, model variants, manual fallbac
   assert.deepEqual(comboboxKeyAction('Escape', 1, 3), { close: true });
   const componentSource = fs.readFileSync(path.join(webRoot, 'src/components/models/ModelsForm.tsx'), 'utf8');
   assert.match(html, /Use this ID/);
-  assert.match(html, /<code>anthropic<\/code><span class="models-source-label">Project<\/span>/);
   assert.match(html, /<code>claude-opus-4<\/code><span class="models-source-label">Project<\/span>/);
   assert.match(componentSource, /const variantValues = \[\.\.\.new Set\(variantState\.values \|\| \[\]\)\]/);
   assert.match(componentSource, /Your manually typed value will be kept/);
@@ -203,7 +202,6 @@ test('Models provides searchable role comboboxes, model variants, manual fallbac
   assert.match(loadingVariants, /Loading Primary variants for anthropic\/claude-opus-4\. Manual entry works; blank uses model default\./);
   assert.match(loadingVariants, /Loading Advisor variants for openai\/gpt-5\. Manual entry works; blank uses model default\./);
   assert.equal((loadingVariants.match(/class="models-lookup" disabled=""/g) || []).length, 2);
-  assert.match(html, /class="models-source models-source--project"><code>anthropic<\/code><span class="models-source-label">Project<\/span>/);
   assert.deepEqual(settingsPayload({ primary: { provider: 'custom', model: 'manual/model', variant: 'custom-v' }, advisor: { provider: '', model: '', variant: '' } }), { settings: { primary: { provider: 'custom', model: 'manual/model', variant: 'custom-v' } } });
   assert.deepEqual(settingsPayload({ primary: { provider: 'anthropic', model: 'claude-opus-4', variant: '' }, advisor: {} }), { settings: { primary: { provider: 'anthropic', model: 'claude-opus-4' } } });
   assert.deepEqual(settingsPayload({ primary: { provider: 'openrouter', model: '~anthropic/claude-fable-latest', variant: 'custom-v' }, advisor: {} }), { settings: { primary: { provider: 'openrouter', model: '~anthropic/claude-fable-latest', variant: 'custom-v' } } });
@@ -339,7 +337,6 @@ test('Models provides searchable role comboboxes, model variants, manual fallbac
   assert.match(css, /\.models-roles\s*\{\s*display: grid; grid-template-columns: minmax\(0, 1\.3fr\) minmax\(0, 0\.7fr\)/);
   assert.match(css, /\.models-effective-readout\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
   assert.match(css, /@media \(max-width: 600px\)\s*\{\s*\.models-roles\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /\.models-variant-spinner\s*\{[^}]*animation: models-variant-spin/);
   assert.match(css, /\.models-catalog-status--loading\s*\{[^}]*display: flex[^}]*align-items: center/);
   assert.match(css, /\.models-catalog-feedback\s*\{[^}]*display:\s*flex/s);

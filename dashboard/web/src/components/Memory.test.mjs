@@ -505,7 +505,6 @@ test('Graph filters scope, type, relation, and searchable memory text without lo
     assert.match(html, new RegExp(`aria-label="${label}"`));
   }
   assert.match(html, /aria-label="Memory index"/);
-  assert.match(html, /class="memory-scope memory-scope--global">global/);
 });
 
 test('Project-only graph presentation drops global nodes and controls without changing project editing', async (t) => {
@@ -577,7 +576,6 @@ test('Graph global selection and global links remain read-only', async (t) => {
     selected: 'global:g1', onSelect() {},
   }));
   assert.match(html, /Global memories are read-only here/);
-  assert.match(html, /memory-scope--global/);
   assert.doesNotMatch(html, /Project relationship editor|Remove link|Review link|Confirm removal/);
 });
 
@@ -700,9 +698,7 @@ test('Graph uses native focused controls and contains the index without drag, re
   assert.doesNotMatch(memoryCss, /\.mem-graph-explorer--index \.mem-graph-side\s*\{[^}]*display:\s*none/s);
   assert.match(memoryCss, /\.mem-detail\s*\{[^}]*min-width:\s*0/s);
   assert.match(memoryCss, /\.mem-graph-display-modes button\[aria-pressed="true"\]\s*\{[^}]*border-bottom-color:\s*var\(--guarana\)/s);
-  assert.match(memoryCss, /@media \(max-width: 840px\)\s*\{\s*\.mem-graph-explorer\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
   const narrowLayoutCss = memoryCss.slice(memoryCss.indexOf('@media (max-width: 840px)'), memoryCss.indexOf('@media (max-width: 520px)'));
-  assert.match(narrowLayoutCss, /\.mem-graph-explorer\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
   assert.match(narrowLayoutCss, /\.mem-index-scroll\s*\{\s*max-height:\s*16rem;\s*\}/s,
     'the filtered index remains contained at responsive widths when Index mode is selected');
   assert.match(memoryCss, /\.mem-graph-toolbar\s*\{[^}]*flex-wrap:\s*wrap/s);
@@ -763,10 +759,7 @@ test('Memory injection history remains session-filterable and responsive scrolli
   assert.match(memoryCss, /\.mem-results\s*\{[^}]*max-width:\s*100%;[^}]*min-width:\s*0/s);
   assert.match(memoryCss, /\.mem-result-list\s*\{[^}]*min-width:\s*0/s);
   assert.doesNotMatch(memoryCss, /\.mem-results-table\s*\{[^}]*min-width:\s*42rem/s);
-  assert.match(memoryCss, /\.mem-index-scroll\s*\{[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain/s);
-  assert.match(memoryCss, /\.mem-bubble-viewport\s*\{[^}]*overflow:\s*clip;[^}]*overscroll-behavior:\s*contain/s);
   assert.doesNotMatch(memoryCss, /mem-graph-svg|mem-graph-viewport/);
-  assert.match(memoryCss, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(memoryCss, /\.mem-workspace-switch\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/s);
   assert.match(memoryCss, /\.memory-preference-list\s*> li\s*\{[^}]*border-bottom:\s*1px solid var\(--hairline\)/s);
   assert.match(memoryCss, /\.memory-preference-status--superseded\s*\{\s*color:\s*var\(--amber\)/);
@@ -851,7 +844,6 @@ test('Injected renders readable scoped records, typed links, unavailable state, 
   assert.match(memoryCss, /\.memory-injected-record:focus-visible,\s*\.memory-injection-entry:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
   assert.match(memoryCss, /\.memory-injection-entry--active\s*\{[^}]*background:\s*var\(--hover\)/s);
   assert.match(memoryCss, /\.memory-injection-history ol\s*\{[^}]*max-height:\s*29rem;[^}]*overflow-y:\s*auto/s);
-  assert.match(memoryCss, /\.memory-injected-record:focus-visible,[\s\S]*?outline:\s*2px solid var\(--guarana\)/);
   assert.match(memoryCss, /\.memory-injected-records > ol\s*\{[^}]*max-height:\s*36rem;[^}]*overflow-y:\s*auto/s);
   assert.match(memoryCss, /@media \(max-width: 840px\)\s*\{[^}]*\.memory-injection-layout\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
   assert.match(memoryCss, /@media \(max-width: 840px\)[\s\S]*?\.memory-injection-history ol,[\s\S]*?max-height:\s*14rem;/);

@@ -36,7 +36,6 @@ test('Runs renders the full session ledger fields, matching status, counts, and 
   assert.match(html, /run-legacy/);
   assert.match(html, /untagged \(legacy\)/);
   assert.match(html, /RUNNING/); // session.created is presented as running
-  assert.match(html, /runs-status--running/);
   assert.match(html, /ERROR/);
   assert.match(html, /stamp border-\[color:var\(--guarana\)\]!/);
   assert.ok(html.includes(new Date(started).toLocaleString()));

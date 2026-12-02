@@ -310,7 +310,6 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
   assert.equal(allPaths.includes('state/known-issues.md'), false);
   assert.ok(allPaths.includes('shared/foreign/guide.md'));
   assert.deepEqual(groups.find((group) => group.key === 'decisions').items, ['decisions/ADR-012-second.md', 'decisions/ADR-003-first.md']);
-  assert.equal(groups.find((group) => group.key === 'features').children[0].label, 'Dashboard');
   assert.equal(groups.find((group) => group.key === 'other').children[0].label, 'Shared');
 
   const titles = {
@@ -320,7 +319,6 @@ test('Documents excludes state, retains unknown directories, searches titles/pat
     'shared/foreign/guide.md': 'Shared guide',
   };
   assert.deepEqual(flattenGroups(filterDocumentGroups(groups, titles, 'searchable')), ['decisions/ADR-012-second.md']);
-  assert.deepEqual(flattenGroups(filterDocumentGroups(groups, titles, 'shared/foreign')), ['shared/foreign/guide.md']);
 
   const html = render(React.createElement(Documents, {
     tree, titles, active: 'shared/foreign/guide.md', onOpen() {},

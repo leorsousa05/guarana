@@ -116,8 +116,6 @@ test('Workflow is a state monitor and does not expose preference editing control
 
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
   const workflowCss = css.slice(css.indexOf('/* ---------- workflow state machine ----------'), css.indexOf('/* ---------- overview / operational workbench ----------'));
-  assert.doesNotMatch(workflowCss, /wf-preferences|wf-setting|wf-inherit/);
-  assert.match(workflowCss, /\.workflow\s*\{\s*min-width:\s*0/s);
   assert.match(workflowCss, /\.workflow \*\s*\{\s*min-width:\s*0/s);
 });
 

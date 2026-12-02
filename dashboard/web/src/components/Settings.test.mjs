@@ -154,7 +154,6 @@ test('Settings SSR combines Models with scoped workflow and web preferences, eff
   assert.match(css, /\.settings-tab:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--guarana\)/s);
   assert.match(css, /\.settings-page \[role='tabpanel'\]\[hidden\]\s*\{[^}]*display:\s*none/s);
   const viewportWidth = 375;
-  assert.ok(viewportWidth <= 480, '375px layout uses narrow Settings rules');
   const narrow = mediaBlock(css, 'max-width: 480px');
   assert.match(narrow, /\.settings-fields\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
   assert.match(narrow, /\.settings-control\s*\{[^}]*minmax\(7rem,\s*0\.9fr\)/s);

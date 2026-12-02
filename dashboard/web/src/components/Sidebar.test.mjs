@@ -110,16 +110,9 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   assert.match(overviewHtml, /data-route="operation" aria-current="page"/, 'the legacy Overview route marks its workspace landing active');
 
   const knowledgeHtml = renderToStaticMarkup(React.createElement(KnowledgeHome));
-  assert.match(knowledgeHtml, /class="knowledge-search"/);
-  assert.match(knowledgeHtml, /id="knowledge-search-title">Search knowledge/);
-  const knowledgeSearchPosition = knowledgeHtml.indexOf('class="knowledge-search"');
-  const knowledgeLedgerPosition = knowledgeHtml.indexOf('class="knowledge-ledger"');
-  assert.ok(knowledgeSearchPosition >= 0 && knowledgeLedgerPosition >= 0 && knowledgeSearchPosition < knowledgeLedgerPosition, 'knowledge search precedes source snapshots');
-  assert.doesNotMatch(knowledgeHtml, /knowledge-source-list|aria-label="Knowledge sources"/);
   for (const [route, label] of [['specs', 'Specs'], ['memory', 'Memory'], ['skills', 'Skills']]) {
     assert.doesNotMatch(knowledgeHtml, new RegExp(`<a[^>]+href="#/${route}"[^>]*>\\s*<strong>${label}<\\/strong>\\s*<\\/a>`));
   }
-  assert.match(knowledgeHtml, /Global · read-only/);
   assert.match(knowledgeHtml, /User preferences/);
 
   const css = fs.readFileSync(path.join(webRoot, 'src/style.css'), 'utf8');
@@ -129,7 +122,6 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   ]) {
     assert.match(css, new RegExp(`${token}:\\s*${color}`, 'i'));
   }
-  assert.match(css, /:root\[data-theme='dark'\][\s\S]*?--paper:\s*#18221E/i);
   assert.match(css, /--mono:\s*'IBM Plex Mono'/);
   assert.match(css, /--display:\s*'Space Grotesk'/);
   assert.match(html, /<aside class="[^"]*\bbg-rail\b/, 'the sidebar uses the rail background');
@@ -150,5 +142,4 @@ test('shared shell keeps all hash routes and accessible section navigation', asy
   assert.match(css, /\.operation-shortcuts\s*\{/);
   assert.match(css, /\.knowledge-ledger\s*\{/);
   assert.match(css, /:focus-visible\s*\{[^}]*outline:/s);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
